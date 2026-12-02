@@ -11,7 +11,6 @@ import {
   AlertTriangle,
   Loader2,
   Flame,
-  Activity,
   Coffee,
   SlidersHorizontal,
   BookOpen,
@@ -57,6 +56,7 @@ import {
   WorkoutSessionLog,
   ExerciseTemplate,
   OperationalCondition,
+  parseDefaultDistanceMeters,
 } from '../types';
 import { COACH_RULES } from '../data/protocolData';
 import { auth } from '../firebase';
@@ -86,8 +86,52 @@ const QUICK_FLEX_PRESETS = [
   'Post-night shift fatigue — keep CNS fresh',
 ];
 
-function formatBenchmarkValue(bm?: GlobalBenchmarkLog, isBodyweight?: boolean): string {
-  if (!bm) return isBodyweight ? 'PR: 0 reps' : 'PR: 0 lb';
+function parseDurationToSeconds(raw: string): number {
+  const clean = (raw || '').trim();
+  if (!clean) return 0;
+  if (clean.includes(':')) {
+    const parts = clean.split(':').map((p) => parseFloat(p.trim()));
+    if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+      return Math.max(0, Math.round(parts[0] * 60 + parts[1]));
+    }
+    if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
+      return Math.max(0, Math.round(parts[0] * 3600 + parts[1] * 60 + parts[2]));
+    }
+  }
+  const num = parseFloat(clean);
+  return !isNaN(num) && num > 0 ? Math.round(num) : 0;
+}
+
+function formatSecondsToMMSS(totalSec: number): string {
+  const sec = Math.max(0, Math.round(totalSec));
+  const mins = Math.floor(sec / 60);
+  const rem = sec % 60;
+  return `${mins}:${String(rem).padStart(2, '0')}`;
+}
+
+function formatBenchmarkValue(
+  bm?: GlobalBenchmarkLog,
+  isBodyweight?: boolean,
+  isEasyRun?: boolean,
+  isIntervalRun?: boolean
+): string {
+  if (!bm) {
+    if (isEasyRun || isIntervalRun) return 'Best: 0:00';
+    return isBodyweight ? 'PR: 0 reps' : 'PR: 0 lb';
+  }
+  if (
+    (isEasyRun || isIntervalRun || bm.metric_type === 'time_trial' || bm.metric_type === 'erg_split') &&
+    (bm.best_time_formatted || (bm.best_time_seconds && bm.best_time_seconds > 0))
+  ) {
+    const timeStr = bm.best_time_formatted || formatSecondsToMMSS(bm.best_time_seconds || 0);
+    if (bm.best_distance_meters && bm.best_distance_meters > 0) {
+      const distLabel = isEasyRun
+        ? `${parseFloat((bm.best_distance_meters / 1609.34).toFixed(2))} mi`
+        : `${Math.round(bm.best_distance_meters)}m`;
+      return `Best: ${timeStr} (${distLabel})`;
+    }
+    return `Best: ${timeStr}`;
+  }
   if (bm.metric_type === 'load_pr' && bm.best_weight_lbs && bm.best_weight_lbs > 0) {
     const repPart = bm.best_reps ? ` × ${bm.best_reps}` : '';
     const rmPart = bm.estimated_1rm_lbs ? ` (1RM ${bm.estimated_1rm_lbs})` : '';
@@ -98,12 +142,10 @@ function formatBenchmarkValue(bm?: GlobalBenchmarkLog, isBodyweight?: boolean): 
     const time = bm.best_time_formatted ? ` (${bm.best_time_formatted})` : '';
     return `PR: ${bm.best_weight_lbs} lb${dist}${time}`;
   }
-  if ((bm.metric_type === 'time_trial' || bm.metric_type === 'erg_split') && bm.best_time_formatted) {
-    return `Best ${bm.best_time_formatted}`;
-  }
   if (bm.metric_type === 'bodyweight_reps' && bm.best_reps && bm.best_reps > 0) {
     return `PR: ${bm.best_reps} reps`;
   }
+  if (isEasyRun || isIntervalRun) return 'Best: 0:00';
   return isBodyweight ? 'PR: 0 reps' : 'PR: 0 lb';
 }
 
@@ -149,10 +191,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     loadLocalGlobalBenchmarks(effectiveUserId)
   );
 
-  // Inline quick-PR editor state
+  // Inline quick-PR / conditioning logger state
   const [editingBenchmarkMovementId, setEditingBenchmarkMovementId] = useState<string | null>(null);
   const [quickWeightInput, setQuickWeightInput] = useState<string>('');
   const [quickRepsInput, setQuickRepsInput] = useState<string>('5');
+  const [quickDistanceInput, setQuickDistanceInput] = useState<string>('');
+  const [quickTimeInput, setQuickTimeInput] = useState<string>('');
   const [quickRpeInput, setQuickRpeInput] = useState<string>('8');
 
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -396,23 +440,105 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         : ''
     );
     setQuickRepsInput(String(ex.benchmark?.best_reps || 5));
+    if (ex.isEasyRun) {
+      const existingMiles =
+        ex.benchmark?.best_distance_meters && ex.benchmark.best_distance_meters > 0
+          ? parseFloat((ex.benchmark.best_distance_meters / 1609.34).toFixed(2))
+          : ex.distanceMiles || 1.5;
+      setQuickDistanceInput(String(existingMiles));
+      setQuickTimeInput(ex.benchmark?.best_time_formatted || '');
+    } else if (ex.isIntervalRun) {
+      const existingMeters =
+        ex.benchmark?.best_distance_meters && ex.benchmark.best_distance_meters > 0
+          ? Math.round(ex.benchmark.best_distance_meters)
+          : parseDefaultDistanceMeters(ex.reps, ex.name, 400);
+      setQuickDistanceInput(String(existingMeters));
+      setQuickTimeInput(ex.benchmark?.best_time_formatted || '');
+    } else if (ex.isCarryDistance) {
+      const existingMeters =
+        ex.benchmark?.best_distance_meters && ex.benchmark.best_distance_meters > 0
+          ? Math.round(ex.benchmark.best_distance_meters)
+          : parseDefaultDistanceMeters(ex.reps, ex.name, 40);
+      setQuickDistanceInput(String(existingMeters));
+      setQuickTimeInput('');
+    } else {
+      setQuickDistanceInput('');
+      setQuickTimeInput('');
+    }
     setQuickRpeInput(String(ex.benchmark?.last_rpe || ex.targetRpe || 8));
   };
 
   const handleSaveQuickBenchmark = (ex: TransformedExercise) => {
+    const rpeNum = Math.min(10, Math.max(1, parseFloat(quickRpeInput) || 8));
+    const today = new Date().toISOString().split('T')[0];
+    const existing = globalBenchmarks.find((b) => b.movement_id === ex.movement_id);
+
+    // 1. Running / Conditioning / Interval Logging (Distance + Time)
+    if (ex.isEasyRun || ex.isIntervalRun) {
+      const parsedDist = parseFloat(quickDistanceInput);
+      const distValue = !isNaN(parsedDist) && parsedDist > 0 ? parsedDist : ex.isEasyRun ? ex.distanceMiles || 1.5 : 400;
+      const distMeters = ex.isEasyRun ? Math.round(distValue * 1609.34) : Math.round(distValue);
+      const timeSec = parseDurationToSeconds(quickTimeInput);
+      if (!timeSec || timeSec <= 0) return;
+
+      const formattedTime = formatSecondsToMMSS(timeSec);
+      const isFasterOrFirst = !existing?.best_time_seconds || timeSec <= existing.best_time_seconds;
+
+      const updatedRecord: GlobalBenchmarkLog = {
+        id: existing?.id || `bm-${effectiveUserId}-${ex.movement_id}`,
+        user_id: effectiveUserId,
+        movement_id: ex.movement_id,
+        movement_name: ex.name,
+        metric_type: ex.isIntervalRun ? 'erg_split' : 'time_trial',
+        best_time_seconds: isFasterOrFirst ? timeSec : existing?.best_time_seconds,
+        best_time_formatted: isFasterOrFirst ? formattedTime : existing?.best_time_formatted,
+        best_distance_meters: isFasterOrFirst ? distMeters : existing?.best_distance_meters || distMeters,
+        last_rpe: rpeNum,
+        last_logged_date: today,
+        session_count: (existing?.session_count || 0) + 1,
+        history: [
+          ...(existing?.history || []).slice(-29),
+          {
+            date: today,
+            time_seconds: timeSec,
+            distance_meters: distMeters,
+            rpe: rpeNum,
+          },
+        ],
+        updated_at: new Date().toISOString(),
+      };
+
+      const nextList = [
+        ...rawBenchmarks.filter((b) => b.movement_id !== ex.movement_id),
+        updatedRecord,
+      ];
+      setRawBenchmarks(nextList);
+      saveLocalGlobalBenchmarks(effectiveUserId, nextList);
+      saveGlobalBenchmarkToFirestore(updatedRecord).catch(() => {});
+      setEditingBenchmarkMovementId(null);
+      showTransientNotice(
+        `Logged ${ex.name} (${ex.isEasyRun ? `${distValue} mi` : `${distMeters}m`} in ${formattedTime}).`
+      );
+      return;
+    }
+
+    // 2. Strength / Carry / Bodyweight Logging
     const parsedWeight = parseFloat(quickWeightInput);
     const weightNum = !isNaN(parsedWeight) && parsedWeight > 0 ? parsedWeight : 0;
     const repsNum = Math.max(0, parseInt(quickRepsInput, 10) || 0);
-    const rpeNum = Math.min(10, Math.max(1, parseFloat(quickRpeInput) || 8));
+    const parsedCarryDist = parseFloat(quickDistanceInput);
+    const carryMeters =
+      ex.isCarryDistance && !isNaN(parsedCarryDist) && parsedCarryDist > 0
+        ? Math.round(parsedCarryDist)
+        : undefined;
 
     const isBodyweightOnly = ex.isBodyweight && weightNum === 0;
     if (!isBodyweightOnly && weightNum <= 0) return;
     if (isBodyweightOnly && repsNum <= 0) return;
 
     const effectiveReps = Math.max(1, repsNum);
-    const today = new Date().toISOString().split('T')[0];
-    const est1RM = weightNum > 0 ? Math.round(weightNum * (1 + effectiveReps / 30)) : undefined;
-    const existing = globalBenchmarks.find((b) => b.movement_id === ex.movement_id);
+    const est1RM =
+      !ex.isCarryDistance && weightNum > 0 ? Math.round(weightNum * (1 + effectiveReps / 30)) : undefined;
 
     const updatedRecord: GlobalBenchmarkLog = {
       id: existing?.id || `bm-${effectiveUserId}-${ex.movement_id}`,
@@ -430,6 +556,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         : weightNum >= (existing?.best_weight_lbs || 0)
         ? effectiveReps
         : existing?.best_reps,
+      best_distance_meters: carryMeters || existing?.best_distance_meters,
       estimated_1rm_lbs:
         est1RM && est1RM > 0 ? Math.max(est1RM, existing?.estimated_1rm_lbs || 0) : existing?.estimated_1rm_lbs,
       last_rpe: rpeNum,
@@ -441,6 +568,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           date: today,
           weight_lbs: weightNum > 0 ? weightNum : undefined,
           reps: effectiveReps,
+          distance_meters: carryMeters,
           rpe: rpeNum,
         },
       ],
@@ -458,13 +586,183 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     showTransientNotice(
       isBodyweightOnly
         ? `Saved ${updatedRecord.movement_name} (${effectiveReps} reps) to your global PRs.`
+        : ex.isCarryDistance && carryMeters
+        ? `Saved ${updatedRecord.movement_name} (${weightNum} lb · ${carryMeters}m) to your global PRs.`
         : `Saved ${updatedRecord.movement_name} (${weightNum} lb × ${effectiveReps}) to your global PRs.`
     );
+  };
+
+  const buildClientFallbackFlexBlock = (customNoteText: string): FlexBlockAdaptationResult => {
+    const noteLower = (customNoteText || '').toLowerCase();
+    const minMatch = noteLower.match(/\b(\d{2})\s*(?:min|mins|minute|minutes)\b/);
+    const requestedMinutes = minMatch ? Math.max(15, Math.min(75, parseInt(minMatch[1], 10))) : undefined;
+    const isTimeCapped =
+      Boolean(requestedMinutes && requestedMinutes <= 35) ||
+      /\b(short|express|quick|before shift|time cap)\b/.test(noteLower);
+    const wantsDbOnly =
+      /\b(hotel|dumbbell|dumbbells|db only|dbs up to)\b/.test(noteLower) ||
+      programState.constraint_mode === 'minimal_gear';
+    const wantsBwOnly = /\b(bodyweight only|no gear|no equipment|calisthenics only)\b/.test(noteLower);
+    const hasKneeOrHipIssue =
+      /\b(knee|hip|ankle|shin|ruck march|joint|low-impact)\b/.test(noteLower) ||
+      programState.constraint_mode === 'low_impact_rehab';
+    const hasShoulderIssue = /\b(shoulder|rotator|overhead|ac joint)\b/.test(noteLower);
+    const hasBackIssue = /\b(back|lumbar|spine|sciatica)\b/.test(noteLower);
+    const isFatiguedOrNightShift = /\b(night shift|fatigue|low sleep|cns|sore|exhausted|recovery)\b/.test(
+      noteLower
+    );
+
+    const adaptedExercises = transformed.exercises.map((ex, idx) => {
+      let name = ex.name;
+      let movementId = ex.movement_id || `flex-ex-${idx + 1}`;
+      let blockType = ex.blockType;
+      let sets = ex.sets;
+      let reps = ex.reps;
+      let targetRpe = ex.targetRpe;
+      let restSeconds = ex.restSeconds;
+      const reasons: string[] = [];
+      const lowerName = name.toLowerCase();
+      const isCardioOrRun = Boolean(ex.isEasyRun || ex.isIntervalRun);
+
+      if (hasKneeOrHipIssue) {
+        if (isCardioOrRun && !/\b(bike|rowerg|skierg|incline walk|recovery walk|zero-impact)\b/.test(lowerName)) {
+          if (ex.isIntervalRun) {
+            name = 'Zero-Impact SkiErg / RowErg / Bike Threshold Intervals';
+            movementId = 'skierg-1000m';
+            blockType = 'Engine';
+            if (!/\bm\b/i.test(reps)) reps = '400m';
+            reasons.push('Swapped impact running intervals for zero-impact erg repeats');
+          } else {
+            name = 'Zero-Impact Zone 2 Bike / RowErg / Incline Walk';
+            movementId = '2-mile-run';
+            blockType = 'Engine';
+            sets = 1;
+            if (!/\bmile/i.test(reps)) reps = '2.0 miles';
+            restSeconds = 0;
+            reasons.push('Replaced road-impact running/rucking with joint-safe Zone 2 aerobic work');
+          }
+        } else if (/\b(box jump|broad jump|jump|burpee|plyo|lunge|split squat)\b/.test(lowerName)) {
+          name = 'Low-Box Controlled Step-Ups (90° Knee Cap)';
+          movementId = 'controlled-step-up';
+          reps = '10 reps/leg';
+          reasons.push('Replaced high-impact/deep-flexion unilateral work with joint-safe step-ups');
+        } else if (/\b(back squat|front squat|goblet squat)\b/.test(lowerName) && !lowerName.includes('box')) {
+          name = wantsDbOnly ? 'Controlled Dumbbell Box Squat to Parallel' : 'Parallel Box Squat (Controlled Pause)';
+          movementId = 'back-squat';
+          reasons.push('Capped squat depth at parallel to protect knee & hip joints');
+        }
+      }
+
+      if (hasShoulderIssue && /\b(overhead press|military press|push press|shoulder press|bench press|dip)\b/.test(name.toLowerCase())) {
+        name = 'Neutral-Grip Dumbbell Floor Press (Scapular Safe)';
+        movementId = 'incline-db-press';
+        reasons.push('Swapped to neutral-grip floor press to protect shoulder capsule');
+      }
+
+      if (hasBackIssue && /\b(deadlift|rdl|romanian|good morning|back squat)\b/.test(name.toLowerCase())) {
+        name = 'Chest-Supported Dumbbell Row & Glute Bridge Pair';
+        movementId = 'weighted-pull-up';
+        reasons.push('Eliminated axial spinal shear load');
+      }
+
+      if (wantsBwOnly) {
+        if (/\b(deadlift|rdl|squat|lunge|leg press)\b/.test(name.toLowerCase())) {
+          name = 'Tempo Bodyweight Split Squats & Single-Leg Glute Bridges';
+          reps = '12-15 reps/side';
+          reasons.push('Adapted to bodyweight-only lower-body tempo work');
+        } else if (/\b(bench|press|push)\b/.test(name.toLowerCase())) {
+          name = 'Deficit Hand-Release Push-Ups (3s Lowering)';
+          reps = '15-20 reps';
+          reasons.push('Adapted to bodyweight-only pressing');
+        } else if (/\b(row|pull-up|pulldown|carry)\b/.test(name.toLowerCase())) {
+          name = 'Strict Pull-Ups or Inverted Table/Beam Rows';
+          reps = '8-12 reps';
+          reasons.push('Adapted to bodyweight-only pulling');
+        }
+      } else if (wantsDbOnly) {
+        if (/\b(barbell|trap bar|hex bar)\b/.test(name.toLowerCase()) && /\b(deadlift|rdl)\b/.test(name.toLowerCase())) {
+          name = 'Tempo Dumbbell Romanian Deadlift (3s Eccentric)';
+          movementId = 'db-rdl';
+          reps = '10-12 reps';
+          reasons.push('Swapped barbell pull for dumbbell tempo RDL');
+        } else if (/\b(barbell|back squat|front squat|leg press|hack squat)\b/.test(name.toLowerCase()) && !name.toLowerCase().includes('dumbbell')) {
+          name = 'Dual-Dumbbell Front / Goblet Squat (3s Lowering)';
+          movementId = 'db-goblet-squat';
+          reps = '10-12 reps';
+          reasons.push('Adapted barbell/machine squat for hotel/DB setup');
+        } else if (/\b(barbell bench|barbell incline|cable|machine|lat pulldown)\b/.test(name.toLowerCase())) {
+          name = /\b(row|pulldown|lat)\b/.test(name.toLowerCase())
+            ? 'Single-Arm Dumbbell Gorilla Row'
+            : 'Incline / Floor Dumbbell Press';
+          reasons.push('Adapted for dumbbell-only gym setup');
+        }
+      }
+
+      if (isTimeCapped && sets >= 3 && !ex.isEasyRun) {
+        sets = Math.max(2, sets - 1);
+        restSeconds = Math.max(30, Math.min(restSeconds, 60));
+        reasons.push('Condensed sets & rest to fit time cap');
+      }
+
+      if (isFatiguedOrNightShift) {
+        targetRpe = Math.max(6, Math.min(targetRpe, 7));
+        if (sets >= 4 && !ex.isEasyRun) sets = sets - 1;
+        reasons.push('Capped intensity at RPE 7 (2-3 RIR) to protect CNS recovery');
+      }
+
+      const bm = globalBenchmarks.find((b) => b.movement_id === movementId || b.movement_id === ex.movement_id);
+      let prescribedLoadNote: string | undefined;
+      if (bm?.best_weight_lbs && bm.best_weight_lbs > 0 && !isCardioOrRun && !wantsBwOnly) {
+        const pct = isFatiguedOrNightShift ? 0.75 : 0.82;
+        const base1Rm = bm.estimated_1rm_lbs || bm.best_weight_lbs;
+        const workingLoad = Math.max(5, Math.round((base1Rm * pct) / 5) * 5);
+        prescribedLoadNote = `Target ~${workingLoad} lb`;
+      } else if (ex.prescribedWeightLbs && !isCardioOrRun && !wantsBwOnly) {
+        prescribedLoadNote = `Target ~${ex.prescribedWeightLbs} lb`;
+      }
+
+      const adaptationReason =
+        reasons.length > 0 ? reasons.join(' · ') : 'Calibrated to active track & readiness profile';
+
+      return {
+        movement_id: movementId,
+        name,
+        blockType,
+        sets,
+        reps,
+        targetRpe,
+        restSeconds,
+        prescribedLoadNote,
+        notes: `${adaptationReason}${ex.notes ? ` · ${ex.notes}` : ''}`,
+        adaptationReason,
+      };
+    });
+
+    return {
+      title: `${transformed.session.title} (Flex Adapted)`,
+      rationale: customNoteText
+        ? `Adapted for "${customNoteText}" while preserving your active track and logged movement benchmarks.`
+        : 'Adapted for your active volume tier, readiness mode, and logged movement benchmarks.',
+      estimatedMinutes: requestedMinutes || (isTimeCapped ? 30 : transformed.estimatedMinutes),
+      exercises: adaptedExercises,
+      volumeTier: programState.volume_tier,
+      constraintMode: programState.constraint_mode,
+      trackId: displayedTrack.id,
+      sequentialDayIndex: programState.sequential_day_index,
+      generatedAt: new Date().toISOString(),
+    };
   };
 
   const handleGenerateFlexBlock = async () => {
     setIsGeneratingFlex(true);
     setFlexError(null);
+    const combinedNote = [
+      operationalCondition !== 'garrison' ? `Operational Condition: ${operationalCondition}` : '',
+      flexNote.trim(),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
     try {
       const response = await fetch('/api/gemini/flex-block', {
         method: 'POST',
@@ -479,22 +777,31 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           sessionFocus: transformed.session.focus,
           exercises: transformed.exercises,
           benchmarks: globalBenchmarks,
-          customNote: [
-            operationalCondition !== 'garrison' ? `Operational Condition: ${operationalCondition}` : '',
-            flexNote.trim(),
-          ]
-            .filter(Boolean)
-            .join(' · '),
+          customNote: combinedNote,
         }),
       });
-      const json = await response.json();
-      if (!response.ok || !json?.success) {
+
+      const rawText = await response.text();
+      let json: any = null;
+      if (rawText && rawText.trim().length > 0) {
+        const cleaned = rawText
+          .trim()
+          .replace(/^```(?:json)?\s*/i, '')
+          .replace(/\s*```$/i, '')
+          .trim();
+        json = JSON.parse(cleaned);
+      }
+
+      if (!response.ok || !json?.success || !json?.data) {
         throw new Error(json?.error || `Flex Block request failed (${response.status})`);
       }
       setActiveFlexAdaptation(json.data as FlexBlockAdaptationResult);
       showTransientNotice('Flex Block adapted today’s session using your active program, constraints, and PRs.');
-    } catch (err: any) {
-      setFlexError(err?.message || 'Unable to reach Flex Block adaptation service right now.');
+    } catch {
+      // Seamlessly deliver deterministic Flex Block adaptation if server/model response was interrupted or malformed
+      const fallbackResult = buildClientFallbackFlexBlock(combinedNote);
+      setActiveFlexAdaptation(fallbackResult);
+      showTransientNotice('Flex Block adapted today’s session using your active program, constraints, and PRs.');
     } finally {
       setIsGeneratingFlex(false);
     }
@@ -1171,58 +1478,117 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                   </div>
                                 ) : null}
 
-                                {!ex.isEasyRun && !ex.isIntervalRun && (
-                                  <div className="flex items-center gap-2 text-[11px]">
-                                    <span
-                                      className={`inline-flex items-center gap-1 ${
-                                        ex.benchmark ? 'text-emerald-400' : 'text-slate-500'
-                                      }`}
-                                    >
-                                      <Trophy className="w-3 h-3 shrink-0" />
-                                      <span>{formatBenchmarkValue(ex.benchmark, ex.isBodyweight)}</span>
+                                <div className="flex items-center gap-2 text-[11px]">
+                                  <span
+                                    className={`inline-flex items-center gap-1 ${
+                                      ex.benchmark ? 'text-emerald-400' : 'text-slate-500'
+                                    }`}
+                                  >
+                                    <Trophy className="w-3 h-3 shrink-0" />
+                                    <span>
+                                      {formatBenchmarkValue(
+                                        ex.benchmark,
+                                        ex.isBodyweight,
+                                        ex.isEasyRun,
+                                        ex.isIntervalRun
+                                      )}
                                     </span>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        isEditing
-                                          ? setEditingBenchmarkMovementId(null)
-                                          : handleOpenQuickBenchmark(ex)
-                                      }
-                                      aria-label={`Edit PR for ${ex.name}`}
-                                      className="text-slate-400 hover:text-amber-300 transition-colors cursor-pointer inline-flex items-center gap-0.5 font-sans"
-                                    >
-                                      <Pencil className="w-3 h-3" />
-                                      <span>{isEditing ? 'Close' : 'Log PR'}</span>
-                                    </button>
-                                  </div>
-                                )}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      isEditing
+                                        ? setEditingBenchmarkMovementId(null)
+                                        : handleOpenQuickBenchmark(ex)
+                                    }
+                                    aria-label={`Log performance for ${ex.name}`}
+                                    className="text-slate-400 hover:text-amber-300 transition-colors cursor-pointer inline-flex items-center gap-0.5 font-sans"
+                                  >
+                                    <Pencil className="w-3 h-3" />
+                                    <span>
+                                      {isEditing
+                                        ? 'Close'
+                                        : ex.isEasyRun || ex.isIntervalRun
+                                        ? 'Log Time'
+                                        : 'Log PR'}
+                                    </span>
+                                  </button>
+                                </div>
                               </div>
                             </div>
 
-                            {/* Inline Quick Global PR Editor */}
+                            {/* Inline Quick Global PR / Conditioning Logger */}
                             {isEditing && (
                               <div className="ml-0 sm:ml-6 rounded-xl bg-[#0B0E14] border border-[#262F40] p-3 flex flex-col sm:flex-row sm:items-end gap-2.5">
-                                <div className="flex-1 min-w-[100px]">
-                                  <label className="block text-[11px] text-slate-400 mb-1">
-                                    Weight (lbs){ex.isBodyweight ? ' — 0 for BW' : ''}
-                                  </label>
-                                  <input
-                                    type="number"
-                                    value={quickWeightInput}
-                                    onChange={(e) => setQuickWeightInput(e.target.value)}
-                                    className="w-full min-h-[38px] px-3 rounded-lg bg-[#11161F] border border-[#262F40] text-xs font-mono text-white tabular-nums focus:outline-none focus:border-amber-400"
-                                    placeholder={ex.isBodyweight ? '0' : 'e.g. 225'}
-                                  />
-                                </div>
-                                <div className="w-full sm:w-20">
-                                  <label className="block text-[11px] text-slate-400 mb-1">Reps</label>
-                                  <input
-                                    type="number"
-                                    value={quickRepsInput}
-                                    onChange={(e) => setQuickRepsInput(e.target.value)}
-                                    className="w-full min-h-[38px] px-3 rounded-lg bg-[#11161F] border border-[#262F40] text-xs font-mono text-white tabular-nums focus:outline-none focus:border-amber-400"
-                                  />
-                                </div>
+                                {ex.isEasyRun || ex.isIntervalRun ? (
+                                  <>
+                                    <div className="flex-1 min-w-[110px]">
+                                      <label className="block text-[11px] text-slate-400 mb-1">
+                                        {ex.isEasyRun ? 'Distance (miles)' : 'Interval Distance (m)'}
+                                      </label>
+                                      <input
+                                        type="number"
+                                        step={ex.isEasyRun ? '0.1' : '50'}
+                                        min="0"
+                                        value={quickDistanceInput}
+                                        onChange={(e) => setQuickDistanceInput(e.target.value)}
+                                        className="w-full min-h-[38px] px-3 rounded-lg bg-[#11161F] border border-[#262F40] text-xs font-mono text-white tabular-nums focus:outline-none focus:border-amber-400"
+                                        placeholder={ex.isEasyRun ? 'e.g. 2.0' : 'e.g. 400'}
+                                      />
+                                    </div>
+                                    <div className="flex-1 min-w-[110px]">
+                                      <label className="block text-[11px] text-slate-400 mb-1">
+                                        {ex.isEasyRun ? 'Duration (MM:SS)' : 'Best Split Time (MM:SS)'}
+                                      </label>
+                                      <input
+                                        type="text"
+                                        value={quickTimeInput}
+                                        onChange={(e) => setQuickTimeInput(e.target.value)}
+                                        className="w-full min-h-[38px] px-3 rounded-lg bg-[#11161F] border border-[#262F40] text-xs font-mono text-white tabular-nums focus:outline-none focus:border-amber-400"
+                                        placeholder={ex.isEasyRun ? 'e.g. 16:30' : 'e.g. 1:25'}
+                                      />
+                                    </div>
+                                  </>
+                                ) : (
+                                  <>
+                                    <div className="flex-1 min-w-[100px]">
+                                      <label className="block text-[11px] text-slate-400 mb-1">
+                                        Weight (lbs){ex.isBodyweight ? ' — 0 for BW' : ''}
+                                      </label>
+                                      <input
+                                        type="number"
+                                        value={quickWeightInput}
+                                        onChange={(e) => setQuickWeightInput(e.target.value)}
+                                        className="w-full min-h-[38px] px-3 rounded-lg bg-[#11161F] border border-[#262F40] text-xs font-mono text-white tabular-nums focus:outline-none focus:border-amber-400"
+                                        placeholder={ex.isBodyweight ? '0' : 'e.g. 225'}
+                                      />
+                                    </div>
+                                    {ex.isCarryDistance ? (
+                                      <div className="w-full sm:w-28">
+                                        <label className="block text-[11px] text-slate-400 mb-1">
+                                          Distance (m)
+                                        </label>
+                                        <input
+                                          type="number"
+                                          value={quickDistanceInput}
+                                          onChange={(e) => setQuickDistanceInput(e.target.value)}
+                                          className="w-full min-h-[38px] px-3 rounded-lg bg-[#11161F] border border-[#262F40] text-xs font-mono text-white tabular-nums focus:outline-none focus:border-amber-400"
+                                          placeholder="e.g. 40"
+                                        />
+                                      </div>
+                                    ) : (
+                                      <div className="w-full sm:w-20">
+                                        <label className="block text-[11px] text-slate-400 mb-1">Reps</label>
+                                        <input
+                                          type="number"
+                                          value={quickRepsInput}
+                                          onChange={(e) => setQuickRepsInput(e.target.value)}
+                                          className="w-full min-h-[38px] px-3 rounded-lg bg-[#11161F] border border-[#262F40] text-xs font-mono text-white tabular-nums focus:outline-none focus:border-amber-400"
+                                        />
+                                      </div>
+                                    )}
+                                  </>
+                                )}
                                 <div className="w-full sm:w-20">
                                   <label className="block text-[11px] text-slate-400 mb-1">RPE</label>
                                   <input
@@ -1241,7 +1607,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                   className="min-h-[38px] px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#0B0E14] text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                                 >
                                   <Check className="w-3.5 h-3.5" />
-                                  <span>Save PR</span>
+                                  <span>{ex.isEasyRun || ex.isIntervalRun ? 'Save Log' : 'Save PR'}</span>
                                 </button>
                               </div>
                             )}
@@ -1249,62 +1615,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         );
                       })}
                 </div>
-
-                {/* Conditioning / Cardio Row */}
-                {transformed.cardio && !activeFlexAdaptation && (
-                  <div className="px-4 sm:px-6 py-4 border-t border-[#1E2635] bg-[#0B0E14]/45">
-                    {transformed.cardio.isRest ? (
-                      <div className="flex items-center gap-2 text-xs text-slate-500">
-                        <Activity className="w-3.5 h-3.5 shrink-0" />
-                        <span>Cardio: Rest Day — no separate run prescribed</span>
-                      </div>
-                    ) : (
-                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-                        <div className="space-y-0.5 min-w-0">
-                          <div className="flex items-center gap-2 text-xs text-emerald-400 font-medium">
-                            <Activity className="w-3.5 h-3.5 shrink-0" />
-                            <span>
-                              {transformed.cardio.isInterval
-                                ? 'Interval Conditioning'
-                                : 'Continuous Conditioning'}
-                            </span>
-                            {transformed.cardio.wasSwapped && (
-                              <span className="text-amber-300 font-normal">· Auto-Swapped</span>
-                            )}
-                          </div>
-                          <h4 className="text-sm sm:text-base font-semibold text-white">
-                            {transformed.cardio.run}
-                          </h4>
-                          <p className="text-xs text-slate-400">
-                            Effort: {transformed.cardio.pace}
-                          </p>
-                        </div>
-
-                        <div className="shrink-0 font-mono tabular-nums md:text-right">
-                          {transformed.cardio.isInterval ? (
-                            <div className="text-sm font-semibold text-amber-300">
-                              {transformed.cardio.intervalSets || 6} × {transformed.cardio.intervalReps || '400m'}
-                              <div className="text-[11px] font-normal text-slate-400">
-                                Distance &amp; split time
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="text-sm font-semibold text-emerald-300">
-                              {transformed.cardio.distanceMiles
-                                ? `${transformed.cardio.distanceMiles} ${
-                                    transformed.cardio.distanceMiles === 1 ? 'mile' : 'miles'
-                                  }`
-                                : 'Distance & Time'}
-                              <div className="text-[11px] font-normal text-slate-400">
-                                Log distance &amp; time
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
               </>
             )}
 

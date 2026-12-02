@@ -22,6 +22,7 @@ import {
   isIntervalRunExercise,
   isContinuousRunOrRuckExercise,
   isCarryDistanceExercise,
+  parseDefaultDistanceMeters,
 } from '../types';
 import {
   PROTOCOL_DATA,
@@ -40,7 +41,6 @@ import { matchExerciseNameToMovementId } from './trainingTracksData';
 import {
   applyOperationalConditionToDay,
   applyOperationalConditionToExercises,
-  applyOperationalConditionToProgram,
 } from '../utils/operationalAdjuster';
 import {
   getExerciseFormat,
@@ -606,7 +606,17 @@ function getConstraintSwapForExercise(
   reps: string,
   constraintMode: ConstraintMode,
   isSuperset: boolean
-): { name: string; movementId?: string; reps?: string; reason: string; notes: string } | null {
+): {
+  name: string;
+  movementId?: string;
+  sets?: number;
+  reps?: string;
+  isEasyRun?: boolean;
+  isIntervalRun?: boolean;
+  distanceMiles?: number;
+  reason: string;
+  notes: string;
+} | null {
   if (constraintMode === 'full_duty') return null;
   const lower = name.toLowerCase();
 
@@ -675,15 +685,52 @@ function getConstraintSwapForExercise(
         notes: 'Ribs stacked over pelvis, 2-second hold at full extension.',
       };
     }
-    if (/\b(sprint|400m|800m|100m|hill sprint|track|shuttle|run|agility)\b/.test(lower)) {
+
+    // 1. Continuous run or ruck -> Zero-Impact Zone 2 Bike / RowErg / Incline Walk (1 set, log Distance & Time)
+    if (isContinuousRunOrRuckExercise(name, reps)) {
+      if (/\b(recovery walk|recovery flush|incline walk|incline treadmill walk|zone 1|zero-impact|bike|rowerg|skierg)\b/i.test(lower)) {
+        return null;
+      }
+      const dist = extractDistanceMiles(name, reps) || 2.0;
+      const isRuck = /\bruck\b/i.test(lower);
       return {
-        name: 'SkiErg / RowErg / Assault Bike Threshold Intervals',
-        movementId: 'skierg-1000m',
-        reps: '6 × 90s hard / 60s easy',
-        reason: 'Replaces footstrike impact with zero-impact ergometer threshold conditioning.',
-        notes: 'Matches Zone 4 cardiovascular stimulus with zero joint impact.',
+        name: isRuck
+          ? 'Zero-Impact Incline Treadmill Walk or Zone 2 Bike / RowErg'
+          : 'Zero-Impact Zone 2 Bike / RowErg / Incline Walk',
+        movementId: '2-mile-run',
+        sets: 1,
+        reps: `${dist} ${dist === 1 ? 'mile' : 'miles'}`,
+        isEasyRun: true,
+        isIntervalRun: false,
+        distanceMiles: dist,
+        reason: 'Replaces road-impact running/rucking with zero-impact Zone 2 aerobic conditioning.',
+        notes: 'Strict Zone 2 conversational pace (130–145 BPM) — zero joint impact; log distance & time.',
       };
     }
+
+    // 2. Interval run / track repeats / sprints -> Zero-Impact SkiErg / RowErg / Bike Threshold Intervals (preserves sets × meter distance for interval logging)
+    if (
+      !/\b(sled|prowler)\b/i.test(lower) &&
+      (isIntervalRunExercise(name, reps) ||
+        /\b(sprint|400m|800m|1,000m|1000m|100m|200m|300m|hill sprint|track|shuttle|agility|t-drill|t-test|imt bound|strides)\b/.test(
+          lower
+        ))
+    ) {
+      if (/\b(skierg|rowerg|assault bike|air bike|zero-impact)\b/i.test(lower)) {
+        return null;
+      }
+      const distMeters = parseDefaultDistanceMeters(reps, name, 400);
+      return {
+        name: 'Zero-Impact SkiErg / RowErg / Bike Threshold Intervals',
+        movementId: 'skierg-1000m',
+        reps: `${distMeters}m`,
+        isEasyRun: false,
+        isIntervalRun: true,
+        reason: 'Replaces footstrike impact with zero-impact ergometer threshold intervals.',
+        notes: 'Matches Zone 4 cardiovascular stimulus on SkiErg, RowErg, or Bike; log distance (m) & split time per set.',
+      };
+    }
+
     if (/\b(overhead press|military press|push press|shoulder press)\b/.test(lower) && !lower.includes('landmine')) {
       return {
         name: 'Half-Kneeling Landmine / Neutral-Grip DB Press',
@@ -770,7 +817,36 @@ function getConstraintSwapForExercise(
         notes: 'Full hip extension, 2-second squeeze at top.',
       };
     }
-    if (/\b(ski\s*erg|row\s*erg|assault bike|air bike)\b/.test(lower)) {
+    if (/\b(ski\s*erg|row\s*erg|assault bike|air bike|stationary bike|rower|treadmill)\b/.test(lower)) {
+      if (isIntervalRunExercise(name, reps)) {
+        const distMeters = parseDefaultDistanceMeters(reps, name, 400);
+        return {
+          name: 'Outdoor Field / Road Shuttle Repeats (No Machines)',
+          movementId: '400m-repeats',
+          reps: `${distMeters}m`,
+          isEasyRun: false,
+          isIntervalRun: true,
+          reason: 'Replaces machine/treadmill intervals with outdoor shuttle repeats.',
+          notes: 'Run hard repeats on flat road or field course; log distance (m) & split time.',
+        };
+      }
+      if (isContinuousRunOrRuckExercise(name, reps)) {
+        const dist = extractDistanceMiles(name, reps) || 2.0;
+        const isRuck = /\bruck\b/i.test(lower);
+        return {
+          name: isRuck
+            ? 'Outdoor Weighted Patrol Ruck March (No Treadmill)'
+            : 'Outdoor Road / Trail Aerobic Run (No Machines)',
+          movementId: isRuck ? 'ruck-march' : '2-mile-run',
+          sets: 1,
+          reps: `${dist} ${dist === 1 ? 'mile' : 'miles'}`,
+          isEasyRun: true,
+          isIntervalRun: false,
+          distanceMiles: dist,
+          reason: 'Adapted machine/treadmill cardio for outdoor minimal-gear execution.',
+          notes: 'Execute outdoors on road or trail; log distance & time.',
+        };
+      }
       return {
         name: 'Kettlebell / Dumbbell Swings + Shadow Shuttle Bursts',
         movementId: 'skierg-1000m',
@@ -953,7 +1029,7 @@ function buildPrescribedExercisesFromProtocolDay(
       return getDefaultRestPeriod(str.replace(/\[.*?\]/g, '').trim());
     })();
 
-    const isInterval = isIntervalRunExercise(name, parsed.targetReps) || isIntervalRunExercise(str, str);
+    const isInterval = isIntervalRunExercise(name, parsed.targetReps);
     const isEasyRun = !isInterval && isContinuousRunOrRuckExercise(name, parsed.targetReps);
     const isCarry = isCarryDistanceExercise(name, parsed.targetReps);
     const isBw = isBodyweightExercise(name, adjustedDay.focus);
@@ -1059,7 +1135,9 @@ function buildPrescribedExercisesFromProtocolDay(
       isIntervalRun: isInterval,
       isCarryDistance: isCarry,
       isBodyweight: isBw,
-      distanceMiles: isEasyRun ? extractDistanceMiles(str) : undefined,
+      distanceMiles: isEasyRun
+        ? extractDistanceMiles(name, parsed.targetReps) || extractDistanceMiles(str) || 1.5
+        : undefined,
       sourceTemplate: enrichedTemplate,
     };
   });
@@ -1175,6 +1253,66 @@ function buildCardioPrescription(
 }
 
 /**
+ * Ensures any real running or interval conditioning prescribed in `day.run` is promoted into `day.strength`
+ * (if not already present there) and clears `day.run` to `'Included in session'`.
+ * That way every program day has a single unified list of loggable exercises — so operational conditions
+ * and constraint swaps replace the running/conditioning in place rather than keeping the old run and adding a second cardio block.
+ */
+function normalizeProtocolDayConditioning(rawDay: ProtocolDay): ProtocolDay {
+  const realStrength = (rawDay.strength || []).filter(isRealStrengthEntry);
+  if (!isRealConditioningRunEntry(rawDay.run)) {
+    return rawDay;
+  }
+
+  const runIsInterval = isIntervalRunExercise(rawDay.run, rawDay.pace);
+  const alreadyInStrength = realStrength.some((line) => {
+    const p = parseExerciseString(line);
+    if (runIsInterval) {
+      return isIntervalRunExercise(p.name, p.targetReps);
+    }
+    return (
+      isContinuousRunOrRuckExercise(p.name, p.targetReps) ||
+      (rawDay.run.toLowerCase().includes('strides') && p.name.toLowerCase().includes('strides'))
+    );
+  });
+
+  const nextStrength = [...(rawDay.strength || [])];
+  if (!alreadyInStrength) {
+    if (runIsInterval) {
+      const spec = parseIntervalSetsAndReps(rawDay.run, rawDay.pace) || {
+        sets: 6,
+        targetReps: '400m',
+        restSeconds: 90,
+      };
+      const cleanTitle =
+        rawDay.run
+          .replace(/\(\s*\d+(?:\s*[-–]\s*\d+)?\s*[x×]\s*[^)]+\)/gi, '')
+          .replace(/^\s*\d+(?:\s*[-–]\s*\d+)?\s*[x×]\s*/i, '')
+          .trim() || rawDay.run.trim();
+      nextStrength.push(
+        `${cleanTitle} (${spec.sets}x${spec.targetReps}) [Effort: ${rawDay.pace || 'Hard Interval Pace'} • Rest: ${
+          spec.restSeconds || 90
+        }s]`
+      );
+    } else {
+      const dist = extractDistanceMiles(rawDay.run, rawDay.pace) || 2.5;
+      const cleanRunTitle = rawDay.run.replace(/\(\s*1\s*[x×]\s*[\d.]+\s*miles?\s*\)/gi, '').trim();
+      nextStrength.push(
+        `${cleanRunTitle} (1x${dist} ${dist === 1 ? 'mile' : 'miles'}) [Effort: ${
+          rawDay.pace || 'Zone 2 Conversational Pace'
+        } • Rest: 0s]`
+      );
+    }
+  }
+
+  return {
+    ...rawDay,
+    strength: nextStrength,
+    run: 'Included in session',
+  };
+}
+
+/**
  * Resolves and transforms a specific (weekNumber, dayInWeek) of ANY real program track
  * applying Volume Tier, Readiness/Constraint Mode, Operational Condition, and Global PRs.
  */
@@ -1193,8 +1331,12 @@ export function transformRealProgramDay(
   const rawDay = phase.days[clampedDayInWeek - 1] || phase.days[0];
   const sequentialDayIndex = (clampedWeek - 1) * 7 + clampedDayInWeek;
 
-  // Apply 1-Tap Operational Condition (adjusts both strength & cardio volume + intensity)
-  const adjustedProtocolDay = applyOperationalConditionToDay(rawDay, operationalCondition);
+  // Normalize conditioning into strength list so running/intervals exist in one loggable place across all programs
+  const normalizedRawDay = normalizeProtocolDayConditioning(rawDay);
+  const rawStrengthLinesBeforeOp = (normalizedRawDay.strength || []).filter(isRealStrengthEntry);
+
+  // Apply 1-Tap Operational Condition (adjusts both strength & cardio volume + intensity in place)
+  const adjustedProtocolDay = applyOperationalConditionToDay(normalizedRawDay, operationalCondition);
 
   const customScheduleDay =
     track.isCustom || track.isCoachPublished
@@ -1205,11 +1347,55 @@ export function transformRealProgramDay(
     ? Boolean(customScheduleDay.isRestDay || (!customScheduleDay.exercises?.length && !customScheduleDay.conditioning))
     : isProtocolDayRest(rawDay);
 
+  const customDayTemplates: ExerciseTemplate[] = (() => {
+    if (!customScheduleDay) return [];
+    const list = [...(customScheduleDay.exercises || [])];
+    if (isRealConditioningRunEntry(customScheduleDay.conditioning)) {
+      const condStr = customScheduleDay.conditioning!;
+      const condIsInterval = isIntervalRunExercise(condStr, condStr);
+      const alreadyHasCardio = list.some(
+        (e) =>
+          e.type === 'cardio' ||
+          isIntervalRunExercise(e.name, e.targetReps) ||
+          isContinuousRunOrRuckExercise(e.name, e.targetReps, e.type)
+      );
+      if (!alreadyHasCardio) {
+        if (condIsInterval) {
+          const spec = parseIntervalSetsAndReps(condStr, '') || { sets: 6, targetReps: '400m', restSeconds: 90 };
+          list.push({
+            id: `${track.id}-d${clampedDayInWeek}-cond`,
+            name: condStr,
+            muscleGroup: 'Full Body',
+            type: 'cardio',
+            defaultSets: spec.sets,
+            targetReps: spec.targetReps,
+            targetRpe: 8,
+            restPeriodSeconds: spec.restSeconds || 90,
+          });
+        } else {
+          const dist = extractDistanceMiles(condStr) || 2.0;
+          list.push({
+            id: `${track.id}-d${clampedDayInWeek}-cond`,
+            name: condStr,
+            muscleGroup: 'Full Body',
+            type: 'cardio',
+            defaultSets: 1,
+            targetReps: `${dist} ${dist === 1 ? 'mile' : 'miles'}`,
+            distance_miles: dist,
+            targetRpe: 7,
+            restPeriodSeconds: 0,
+          });
+        }
+      }
+    }
+    return list;
+  })();
+
   const baseExercises: PrescribedExercise[] = isRestDay
     ? []
     : customScheduleDay
     ? buildPrescribedExercisesFromTemplates(
-        customScheduleDay.exercises || [],
+        customDayTemplates,
         track,
         clampedDayInWeek,
         operationalCondition
@@ -1227,7 +1413,7 @@ export function transformRealProgramDay(
   let totalSetsAdjusted = 0;
   let swappedCount = cardio.wasSwapped ? 1 : 0;
 
-  const transformedExercises: TransformedExercise[] = baseExercises.map((ex) => {
+  const transformedExercises: TransformedExercise[] = baseExercises.map((ex, idx) => {
     const originalSets = ex.sets;
     if (!ex.isEasyRun) {
       totalSetsOriginal += originalSets;
@@ -1238,8 +1424,17 @@ export function transformRealProgramDay(
     let activeReps = ex.reps;
     let activeNotes = ex.notes;
     let activeSupersetExercises = ex.supersetExercises;
-    let wasSwapped = false;
-    let swapReason: string | undefined;
+    let wasSwapped = Boolean(ex.sourceTemplate?.originalExerciseName);
+    let swapReason: string | undefined = ex.sourceTemplate?.adaptationReason;
+    let originalNameFromOp: string | undefined = ex.sourceTemplate?.originalExerciseName;
+
+    if (!customScheduleDay && operationalCondition !== 'garrison' && rawStrengthLinesBeforeOp[idx]) {
+      const origParsed = parseExerciseString(rawStrengthLinesBeforeOp[idx]);
+      if (origParsed.name && origParsed.name.toLowerCase() !== ex.name.toLowerCase()) {
+        wasSwapped = true;
+        originalNameFromOp = origParsed.name;
+      }
+    }
 
     const constraintSwap = getConstraintSwapForExercise(
       ex.name,
@@ -1264,15 +1459,30 @@ export function transformRealProgramDay(
           name: swappedParts[i] || sub.name,
         }));
       }
+    } else if (wasSwapped) {
+      swappedCount += 1;
     }
 
+    const activeIsIntervalRun =
+      constraintSwap?.isIntervalRun !== undefined
+        ? constraintSwap.isIntervalRun
+        : isIntervalRunExercise(activeName, activeReps);
+    const activeIsEasyRun =
+      constraintSwap?.isEasyRun !== undefined
+        ? constraintSwap.isEasyRun
+        : !activeIsIntervalRun && isContinuousRunOrRuckExercise(activeName, activeReps);
+    const activeDistanceMiles =
+      constraintSwap?.distanceMiles ??
+      (activeIsEasyRun ? ex.distanceMiles || extractDistanceMiles(activeName, activeReps) || 1.5 : undefined);
+
     // Standard Volume Tier trims accessory sets by ~20–25%
-    let adjustedSets = originalSets;
+    let adjustedSets = constraintSwap?.sets !== undefined ? constraintSwap.sets : activeIsEasyRun ? 1 : originalSets;
     let wasVolumeTrimmed = false;
     if (
       programState.volume_tier === 'standard' &&
       ex.isAccessory &&
-      !ex.isEasyRun &&
+      !activeIsEasyRun &&
+      !activeIsIntervalRun &&
       adjustedSets >= 3
     ) {
       const reduced = Math.max(2, Math.round(adjustedSets * 0.75));
@@ -1282,17 +1492,29 @@ export function transformRealProgramDay(
       }
     }
 
-    if (!ex.isEasyRun) {
+    if (!activeIsEasyRun) {
       totalSetsAdjusted += adjustedSets;
     }
 
     const benchmark = bmMap.get(activeMovementId) || bmMap.get(ex.movement_id);
     let prescribedWeightLbs: number | undefined;
-    if (benchmark?.estimated_1rm_lbs && ex.loadPercent1RM && !ex.isBodyweight) {
+    if (benchmark?.estimated_1rm_lbs && ex.loadPercent1RM && !ex.isBodyweight && !activeIsEasyRun && !activeIsIntervalRun) {
       prescribedWeightLbs = roundToNearest5(benchmark.estimated_1rm_lbs * ex.loadPercent1RM);
     } else if (benchmark?.best_weight_lbs && ex.isCarryDistance) {
       prescribedWeightLbs = benchmark.best_weight_lbs;
     }
+
+    const updatedSourceTemplate: ExerciseTemplate | undefined = ex.sourceTemplate
+      ? {
+          ...ex.sourceTemplate,
+          name: activeName,
+          type: activeIsEasyRun || activeIsIntervalRun ? 'cardio' : ex.sourceTemplate.type,
+          defaultSets: activeIsEasyRun ? 1 : adjustedSets,
+          targetReps: activeReps,
+          distance_miles: activeDistanceMiles ?? ex.sourceTemplate.distance_miles,
+          restPeriodSeconds: activeIsEasyRun ? 0 : ex.restSeconds,
+        }
+      : undefined;
 
     return {
       ...ex,
@@ -1302,13 +1524,18 @@ export function transformRealProgramDay(
       notes: activeNotes,
       supersetExercises: activeSupersetExercises,
       sets: adjustedSets,
+      restSeconds: activeIsEasyRun ? 0 : ex.restSeconds,
+      isEasyRun: activeIsEasyRun,
+      isIntervalRun: activeIsIntervalRun,
+      distanceMiles: activeDistanceMiles,
       originalSets,
-      originalName: wasSwapped ? ex.name : undefined,
+      originalName: wasSwapped ? originalNameFromOp || ex.name : undefined,
       wasVolumeTrimmed,
       wasSwapped,
       swapReason,
       benchmark,
       prescribedWeightLbs,
+      sourceTemplate: updatedSourceTemplate,
     };
   });
 
@@ -1564,14 +1791,12 @@ export function buildWorkoutProgramForLaunch(
           ],
   };
 
-  // Note: Operational condition is already reflected on protocol days, but applying badge prefix keeps modal clarity
-  if (operationalCondition !== 'garrison' && !track.isCustom && !track.isCoachPublished) {
+  // Note: Operational condition is already applied in place to transformed.exercises
+  if (operationalCondition !== 'garrison') {
     return {
       ...baseProgram,
       title: `[${operationalCondition.replace(/_/g, ' ').toUpperCase()}] ${baseProgram.title}`,
     };
   }
-  return operationalCondition !== 'garrison'
-    ? applyOperationalConditionToProgram(baseProgram, operationalCondition)
-    : baseProgram;
+  return baseProgram;
 }

@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   AlertTriangle,
   Calendar,
+  X,
 } from 'lucide-react';
 import { AthleteProfile, BodyweightEntry, RecoveryCheckIn, WorkoutSessionLog } from '../types';
 import {
@@ -35,7 +36,7 @@ export const DailyReadinessModal: React.FC<DailyReadinessModalProps> = ({
   userEmail,
   onComplete,
   onClose,
-  allowDismiss = false,
+  allowDismiss = true,
 }) => {
   const todayStr = getLocalTodayDateStr();
   const formattedToday = useMemo(() => {
@@ -130,6 +131,26 @@ export const DailyReadinessModal: React.FC<DailyReadinessModalProps> = ({
     weightInput,
   ]);
 
+  const handleDismiss = () => {
+    markDailyReadinessCompletedToday(athlete, userId, userEmail);
+    if (onClose) {
+      onClose();
+    } else {
+      onComplete(athlete);
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen || !allowDismiss) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleDismiss();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, allowDismiss, athlete, userId, userEmail]);
+
   if (!isOpen) return null;
 
   const isHighFatigue = sleepHours <= 5.5 || shiftStress >= 4 || muscleSoreness >= 4;
@@ -192,8 +213,14 @@ export const DailyReadinessModal: React.FC<DailyReadinessModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fade-in overflow-y-auto">
-      <div className="relative w-full max-w-lg bg-gradient-to-b from-[#141a21] via-[#0e1217] to-[#090b0d] border-2 border-amber-500/45 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 my-auto max-h-[94vh] overflow-y-auto">
+    <div
+      onClick={allowDismiss ? handleDismiss : undefined}
+      className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fade-in overflow-y-auto"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-lg bg-gradient-to-b from-[#141a21] via-[#0e1217] to-[#090b0d] border-2 border-amber-500/45 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 my-auto max-h-[94vh] overflow-y-auto"
+      >
         {/* Top Accent Line */}
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-amber-600 via-amber-400 to-emerald-500 rounded-t-3xl" />
 
@@ -219,13 +246,15 @@ export const DailyReadinessModal: React.FC<DailyReadinessModalProps> = ({
             </div>
           </div>
 
-          {allowDismiss && onClose && (
+          {allowDismiss && (
             <button
               type="button"
-              onClick={onClose}
-              className="text-xs font-mono text-zinc-400 hover:text-white px-2.5 py-1 rounded-lg border border-zinc-800 hover:border-zinc-700 cursor-pointer shrink-0"
+              onClick={handleDismiss}
+              aria-label="Exit readiness check-in"
+              className="min-h-[36px] text-xs font-mono text-zinc-300 hover:text-white px-2.5 py-1.5 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-700 hover:border-zinc-500 cursor-pointer shrink-0 inline-flex items-center gap-1.5 transition-colors"
             >
-              Close
+              <X className="w-3.5 h-3.5" />
+              <span>Exit</span>
             </button>
           )}
         </div>
@@ -464,8 +493,8 @@ export const DailyReadinessModal: React.FC<DailyReadinessModalProps> = ({
             </div>
           )}
 
-          {/* Submit CTA */}
-          <div className="pt-1">
+          {/* Submit & Exit CTAs */}
+          <div className="pt-1 space-y-2">
             <button
               type="submit"
               className="w-full py-3 px-5 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-emerald-500 hover:from-amber-400 hover:to-emerald-400 text-black text-xs sm:text-sm font-black font-athletic uppercase tracking-wider shadow-lg shadow-amber-500/25 transition cursor-pointer flex items-center justify-center gap-2 active:scale-[0.99]"
@@ -473,8 +502,20 @@ export const DailyReadinessModal: React.FC<DailyReadinessModalProps> = ({
               <ShieldCheck className="w-4 h-4" />
               <span>Log Today&apos;s Readiness &amp; Continue</span>
             </button>
-            <p className="text-[10px] font-mono text-zinc-400 text-center mt-2">
-              Mandated once daily at first login • Calibrates your Combat Readiness Index
+
+            {allowDismiss && (
+              <button
+                type="button"
+                onClick={handleDismiss}
+                className="w-full py-2.5 px-4 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-700 hover:border-zinc-600 text-zinc-300 hover:text-white text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Skip for Today &amp; Exit Check-In</span>
+              </button>
+            )}
+
+            <p className="text-[10px] font-mono text-zinc-400 text-center mt-1">
+              Optional daily check-in • Log to calibrate your Combat Readiness Index or exit anytime
             </p>
           </div>
         </form>

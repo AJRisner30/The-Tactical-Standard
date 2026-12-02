@@ -1269,7 +1269,9 @@ export function adaptMasterProgram(params: WorkoutGenerationRequest): GeneratedW
       const expressDbCardioInStrength =
         isExpressDb && dayIdx === 1;
       const apexQ2Day2RepeatsInStrength =
-        is52WeekBuiltIn && dayIdx === 1 && realStrengthStrings.some((s) => /400m\s+run\s+repeats/i.test(s));
+        is52WeekBuiltIn &&
+        dayIdx === 1 &&
+        realStrengthStrings.some((s) => /\b(400m\s+run\s+repeats|hill\s+sprints)\b/i.test(s));
       const aftTrackOrSdcInStrength =
         isAftInjuryOnly &&
         realStrengthStrings.some((s) =>
@@ -1277,7 +1279,7 @@ export function adaptMasterProgram(params: WorkoutGenerationRequest): GeneratedW
         ) &&
         !(protoDay.run || '').toLowerCase().includes('2-mile run');
 
-      // On Tactical Bodybuilding Day 3, Express DB Day 2, 52-Week Q2 Day 2, and AFT Track/SDC days, the intervals live in day.strength.
+      // On Tactical Bodybuilding Day 3, Express DB Day 2, 52-Week Q2/Q3 Day 2, and AFT Track/SDC days, the intervals live in day.strength.
       // For AFT, cardio preference is locked to 'running' unless hasRunBan is active (injury adaptation only).
       const effectiveCardioPref = isAftInjuryOnly
         ? hasRunBan
@@ -1332,12 +1334,18 @@ export function adaptMasterProgram(params: WorkoutGenerationRequest): GeneratedW
       const dayExercises: GeneratedExercise[] = [];
 
       realStrengthStrings.forEach((exStr, exIdx) => {
-        // On Tactical Bodybuilding Day 3, Express DB Day 2, or 52-Wk Q2 Day 2, if athlete switched to Cardio Circuits or has a Run Ban,
-        // skip the sprint/agility/400m/800m items inside realStrengthStrings so the swapped circuit takes over cleanly.
+        // When conditioningExercises replaces the day's running/interval prescription (e.g. Cardio Circuits or Run Ban),
+        // skip the running/sprint/track interval items inside realStrengthStrings across ALL programs so the old running reps are never kept alongside the new conditioning exercise.
+        const cleanExNoBrackets = exStr.replace(/\[.*?\]/g, '').trim();
+        const isRunningOrSprintEntryInStrength =
+          !/\b(sled|prowler|med-?ball|medicine\s+ball|chest\s+pass|carry|farmer|plank)\b/i.test(cleanExNoBrackets) &&
+          /\b(sprint|sprints|pro\s+agility|t-drill|imt\s+bound|400m|800m|1,000m|1000m|100m|strides|track\/treadmill\s+repeats|run\s+repeats)\b/i.test(
+            cleanExNoBrackets
+          );
+
         if (
-          (tacticalDay3SprintsInStrength || expressDbCardioInStrength || apexQ2Day2RepeatsInStrength) &&
-          (params.cardioPreference === 'cardio_circuits' || hasRunBan) &&
-          /\b(sprint|sprints|pro\s+agility|t-drill|imt\s+bound|400m|800m|100m)\b/i.test(exStr)
+          isRunningOrSprintEntryInStrength &&
+          (effectiveCardioPref === 'cardio_circuits' || hasRunBan || conditioningExercises.length > 0)
         ) {
           return;
         }
@@ -1475,7 +1483,6 @@ export function adaptMasterProgram(params: WorkoutGenerationRequest): GeneratedW
         }
 
         // 3. Ability level set/rep/RPE scaling
-        // Excluded for the 52-Week Program and the 8-Week AFT Program (injury-only adaptation).
         let finalSets = parsed.defaultSets;
         let finalReps = parsed.targetReps;
         let finalRest = parsed.restSeconds;
@@ -1485,33 +1492,31 @@ export function adaptMasterProgram(params: WorkoutGenerationRequest): GeneratedW
         const isSprintOrConditioningDrill =
           /\b(sprint|sprints|pro\s+agility|t-drill|assault\s+bike|zone\s*2|med-ball|box\s+jumps|sled)\b/i.test(workingName);
 
-        if (!is52WeekBuiltIn && !isAftInjuryOnly) {
-          if (isSprintOrConditioningDrill && workingName.toLowerCase().includes('zone 2')) {
-            // Preserve Zone 2 Flush duration target cleanly while allowing Beginner scaling
-            finalSets = 1;
-            finalReps = fitnessLevel.toLowerCase().includes('beginner') ? '20 mins Zone 2' : '25-30 mins Zone 2';
-            finalRest = 0;
-            finalRpe = 7.0;
-          } else {
-            const scaled = scalePrescriptionForAbility(
-              parsed.defaultSets,
-              parsed.targetReps,
-              parsed.restSeconds,
-              fitnessLevel,
-              isCompound,
-              isDeloadWeek,
-              isPeakWeek,
-              weekNum
-            );
-            finalSets = scaled.sets;
-            finalReps = scaled.reps;
-            finalRest = scaled.rest;
-            finalRpe = scaled.rpe;
-            scalingSummary = scaled.scalingSummary;
+        if (isSprintOrConditioningDrill && workingName.toLowerCase().includes('zone 2')) {
+          // Always normalize Zone 2 Bike/Rower Flush to 1 loggable distance/duration session across ALL programs (never keep old running sets/reps)
+          finalSets = 1;
+          finalReps = fitnessLevel.toLowerCase().includes('beginner') ? '1.5 miles (20 mins Zone 2)' : '2.0 miles (25-30 mins Zone 2)';
+          finalRest = 0;
+          finalRpe = 7.0;
+        } else if (!is52WeekBuiltIn && !isAftInjuryOnly) {
+          const scaled = scalePrescriptionForAbility(
+            parsed.defaultSets,
+            parsed.targetReps,
+            parsed.restSeconds,
+            fitnessLevel,
+            isCompound,
+            isDeloadWeek,
+            isPeakWeek,
+            weekNum
+          );
+          finalSets = scaled.sets;
+          finalReps = scaled.reps;
+          finalRest = scaled.rest;
+          finalRpe = scaled.rpe;
+          scalingSummary = scaled.scalingSummary;
 
-            if (scaled.sets !== parsed.defaultSets || scaled.reps !== parsed.targetReps || fitnessLevel !== 'Intermediate') {
-              scaledExercisesCount++;
-            }
+          if (scaled.sets !== parsed.defaultSets || scaled.reps !== parsed.targetReps || fitnessLevel !== 'Intermediate') {
+            scaledExercisesCount++;
           }
         }
 
@@ -1576,7 +1581,7 @@ export function adaptMasterProgram(params: WorkoutGenerationRequest): GeneratedW
         focus: `Day ${globalDayNum} (${phaseBadge}): ${protoDay.focus}`,
         isRestDay: false,
         warmup: protoDay.warmup,
-        conditioning: protoDay.run,
+        conditioning: 'Included in session',
         exercises: dayExercises,
       });
     });

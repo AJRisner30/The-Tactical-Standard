@@ -1,7 +1,7 @@
 import express from 'express';
 import http from 'http';
 import { createServer as createViteServer } from 'vite';
-import { GoogleGenAI, Type, Modality, LiveServerMessage } from '@google/genai';
+import { GoogleGenAI, Type, Modality, LiveServerMessage, ThinkingLevel } from '@google/genai';
 import { WebSocketServer, WebSocket } from 'ws';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -1695,7 +1695,7 @@ async function startServer() {
     });
   });
 
-  function callWithTimeout<T>(promise: Promise<T>, ms = 8000): Promise<T> {
+  function callWithTimeout<T>(promise: Promise<T>, ms = 20000): Promise<T> {
     return Promise.race([
       promise,
       new Promise<never>((_, reject) =>
@@ -1905,135 +1905,122 @@ RULES:
      * Beginner: 3 sets x 10-12 reps with fundamental biomechanics
      * Elite: Undulating periodization, cluster sets, and heavy tactical load carriage`;
 
-      let response: any = null;
-      const candidateModels = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
-      let lastModelError: any = null;
-
-      for (const modelName of candidateModels) {
-        try {
-          response = await callWithTimeout(
-            ai.models.generateContent({
-              model: modelName,
-              contents: systemPrompt,
-            config: {
-              responseMimeType: 'application/json',
-              responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING },
-              subtitle: { type: Type.STRING },
-              category: {
-                type: Type.STRING,
-                enum: ['Strength', 'Hypertrophy', 'Athletic Conditioning', 'Power', 'Hybrid'],
-              },
-              frequency: { type: Type.STRING },
-              scheduleDuration: { type: Type.STRING },
-              estimatedDurationMinutes: { type: Type.INTEGER },
-              description: { type: Type.STRING },
-              coachingPhilosophy: { type: Type.STRING },
-              weeklyProgressionTips: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              nutritionAdvice: { type: Type.STRING },
-              schedule: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    day: { type: Type.INTEGER },
-                    focus: { type: Type.STRING },
-                    isRestDay: { type: Type.BOOLEAN },
-                    exercises: {
-                      type: Type.ARRAY,
-                      items: {
-                        type: Type.OBJECT,
-                        properties: {
-                          id: { type: Type.STRING },
-                          name: { type: Type.STRING },
-                          muscleGroup: {
-                            type: Type.STRING,
-                            enum: ['Chest', 'Back', 'Quads', 'Hamstrings & Glutes', 'Shoulders', 'Arms', 'Core', 'Full Body'],
+      const response = await callWithTimeout(
+        ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: systemPrompt,
+          config: {
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                title: { type: Type.STRING },
+                subtitle: { type: Type.STRING },
+                category: {
+                  type: Type.STRING,
+                  enum: ['Strength', 'Hypertrophy', 'Athletic Conditioning', 'Power', 'Hybrid'],
+                },
+                frequency: { type: Type.STRING },
+                scheduleDuration: { type: Type.STRING },
+                estimatedDurationMinutes: { type: Type.INTEGER },
+                description: { type: Type.STRING },
+                coachingPhilosophy: { type: Type.STRING },
+                weeklyProgressionTips: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                nutritionAdvice: { type: Type.STRING },
+                schedule: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      day: { type: Type.INTEGER },
+                      focus: { type: Type.STRING },
+                      isRestDay: { type: Type.BOOLEAN },
+                      exercises: {
+                        type: Type.ARRAY,
+                        items: {
+                          type: Type.OBJECT,
+                          properties: {
+                            id: { type: Type.STRING },
+                            name: { type: Type.STRING },
+                            muscleGroup: {
+                              type: Type.STRING,
+                              enum: ['Chest', 'Back', 'Quads', 'Hamstrings & Glutes', 'Shoulders', 'Arms', 'Core', 'Full Body'],
+                            },
+                            type: { type: Type.STRING },
+                            defaultSets: { type: Type.INTEGER },
+                            targetReps: { type: Type.STRING },
+                            restPeriodSeconds: { type: Type.INTEGER },
+                            targetRpe: { type: Type.INTEGER },
+                            notes: { type: Type.STRING },
                           },
-                          type: { type: Type.STRING },
-                          defaultSets: { type: Type.INTEGER },
-                          targetReps: { type: Type.STRING },
-                          restPeriodSeconds: { type: Type.INTEGER },
-                          targetRpe: { type: Type.INTEGER },
-                          notes: { type: Type.STRING },
+                          required: ['id', 'name', 'muscleGroup', 'defaultSets', 'targetReps', 'restPeriodSeconds'],
                         },
-                        required: ['id', 'name', 'muscleGroup', 'defaultSets', 'targetReps', 'restPeriodSeconds'],
                       },
                     },
+                    required: ['day', 'focus', 'isRestDay', 'exercises'],
                   },
-                  required: ['day', 'focus', 'isRestDay', 'exercises'],
                 },
               },
+              required: [
+                'title',
+                'subtitle',
+                'category',
+                'frequency',
+                'scheduleDuration',
+                'estimatedDurationMinutes',
+                'description',
+                'schedule',
+              ],
             },
-            required: [
-              'title',
-              'subtitle',
-              'category',
-              'frequency',
-              'scheduleDuration',
-              'estimatedDurationMinutes',
-              'description',
-              'schedule',
-            ],
           },
-        },
-      }), 8000);
+        }),
+        20000
+      );
 
-          const responseText = response.text;
-          if (responseText) {
-            const parsedPlan = JSON.parse(responseText);
+      const parsedPlan = extractFirstJsonObject(response.text ?? '');
 
-            if (Array.isArray(parsedPlan.schedule) && parsedPlan.schedule.length > 0) {
-              parsedPlan.schedule = periodizeSchedule(
-                parsedPlan.schedule,
-                scheduleDaysTarget,
-                weeksCount,
-                params.goals.join(' '),
-                params.fitnessLevel,
-                bannedRules,
-                params.cardioPreference,
-                params.runningDistancePreference,
-                params.cardioCircuitType,
-                daysPerWeek
-              );
-            }
-
-            parsedPlan.scheduleDuration = weeksCount === 1
-              ? '7-Day Rotation'
-              : weeksCount === 4
-              ? '4-Week Monthly Periodization'
-              : `${weeksCount}-Week Periodized Macro-Cycle (${weeksCount <= 4 ? 'Phase 1' : weeksCount <= 8 ? 'Phases 1-2' : 'Full 3-Phase Periodization'})`;
-
-            if (weeksCount >= 8 && (!parsedPlan.weeklyProgressionTips || parsedPlan.weeklyProgressionTips.length < 3)) {
-              parsedPlan.weeklyProgressionTips = [
-                'Phase 1 (Weeks 1-4 Accumulation): Build kinetic volume and technical precision. Week 4 features a 25% volume deload.',
-                'Phase 2 (Weeks 5-8 Intensification): Heavier compound multi-joint sets with double progression (+2.5-5 lbs upper, +5-10 lbs lower).',
-                'Phase 3 (Weeks 9-12 Peak Combat Power): Rate of force development, max strength realization, and Week 12 benchmark testing & tactical taper.',
-              ];
-            }
-
-            const fixedPlan = validateAndFixSplitLogic(parsedPlan, bannedRules);
-            const sanitizedPlan = sanitizePlanAgainstLimitations(fixedPlan, bannedRules);
-            return res.json({
-              success: true,
-              data: sanitizedPlan,
-              source: modelName,
-            });
-          }
-        } catch (mErr: any) {
-          lastModelError = mErr;
-          console.warn(`[Server] Model ${modelName} failed, trying next:`, mErr?.message || mErr);
-        }
+      if (Array.isArray(parsedPlan.schedule) && parsedPlan.schedule.length > 0) {
+        parsedPlan.schedule = periodizeSchedule(
+          parsedPlan.schedule,
+          scheduleDaysTarget,
+          weeksCount,
+          params.goals.join(' '),
+          params.fitnessLevel,
+          bannedRules,
+          params.cardioPreference,
+          params.runningDistancePreference,
+          params.cardioCircuitType,
+          daysPerWeek
+        );
       }
 
-      throw lastModelError || new Error('All candidate Gemini models returned empty response or failed.');
+      parsedPlan.scheduleDuration = weeksCount === 1
+        ? '7-Day Rotation'
+        : weeksCount === 4
+        ? '4-Week Monthly Periodization'
+        : `${weeksCount}-Week Periodized Macro-Cycle (${weeksCount <= 4 ? 'Phase 1' : weeksCount <= 8 ? 'Phases 1-2' : 'Full 3-Phase Periodization'})`;
+
+      if (weeksCount >= 8 && (!parsedPlan.weeklyProgressionTips || parsedPlan.weeklyProgressionTips.length < 3)) {
+        parsedPlan.weeklyProgressionTips = [
+          'Phase 1 (Weeks 1-4 Accumulation): Build kinetic volume and technical precision. Week 4 features a 25% volume deload.',
+          'Phase 2 (Weeks 5-8 Intensification): Heavier compound multi-joint sets with double progression (+2.5-5 lbs upper, +5-10 lbs lower).',
+          'Phase 3 (Weeks 9-12 Peak Combat Power): Rate of force development, max strength realization, and Week 12 benchmark testing & tactical taper.',
+        ];
+      }
+
+      const fixedPlan = validateAndFixSplitLogic(parsedPlan, bannedRules);
+      const sanitizedPlan = sanitizePlanAgainstLimitations(fixedPlan, bannedRules);
+      return res.json({
+        success: true,
+        data: sanitizedPlan,
+        source: 'gemini-4-hydrogen',
+      });
     } catch (err: any) {
-      console.error('[Server] Gemini generation failed:', err);
+      console.log('[Server] Workout plan generation using local tactical engine fallback:', err?.message || err);
       // If error occurs, gracefully fallback so the user always receives a personalized workout plan
       const fallback = generateFallbackWorkoutPlan(params);
       const bannedRules = extractBannedMovements(
@@ -2208,124 +2195,108 @@ RULES:
 7. Category MUST be one of: 'Strength', 'Hypertrophy', 'Athletic Conditioning', 'Power', 'Hybrid'.
 8. recommendedWarmupId should be one of: 'warmup-dime-mandatory', 'warmup-apex-sop', 'warmup-upper-primer', 'warmup-lower-prep', 'warmup-universal-tactical', 'warmup-express-primer'.`;
 
-      const candidateModels = [
-        'gemini-4-hydrogen',
-        'gemini-3.1-flash-lite',
-      ];
-
-      let lastModelError: any = null;
-
-      for (const modelName of candidateModels) {
-        try {
-          const response = await callWithTimeout(
-            ai.models.generateContent({
-              model: modelName,
-              contents: systemPrompt,
-            config: {
-              responseMimeType: 'application/json',
-              responseSchema: {
-                type: Type.OBJECT,
-                properties: {
-                  id: { type: Type.STRING },
-                  title: { type: Type.STRING },
-                  subtitle: { type: Type.STRING },
-                  category: {
-                    type: Type.STRING,
-                    enum: ['Strength', 'Hypertrophy', 'Athletic Conditioning', 'Power', 'Hybrid'],
-                  },
-                  frequency: { type: Type.STRING },
-                  estimatedDurationMinutes: { type: Type.INTEGER },
-                  description: { type: Type.STRING },
-                  recommendedWarmupId: { type: Type.STRING },
-                  exercises: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        id: { type: Type.STRING },
-                        name: { type: Type.STRING },
-                        muscleGroup: {
-                          type: Type.STRING,
-                          enum: ['Chest', 'Back', 'Quads', 'Hamstrings & Glutes', 'Shoulders', 'Arms', 'Core', 'Full Body'],
-                        },
-                        type: {
-                          type: Type.STRING,
-                          enum: ['strength', 'cardio', 'core', 'circuit', 'superset', 'emom', 'amrap'],
-                        },
-                        format: {
-                          type: Type.STRING,
-                          enum: ['straight', 'superset', 'emom', 'amrap', 'circuit'],
-                        },
-                        defaultSets: { type: Type.INTEGER },
-                        targetReps: { type: Type.STRING },
-                        restPeriodSeconds: { type: Type.INTEGER },
-                        targetRpe: { type: Type.INTEGER },
-                        notes: { type: Type.STRING },
+      const response = await callWithTimeout(
+        ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: systemPrompt,
+          config: {
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                id: { type: Type.STRING },
+                title: { type: Type.STRING },
+                subtitle: { type: Type.STRING },
+                category: {
+                  type: Type.STRING,
+                  enum: ['Strength', 'Hypertrophy', 'Athletic Conditioning', 'Power', 'Hybrid'],
+                },
+                frequency: { type: Type.STRING },
+                estimatedDurationMinutes: { type: Type.INTEGER },
+                description: { type: Type.STRING },
+                recommendedWarmupId: { type: Type.STRING },
+                exercises: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      id: { type: Type.STRING },
+                      name: { type: Type.STRING },
+                      muscleGroup: {
+                        type: Type.STRING,
+                        enum: ['Chest', 'Back', 'Quads', 'Hamstrings & Glutes', 'Shoulders', 'Arms', 'Core', 'Full Body'],
                       },
-                      required: ['id', 'name', 'muscleGroup', 'type', 'format', 'defaultSets', 'targetReps', 'restPeriodSeconds'],
+                      type: {
+                        type: Type.STRING,
+                        enum: ['strength', 'cardio', 'core', 'circuit', 'superset', 'emom', 'amrap'],
+                      },
+                      format: {
+                        type: Type.STRING,
+                        enum: ['straight', 'superset', 'emom', 'amrap', 'circuit'],
+                      },
+                      defaultSets: { type: Type.INTEGER },
+                      targetReps: { type: Type.STRING },
+                      restPeriodSeconds: { type: Type.INTEGER },
+                      targetRpe: { type: Type.INTEGER },
+                      notes: { type: Type.STRING },
                     },
+                    required: ['id', 'name', 'muscleGroup', 'type', 'format', 'defaultSets', 'targetReps', 'restPeriodSeconds'],
                   },
                 },
-                required: [
-                  'id',
-                  'title',
-                  'subtitle',
-                  'category',
-                  'estimatedDurationMinutes',
-                  'description',
-                  'exercises',
-                ],
               },
+              required: [
+                'id',
+                'title',
+                'subtitle',
+                'category',
+                'estimatedDurationMinutes',
+                'description',
+                'exercises',
+              ],
             },
-          }), 8000);
+          },
+        }),
+        20000
+      );
 
-          const responseText = response.text;
-          if (responseText) {
-            const parsedWorkout = JSON.parse(responseText);
-            if (!parsedWorkout.id) {
-              parsedWorkout.id = `ai-single-${Date.now().toString(36)}`;
-            }
-            if (!parsedWorkout.frequency) {
-              parsedWorkout.frequency = 'Single Day Session';
-            }
-            const sanitizedList = sanitizeExerciseList(parsedWorkout.exercises || [], bannedRules);
-            const normalizedList = sanitizedList.map((ex: any) => {
-              const exFormat = ex.format || (ex.type === 'circuit' || ex.type === 'superset' || ex.type === 'emom' || ex.type === 'amrap' ? ex.type : 'straight');
-              const combinedText = `${ex.name || ''} ${ex.targetReps || ''}`;
-              const isTimedHoldOrCardio = /\b(plank|side plank|copenhagen|wall sit|hollow body|hollow hold|dead hang|isometric|iso hold|run|jog|sprint|mile|miles|rower|skierg|assault bike|airdyne|carry|farmer|ruck)\b/i.test(combinedText) ||
-                /\b\d+(?:\.\d+)?\s*(?:s|sec|secs|second|seconds|min|mins|minute|minutes|mile|miles)\b/i.test(String(ex.targetReps || ''));
-              const isRepBased = /\breps?\b/i.test(String(ex.targetReps || '')) && !isTimedHoldOrCardio;
-              const resolvedType =
-                exFormat !== 'straight'
-                  ? exFormat
-                  : isTimedHoldOrCardio
-                  ? (ex.muscleGroup === 'Core' ? 'core' : 'cardio')
-                  : isRepBased
-                  ? 'strength'
-                  : ex.type || 'strength';
-              return {
-                ...ex,
-                format: exFormat,
-                type: resolvedType,
-              };
-            });
-            parsedWorkout.exercises = enforceEquipmentModeOnExercises(normalizedList, equipmentMode);
-
-            return res.json({
-              success: true,
-              data: parsedWorkout,
-              source: modelName,
-            });
-          }
-        } catch (mErr: any) {
-          lastModelError = mErr;
-          console.warn(`[Server] Single workout model ${modelName} failed, trying next:`, mErr?.message || mErr);
-        }
+      const parsedWorkout = extractFirstJsonObject(response.text ?? '');
+      if (!parsedWorkout.id) {
+        parsedWorkout.id = `ai-single-${Date.now().toString(36)}`;
       }
+      if (!parsedWorkout.frequency) {
+        parsedWorkout.frequency = 'Single Day Session';
+      }
+      const sanitizedList = sanitizeExerciseList(parsedWorkout.exercises || [], bannedRules);
+      const normalizedList = sanitizedList.map((ex: any) => {
+        const exFormat = ex.format || (ex.type === 'circuit' || ex.type === 'superset' || ex.type === 'emom' || ex.type === 'amrap' ? ex.type : 'straight');
+        const combinedText = `${ex.name || ''} ${ex.targetReps || ''}`;
+        const isTimedHoldOrCardio = /\b(plank|side plank|copenhagen|wall sit|hollow body|hollow hold|dead hang|isometric|iso hold|run|jog|sprint|mile|miles|rower|skierg|assault bike|airdyne|carry|farmer|ruck)\b/i.test(combinedText) ||
+          /\b\d+(?:\.\d+)?\s*(?:s|sec|secs|second|seconds|min|mins|minute|minutes|mile|miles)\b/i.test(String(ex.targetReps || ''));
+        const isRepBased = /\breps?\b/i.test(String(ex.targetReps || '')) && !isTimedHoldOrCardio;
+        const resolvedType =
+          exFormat !== 'straight'
+            ? exFormat
+            : isTimedHoldOrCardio
+            ? (ex.muscleGroup === 'Core' ? 'core' : 'cardio')
+            : isRepBased
+            ? 'strength'
+            : ex.type || 'strength';
+        return {
+          ...ex,
+          format: exFormat,
+          type: resolvedType,
+        };
+      });
+      parsedWorkout.exercises = enforceEquipmentModeOnExercises(normalizedList, equipmentMode);
 
-      throw lastModelError || new Error('All candidate Gemini models failed.');
+      return res.json({
+        success: true,
+        data: parsedWorkout,
+        source: 'gemini-4-hydrogen',
+      });
     } catch (err: any) {
-      console.error('[Server] Single-day workout Gemini generation failed:', err);
+      console.log('[Server] Single-day workout generation using local tactical engine fallback:', err?.message || err);
       const fallback = generateFallbackSingleWorkout(effectiveParams);
       return res.json({
         success: true,
@@ -2335,6 +2306,241 @@ RULES:
       });
     }
   });
+
+  function extractFirstJsonObject(raw: string): any {
+    const trimmed = (raw || '').trim();
+    if (!trimmed) {
+      throw new Error('Empty model response');
+    }
+    // Strip markdown ```json ... ``` fences if present
+    const stripped = trimmed
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+    try {
+      return JSON.parse(stripped);
+    } catch {
+      const firstBrace = stripped.indexOf('{');
+      const lastBrace = stripped.lastIndexOf('}');
+      if (firstBrace !== -1 && lastBrace > firstBrace) {
+        return JSON.parse(stripped.slice(firstBrace, lastBrace + 1));
+      }
+      throw new Error('Unable to parse JSON object from response');
+    }
+  }
+
+  function buildDeterministicFlexBlockAdaptation(params: {
+    trackId: string;
+    trackTitle?: string;
+    volumeTier?: string;
+    constraintMode?: string;
+    sequentialDayIndex?: number;
+    sessionTitle?: string;
+    sessionFocus?: string;
+    exercises: any[];
+    benchmarks?: any[];
+    customNote?: string;
+  }) {
+    const {
+      trackId,
+      trackTitle,
+      volumeTier = 'standard',
+      constraintMode = 'full_duty',
+      sequentialDayIndex = 1,
+      sessionTitle = 'Tactical Session',
+      exercises = [],
+      benchmarks = [],
+      customNote = '',
+    } = params;
+
+    const noteLower = String(customNote || '').toLowerCase();
+    const bmMap = new Map<string, any>();
+    for (const b of Array.isArray(benchmarks) ? benchmarks : []) {
+      if (b?.movement_id) bmMap.set(b.movement_id, b);
+    }
+
+    // Detect specific operator requests in customNote
+    const minMatch = noteLower.match(/\b(\d{2})\s*(?:min|mins|minute|minutes)\b/);
+    const requestedMinutes = minMatch ? Math.max(15, Math.min(75, parseInt(minMatch[1], 10))) : undefined;
+    const isTimeCapped = Boolean(requestedMinutes && requestedMinutes <= 35) || /\b(short|express|quick|before shift|time cap)\b/.test(noteLower);
+    const wantsDbOnly = /\b(hotel|dumbbell|dumbbells|db only|dbs up to)\b/.test(noteLower) || constraintMode === 'minimal_gear';
+    const wantsBwOnly = /\b(bodyweight only|no gear|no equipment|calisthenics only)\b/.test(noteLower);
+    const hasKneeOrHipIssue = /\b(knee|hip|ankle|shin|ruck march|joint|low-impact)\b/.test(noteLower) || constraintMode === 'low_impact_rehab';
+    const hasShoulderIssue = /\b(shoulder|rotator|overhead|ac joint)\b/.test(noteLower);
+    const hasBackIssue = /\b(back|lumbar|spine|sciatica)\b/.test(noteLower);
+    const isFatiguedOrNightShift = /\b(night shift|fatigue|low sleep|cns|sore|exhausted|recovery)\b/.test(noteLower);
+
+    const adaptedExercises = exercises.map((ex: any, idx: number) => {
+      let name = String(ex.name || 'Tactical Movement');
+      let movementId = String(ex.movement_id || `flex-ex-${idx + 1}`);
+      let blockType = ex.blockType || 'Strength';
+      let sets = Math.max(1, Number(ex.sets) || 3);
+      let reps = String(ex.reps || '8-10');
+      let targetRpe = Number(ex.targetRpe) || 8;
+      let restSeconds = Number(ex.restSeconds) ?? 60;
+      let notes = String(ex.notes || 'Controlled tempo, crisp execution.');
+      const reasons: string[] = [];
+
+      const lowerName = name.toLowerCase();
+      const isCardioOrRun =
+        Boolean(ex.isEasyRun || ex.isIntervalRun) ||
+        blockType === 'Engine' ||
+        /\b(run|sprint|shuttle|repeat|interval|ruck|walk|flush|skierg|rowerg|bike)\b/.test(lowerName);
+
+      // 1. Knee / Hip / Low-Impact swaps
+      if (hasKneeOrHipIssue) {
+        if (isCardioOrRun && !/\b(bike|rowerg|skierg|incline walk|recovery walk|zero-impact)\b/.test(lowerName)) {
+          if (ex.isIntervalRun || /\b(400m|800m|1,000m|1000m|100m|200m|repeat|interval|sprint|shuttle)\b/.test(lowerName)) {
+            name = 'Zero-Impact SkiErg / RowErg / Bike Threshold Intervals';
+            movementId = 'skierg-1000m';
+            blockType = 'Engine';
+            if (!/\bm\b/i.test(reps)) reps = '400m';
+            reasons.push('Swapped impact running intervals for zero-impact erg threshold repeats');
+          } else {
+            name = 'Zero-Impact Zone 2 Bike / RowErg / Incline Walk';
+            movementId = '2-mile-run';
+            blockType = 'Engine';
+            sets = 1;
+            if (!/\bmile/i.test(reps)) reps = '2.0 miles';
+            restSeconds = 0;
+            reasons.push('Replaced road-impact running/rucking with joint-safe Zone 2 aerobic work');
+          }
+        } else if (/\b(box jump|broad jump|jump|burpee|plyo|lunge|split squat)\b/.test(lowerName)) {
+          name = 'Low-Box Controlled Step-Ups (90° Knee Cap)';
+          movementId = 'controlled-step-up';
+          reps = '10 reps/leg';
+          reasons.push('Replaced high-impact/deep-flexion unilateral work with joint-safe step-ups');
+        } else if (/\b(back squat|front squat|goblet squat)\b/.test(lowerName) && !lowerName.includes('box')) {
+          name = wantsDbOnly ? 'Controlled Dumbbell Box Squat to Parallel' : 'Parallel Box Squat (Controlled Pause)';
+          movementId = 'back-squat';
+          reasons.push('Capped squat depth at parallel to protect knee & hip joints');
+        }
+      }
+
+      // 2. Shoulder issue swaps
+      if (hasShoulderIssue && /\b(overhead press|military press|push press|shoulder press|bench press|dip)\b/.test(name.toLowerCase())) {
+        name = 'Neutral-Grip Dumbbell Floor Press (Scapular Safe)';
+        movementId = 'incline-db-press';
+        reasons.push('Swapped to neutral-grip floor press to protect shoulder capsule');
+      }
+
+      // 3. Back issue swaps
+      if (hasBackIssue && /\b(deadlift|rdl|romanian|good morning|back squat)\b/.test(name.toLowerCase())) {
+        name = 'Chest-Supported Dumbbell Row & Glute Bridge Pair';
+        movementId = 'weighted-pull-up';
+        reasons.push('Eliminated axial spinal shear load');
+      }
+
+      // 4. Equipment swaps (Hotel gym / DB only or Bodyweight only)
+      if (wantsBwOnly) {
+        if (/\b(deadlift|rdl|squat|lunge|leg press)\b/.test(name.toLowerCase())) {
+          name = 'Tempo Bodyweight Split Squats & Single-Leg Glute Bridges';
+          reps = '12-15 reps/side';
+          reasons.push('Adapted to bodyweight-only lower-body tempo work');
+        } else if (/\b(bench|press|push)\b/.test(name.toLowerCase())) {
+          name = 'Deficit Hand-Release Push-Ups (3s Lowering)';
+          reps = '15-20 reps';
+          reasons.push('Adapted to bodyweight-only pressing');
+        } else if (/\b(row|pull-up|pulldown|carry)\b/.test(name.toLowerCase())) {
+          name = 'Strict Pull-Ups or Inverted Table/Beam Rows';
+          reps = '8-12 reps';
+          reasons.push('Adapted to bodyweight-only pulling');
+        }
+      } else if (wantsDbOnly) {
+        if (/\b(barbell|trap bar|hex bar)\b/.test(name.toLowerCase()) && /\b(deadlift|rdl)\b/.test(name.toLowerCase())) {
+          name = 'Tempo Dumbbell Romanian Deadlift (3s Eccentric)';
+          movementId = 'db-rdl';
+          reps = '10-12 reps';
+          reasons.push('Swapped barbell pull for dumbbell tempo RDL');
+        } else if (/\b(barbell|back squat|front squat|leg press|hack squat)\b/.test(name.toLowerCase()) && !name.toLowerCase().includes('dumbbell')) {
+          name = 'Dual-Dumbbell Front / Goblet Squat (3s Lowering)';
+          movementId = 'db-goblet-squat';
+          reps = '10-12 reps';
+          reasons.push('Adapted barbell/machine squat for hotel/DB setup');
+        } else if (/\b(barbell bench|barbell incline|cable|machine|lat pulldown)\b/.test(name.toLowerCase())) {
+          name = /\b(row|pulldown|lat)\b/.test(name.toLowerCase())
+            ? 'Single-Arm Dumbbell Gorilla Row'
+            : 'Incline / Floor Dumbbell Press';
+          reasons.push('Adapted for dumbbell-only gym setup');
+        }
+      }
+
+      // 5. Time cap or standard volume tier or post-shift fatigue
+      if ((isTimeCapped || volumeTier === 'standard') && sets >= 3 && !ex.isEasyRun) {
+        sets = Math.max(2, sets - 1);
+        restSeconds = isTimeCapped ? Math.max(30, Math.min(restSeconds, 60)) : restSeconds;
+        reasons.push(isTimeCapped ? 'Condensed sets & rest to fit time cap' : 'Trimmed 1 set for Standard Volume sustainability');
+      }
+
+      if (isFatiguedOrNightShift) {
+        targetRpe = Math.max(6, Math.min(targetRpe, 7));
+        if (sets >= 4 && !ex.isEasyRun) sets = sets - 1;
+        reasons.push('Capped intensity at RPE 7 (2-3 RIR) to protect CNS recovery');
+      }
+
+      const bm = bmMap.get(movementId) || bmMap.get(ex.movement_id);
+      let prescribedLoadNote: string | undefined;
+      if (bm?.best_weight_lbs && bm.best_weight_lbs > 0 && !isCardioOrRun && !wantsBwOnly) {
+        const pct = isFatiguedOrNightShift ? 0.75 : 0.82;
+        const base1Rm = bm.estimated_1rm_lbs || bm.best_weight_lbs;
+        const workingLoad = Math.max(5, Math.round((base1Rm * pct) / 5) * 5);
+        prescribedLoadNote = `Target ~${workingLoad} lb (from PR ${bm.best_weight_lbs} lb)`;
+      } else if (ex.prescribedWeightLbs && !isCardioOrRun && !wantsBwOnly) {
+        prescribedLoadNote = `Target ~${ex.prescribedWeightLbs} lb`;
+      } else if (bm?.best_time_formatted && isCardioOrRun) {
+        prescribedLoadNote = `Ref Best: ${bm.best_time_formatted}`;
+      }
+
+      const adaptationReason =
+        reasons.length > 0 ? reasons.join(' · ') : 'Calibrated to active track & readiness profile';
+
+      return {
+        movement_id: movementId,
+        name,
+        blockType: ['Strength', 'Power', 'Engine', 'Accessory', 'Carry', 'Core', 'Mobility'].includes(blockType)
+          ? blockType
+          : 'Strength',
+        sets,
+        reps,
+        targetRpe,
+        restSeconds,
+        prescribedLoadNote,
+        notes: `${adaptationReason} · ${notes}`,
+        adaptationReason,
+      };
+    });
+
+    const estMins =
+      requestedMinutes ||
+      (isTimeCapped ? 30 : volumeTier === 'standard' ? 38 : 48);
+
+    const rationaleParts: string[] = [];
+    if (customNote && String(customNote).trim()) {
+      rationaleParts.push(`Adapted for "${String(customNote).trim()}"`);
+    }
+    rationaleParts.push(
+      `configured for ${volumeTier === 'standard' ? 'Standard Volume' : 'High Volume'} and ${
+        constraintMode === 'low_impact_rehab'
+          ? 'Low-Impact joint protection'
+          : constraintMode === 'minimal_gear'
+          ? 'Minimal Gear execution'
+          : 'Full Duty readiness'
+      } while preserving your logged movement benchmarks.`
+    );
+
+    return {
+      title: `${sessionTitle.replace(/^Week\s+\d+\s+Day\s+\d+:\s*/i, '')} (Flex Adapted)`,
+      rationale: rationaleParts.join(' — '),
+      estimatedMinutes: estMins,
+      exercises: adaptedExercises,
+      volumeTier,
+      constraintMode,
+      trackId,
+      sequentialDayIndex: sequentialDayIndex || 1,
+      generatedAt: new Date().toISOString(),
+      trackTitle,
+    };
+  }
 
   // POST /api/gemini/flex-block — Adapts today's workout using active track, volume_tier, constraint_mode, and global benchmarks
   app.post('/api/gemini/flex-block', async (req, res) => {
@@ -2357,8 +2563,22 @@ RULES:
 
     const ai = getGeminiClient();
     if (!ai) {
-      return res.status(503).json({
-        error: 'Flex Block adaptation service is not configured on the server.',
+      const localAdapted = buildDeterministicFlexBlockAdaptation({
+        trackId,
+        trackTitle,
+        volumeTier,
+        constraintMode,
+        sequentialDayIndex,
+        sessionTitle,
+        sessionFocus,
+        exercises,
+        benchmarks,
+        customNote,
+      });
+      return res.json({
+        success: true,
+        data: localAdapted,
+        source: 'local_engine',
       });
     }
 
@@ -2402,57 +2622,77 @@ RULES:
           }))
         ),
         ``,
-        `Return a crisp, immediately actionable adapted Flex Block workout in JSON matching the response schema. Keep canonical movement_ids where applicable so PR history remains connected. Include concise load targets derived from the user's benchmarks when available.`,
+        `Return a crisp, immediately actionable adapted Flex Block workout in JSON matching the response schema. Keep canonical movement_ids where applicable so PR history remains connected. When adapting running or interval exercises, replace them in place with loggable distances (e.g. "2.0 miles" or "400m") rather than duplicating them.`,
       ]
         .filter(Boolean)
         .join('\n');
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: prompt,
-        config: {
-          systemInstruction:
-            'You are an elite military & law enforcement strength and conditioning architect. Produce precise, safe, high-signal tactical training adaptations. Never mention weekday names (Monday-Sunday).',
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING, description: 'Adapted session title' },
-              rationale: { type: Type.STRING, description: 'Concise 1-2 sentence explanation of how volume, constraints, and benchmarks shaped this Flex Block' },
-              estimatedMinutes: { type: Type.INTEGER, description: 'Estimated duration in minutes' },
-              exercises: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    movement_id: { type: Type.STRING },
-                    name: { type: Type.STRING },
-                    blockType: {
-                      type: Type.STRING,
-                      enum: ['Strength', 'Power', 'Engine', 'Accessory', 'Carry', 'Core', 'Mobility'],
+      const response = await callWithTimeout(
+        ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: prompt,
+          config: {
+            systemInstruction:
+              'You are an elite military & law enforcement strength and conditioning architect. Produce precise, safe, high-signal tactical training adaptations in valid JSON only. Never mention weekday names (Monday-Sunday).',
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                title: { type: Type.STRING, description: 'Adapted session title' },
+                rationale: {
+                  type: Type.STRING,
+                  description:
+                    'Concise 1-2 sentence explanation of how volume, constraints, and benchmarks shaped this Flex Block',
+                },
+                estimatedMinutes: { type: Type.INTEGER, description: 'Estimated duration in minutes' },
+                exercises: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      movement_id: { type: Type.STRING },
+                      name: { type: Type.STRING },
+                      blockType: {
+                        type: Type.STRING,
+                        enum: ['Strength', 'Power', 'Engine', 'Accessory', 'Carry', 'Core', 'Mobility'],
+                      },
+                      sets: { type: Type.INTEGER },
+                      reps: { type: Type.STRING },
+                      targetRpe: { type: Type.NUMBER },
+                      restSeconds: { type: Type.INTEGER },
+                      prescribedLoadNote: {
+                        type: Type.STRING,
+                        description: 'Working weight or pace target derived from user benchmarks',
+                      },
+                      notes: { type: Type.STRING },
+                      adaptationReason: { type: Type.STRING },
                     },
-                    sets: { type: Type.INTEGER },
-                    reps: { type: Type.STRING },
-                    targetRpe: { type: Type.NUMBER },
-                    restSeconds: { type: Type.INTEGER },
-                    prescribedLoadNote: { type: Type.STRING, description: 'Working weight or pace target derived from user benchmarks' },
-                    notes: { type: Type.STRING },
-                    adaptationReason: { type: Type.STRING },
+                    required: [
+                      'movement_id',
+                      'name',
+                      'blockType',
+                      'sets',
+                      'reps',
+                      'targetRpe',
+                      'restSeconds',
+                      'notes',
+                    ],
                   },
-                  required: ['movement_id', 'name', 'blockType', 'sets', 'reps', 'targetRpe', 'restSeconds', 'notes'],
                 },
               },
+              required: ['title', 'rationale', 'estimatedMinutes', 'exercises'],
             },
-            required: ['title', 'rationale', 'estimatedMinutes', 'exercises'],
           },
-        },
-      });
+        }),
+        20000
+      );
 
-      const rawText = (response.text ?? '').trim();
-      if (!rawText) {
-        return res.status(502).json({ error: 'Flex Block adaptation returned an empty response.' });
+      const parsed = extractFirstJsonObject(response.text ?? '');
+      if (!parsed || !Array.isArray(parsed.exercises) || parsed.exercises.length === 0) {
+        throw new Error('Flex Block model returned empty or unparseable JSON');
       }
-      const parsed = JSON.parse(rawText);
+
       return res.json({
         success: true,
         data: {
@@ -2465,10 +2705,23 @@ RULES:
         },
       });
     } catch (err: any) {
-      console.error('[Server] Flex Block Gemini adaptation failed:', err);
-      const status = err?.status && err.status >= 400 && err.status < 600 ? err.status : 500;
-      return res.status(status).json({
-        error: err?.message || 'Failed to generate Flex Block adaptation.',
+      console.log('[Server] Flex Block using deterministic tactical adaptation engine:', err?.message || err);
+      const fallbackData = buildDeterministicFlexBlockAdaptation({
+        trackId,
+        trackTitle,
+        volumeTier,
+        constraintMode,
+        sequentialDayIndex,
+        sessionTitle,
+        sessionFocus,
+        exercises,
+        benchmarks,
+        customNote,
+      });
+      return res.json({
+        success: true,
+        data: fallbackData,
+        source: 'local_engine_fallback',
       });
     }
   });

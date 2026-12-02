@@ -76,14 +76,22 @@ function adjustIntensityTagsInStrengthLine(
 }
 
 function isCardioOrIntervalLine(line: string): boolean {
-  const lower = line.toLowerCase();
+  const withoutBrackets = line.replace(/\[.*?\]/g, '').trim();
+  const lower = withoutBrackets.toLowerCase();
+  // Never treat loaded sleds, med-ball chest passes, carries, planks, or lifts as running/cardio lines
+  if (
+    /\b(sled|prowler|med-?ball|medicine\s+ball|chest\s+pass|carry|farmer|suitcase|plank|deadlift|squat|press|lunge|step-up|pull-up|push-up|row\b(?!\s*erg)|curl|raise|bridge|thruster|swing)\b/i.test(
+      lower
+    )
+  ) {
+    return false;
+  }
   return (
-    isIntervalRunExercise(line, line) ||
-    isContinuousRunOrRuckExercise(line, line) ||
-    lower.includes('track/treadmill repeats') ||
-    lower.includes('hill sprints') ||
-    lower.includes('shuttle') ||
-    lower.includes('sprint-drag-carry')
+    isIntervalRunExercise(withoutBrackets, withoutBrackets) ||
+    isContinuousRunOrRuckExercise(withoutBrackets, withoutBrackets) ||
+    /\b(track\/treadmill repeats|track repeats|track intervals|run repeats|pace repeats|hill sprints|shuttle)\b/i.test(
+      lower
+    )
   );
 }
 
@@ -144,7 +152,7 @@ function swapSingleMovementNameToAustere(name: string): string {
   }
   if (
     lower.includes('bench press') ||
-    lower.includes('incline') && lower.includes('press') ||
+    (lower.includes('incline') && lower.includes('press')) ||
     lower.includes('floor press') ||
     lower.includes('chest press')
   ) {
@@ -209,18 +217,34 @@ function swapToAustereMovement(line: string): string {
     return line;
   }
 
-  // Handle cardio/interval items inside day.strength
+  // Handle cardio/interval items inside day.strength — preserve distance/sets so interval & run logging stay intact
   if (isCardioOrIntervalLine(line)) {
+    const cleanNoBrackets = line.replace(/\[.*?\]/g, '').trim();
+    const setRepMatch = cleanNoBrackets.match(/\((\d+(?:\s*[-–]\s*\d+)?\s*[x×]\s*[^)]+)\)/i);
+    const setRep = setRepMatch ? setRepMatch[1] : null;
+
     if (lower.includes('400m')) {
-      return 'Unmarked Field Shuttle Repeats (~90s Hard Effort / 60s Walk) (6-8x90s) [Austere Field Equivalent • RPE 8 • Rest: 60s walk]';
+      return `Unmarked Field Patrol Shuttle Repeats (400m Equiv) (${setRep || '6x400m'}) [Austere Field Equivalent • RPE 8 • Rest: 60s walk]`;
     }
     if (lower.includes('800m')) {
-      return 'Unmarked Field Threshold Repeats (~3:15 Hard Effort / 90s Walk) (4x3:15) [Austere Field Equivalent • RPE 8.5 • Rest: 90s walk]';
+      return `Unmarked Field Threshold Run Repeats (800m Equiv) (${setRep || '4x800m'}) [Austere Field Equivalent • RPE 8.5 • Rest: 90s walk]`;
     }
-    if (lower.includes('hill sprints') || lower.includes('100m') || lower.includes('40m')) {
-      return 'Field Combat Sprints (10s All-Out Burst / 50s Walk Recovery) (12-15x10s) [Austere Field Equivalent • RPE 9 • Rest: 50s walk]';
+    if (lower.includes('1,000m') || lower.includes('1000m')) {
+      return `Unmarked Field Threshold Run Repeats (1,000m Equiv) (${setRep || '3-4x1000m'}) [Austere Field Equivalent • RPE 8.5 • Rest: 120s walk]`;
     }
-    return `${line.replace(/\[.*?\]/g, '').trim()} [Austere Field Patrol Equivalent • RPE 8]`;
+    if (
+      lower.includes('hill sprints') ||
+      lower.includes('100m') ||
+      lower.includes('40m') ||
+      lower.includes('200m') ||
+      lower.includes('300m')
+    ) {
+      return `Field Combat Shuttle Sprints (Unmarked Flat Ground) (${setRep || '10x100m'}) [Austere Field Equivalent • RPE 9 • Rest: 50s walk]`;
+    }
+    if (lower.includes('incline') || lower.includes('treadmill') || lower.includes('ruck')) {
+      return `Outdoor Field Patrol Ruck March (35–45 lb Field Pack) (${setRep || '1x1.5 miles'}) [Austere Field Equivalent • Brisk Patrol Pace • RPE 8 • Rest: 0s]`;
+    }
+    return `${cleanNoBrackets.replace(/\s*\(\d+[^)]*\)\s*$/, '').trim()} (Field Perimeter Route) (${setRep || '1x2.5 miles'}) [Austere Field Patrol Equivalent • RPE 7.5 • Rest: 0s]`;
   }
 
   // Handle 20-Minute Dumbbell Conditioning Circuit (AMRAP)
@@ -278,33 +302,17 @@ function adaptCardioRunForCondition(
   const isInterval = isIntervalRunExercise(runStr, paceStr);
 
   if (condition === 'unit_pt_run') {
-    if (isInterval) {
-      const reducedIntervals = reduceSetsInPrescription(runStr, 0.5, 2);
-      return {
-        run: `${reducedIntervals} [Unit PT Adjustment: -50% Volume or Optional 15-Min Recovery Flush]`,
-        pace: 'Controlled Technique Pace (RPE 6.5 / 70% Effort • +30s Walk Recovery) — Morning Unit PT Covered Primary Cardio',
-        skipped: false,
-      };
-    }
     return {
-      run: 'Rest / Optional 12-Min Easy Zone 1 Recovery Walk (Morning Unit PT 3+ Mi Run Covered Cardio Volume)',
-      pace: 'Unit PT Adjustment Active • Easy Recovery Flush Only (RPE 2–3, HR < 125 BPM)',
-      skipped: true,
+      run: '12–15 Min Easy Zone 1 Recovery Walk / Flush (Post-Unit PT) (1x1.0 mile)',
+      pace: 'Unit PT Adjustment Active • Easy Recovery Flush (RPE 2–3, HR < 125 BPM)',
+      skipped: false,
     };
   }
 
   if (condition === 'ftx_low_sleep') {
-    if (isInterval) {
-      const reducedIntervals = reduceSetsInPrescription(runStr, 0.5, 2);
-      return {
-        run: `15–20 Min Easy Zone 1–2 Recovery Walk / Flush (or ${reducedIntervals} @ Controlled RPE 6.5)`,
-        pace: 'FTX Low-Sleep Intensity Cap: Nasal Breathing • RPE 3–4 (HR < 135 BPM) to Protect CNS',
-        skipped: false,
-      };
-    }
     return {
-      run: '15–20 Min Easy Zone 1–2 Recovery Walk or Mobility Flush (~1.25–1.5 Miles — FTX Recovery)',
-      pace: 'FTX Low-Sleep Intensity Cap: Nasal Breathing • RPE 3–4 (HR < 135 BPM)',
+      run: '15–20 Min Easy Zone 1–2 Recovery Walk / Flush (1x1.25 miles)',
+      pace: 'FTX Low-Sleep Intensity Cap: Nasal Breathing • RPE 3–4 (HR < 135 BPM) to Protect CNS',
       skipped: false,
     };
   }
@@ -314,14 +322,14 @@ function adaptCardioRunForCondition(
     if (isInterval) {
       if (lower.includes('400m')) {
         return {
-          run: '6–8 × 90-Sec Unmarked Field Patrol Shuttles (Austere Track Equivalent)',
+          run: 'Unmarked Field Patrol Shuttle Repeats (400m Equiv) (6x400m)',
           pace: 'Hard Field Effort (RPE 8 / 80% Effort) • 60 sec walk recovery on flat ground or dirt road',
           skipped: false,
         };
       }
       if (lower.includes('800m')) {
         return {
-          run: '4 × 3:15 Unmarked Field Threshold Runs (Austere 800m Equivalent)',
+          run: 'Unmarked Field Threshold Run Repeats (800m Equiv) (4x800m)',
           pace: 'Hard Threshold Effort (RPE 8.5) • 90 sec walk recovery',
           skipped: false,
         };
@@ -335,7 +343,7 @@ function adaptCardioRunForCondition(
 
     if (lower.includes('incline') || lower.includes('treadmill') || lower.includes('ruck')) {
       return {
-        run: '20–25 Min Outdoor Field Patrol Ruck March (~1.5–1.75 Miles with 35–45 lb Field Pack)',
+        run: 'Outdoor Field Patrol Ruck March (35–45 lb Field Pack) (1x1.5 miles)',
         pace: 'Brisk Tactical Patrol Pace (15:00/mi • RPE 7.5–8) on Field Terrain / Perimeter Route',
         skipped: false,
       };
@@ -378,21 +386,30 @@ export function applyOperationalConditionToDay(
   }
 
   if (condition === 'unit_pt_run') {
-    const adjustedStrength = day.strength.map((line) => {
-      if (line.toLowerCase().includes('complete rest')) return line;
+    let addedUnitPtRecoveryWalk = false;
+    const adjustedStrength: string[] = [];
+    for (const line of day.strength) {
+      if (line.toLowerCase().includes('complete rest')) {
+        adjustedStrength.push(line);
+        continue;
+      }
 
-      // If this strength entry is an interval/cardio block (e.g. Day 2 400m/800m/hill sprints), cut sets 50% and cap intensity at RPE 6.5
+      // Replace running/interval blocks in place with a single Post-Unit PT Recovery Walk/Flush (1x1.0 mile) so old running reps are never kept or duplicated
       if (isCardioOrIntervalLine(line)) {
-        const reduced = reduceSetsInPrescription(line, 0.5, 2);
-        const toned = adjustIntensityTagsInStrengthLine(reduced, 'RPE 6.5 Technique', '+30s');
-        return `${toned} [Unit PT Cardio Scale: -50% Repeats @ Controlled RPE 6.5 (or 15m Easy Walk)]`;
+        if (!addedUnitPtRecoveryWalk) {
+          addedUnitPtRecoveryWalk = true;
+          adjustedStrength.push(
+            '12–15 Min Easy Zone 1 Recovery Walk / Flush (Post-Unit PT) (1x1.0 mile) [Unit PT Adjustment: Morning PT Covered Primary Run • Easy Recovery Flush @ RPE 2–3 (HR < 125 BPM) • Rest: 0s]'
+          );
+        }
+        continue;
       }
 
       // Strength / Superset movement: reduce volume by ~25% (e.g., 4x -> 3x, 3x -> 2x) and cap intensity at RPE 7.5 (-10% load)
       const reducedSets = reduceSetsInPrescription(line, 0.75, 2);
       const tonedIntensity = adjustIntensityTagsInStrengthLine(reducedSets, 'RPE 7.5 (2-3 RIR)');
-      return `${tonedIntensity} [Unit PT Adjust: -25% Sets • Cap @ RPE 7.5 / -10% Load]`;
-    });
+      adjustedStrength.push(`${tonedIntensity} [Unit PT Adjust: -25% Sets • Cap @ RPE 7.5 / -10% Load]`);
+    }
 
     const adaptedCardio = adaptCardioRunForCondition(day.run, day.pace, 'unit_pt_run');
 
@@ -404,25 +421,35 @@ export function applyOperationalConditionToDay(
       pace: adaptedCardio.pace,
       runSkippedByUnitPt: adaptedCardio.skipped,
       operationalNote:
-        'Unit PT Full-Day Adjustment Active: Strength volume trimmed ~25% and intensity capped at RPE 7.5 (2–3 RIR, -10% load) to account for morning PT fatigue; continuous runs converted to recovery rest/flush and interval volume reduced 50%.',
+        'Unit PT Full-Day Adjustment Active: Strength volume trimmed ~25% and intensity capped at RPE 7.5 (2–3 RIR, -10% load); programmed running replaced in place with a loggable 1.0-mile Zone 1 recovery walk/flush.',
     };
   }
 
   if (condition === 'ftx_low_sleep') {
-    const adjustedStrength = day.strength.map((line, index) => {
-      if (line.toLowerCase().includes('complete rest')) return line;
+    let addedFtxRecoveryWalk = false;
+    const adjustedStrength: string[] = [];
+    day.strength.forEach((line, index) => {
+      if (line.toLowerCase().includes('complete rest')) {
+        adjustedStrength.push(line);
+        return;
+      }
 
+      // Replace running/interval blocks in place with a single loggable 1.25-mile Zone 1-2 Recovery Walk/Flush so old running reps are never kept or duplicated
       if (isCardioOrIntervalLine(line)) {
-        const reduced = reduceSetsInPrescription(line, 0.5, 2);
-        const toned = adjustIntensityTagsInStrengthLine(reduced, 'RPE 6.5 Easy', '+30s');
-        return `${toned} [FTX Cardio Cap: -50% Volume @ RPE 6.5 or 15-20m Zone 2 Walk]`;
+        if (!addedFtxRecoveryWalk) {
+          addedFtxRecoveryWalk = true;
+          adjustedStrength.push(
+            '15–20 Min Easy Zone 1–2 Recovery Walk / Flush (1x1.25 miles) [FTX Low-Sleep Recovery Flush: Nasal Breathing • RPE 3–4 (HR < 135 BPM) to Protect CNS • Rest: 0s]'
+          );
+        }
+        return;
       }
 
       // Cut sets by 40-50%, lower intensity to RPE 6.5-7 (3 RIR / -15% load), and add +30s rest
       const ratio = index === 0 ? 0.6 : 0.5;
       const cappedSets = reduceSetsInPrescription(line, ratio, 2);
       const toned = adjustIntensityTagsInStrengthLine(cappedSets, 'RPE 6.5-7 (3 RIR)', '+30s');
-      return `${toned} [FTX Low-Sleep: -45% Volume • 3 RIR (~80% Load) • +30s Rest]`;
+      adjustedStrength.push(`${toned} [FTX Low-Sleep: -45% Volume • 3 RIR (~80% Load) • +30s Rest]`);
     });
 
     const adaptedCardio = adaptCardioRunForCondition(day.run, day.pace, 'ftx_low_sleep');
@@ -434,7 +461,7 @@ export function applyOperationalConditionToDay(
       run: adaptedCardio.run,
       pace: adaptedCardio.pace,
       operationalNote:
-        'FTX / Low-Sleep (<5h) Full-Day Protocol Active: Strength & interval sets cut ~40–50%, intensity capped at RPE 6.5–7.0 (3 RIR / -15% load) with +30s rest, and conditioning shifted to a 15–20 min Zone 1–2 recovery flush (<135 BPM).',
+        'FTX / Low-Sleep (<5h) Full-Day Protocol Active: Strength sets cut ~40–50%, intensity capped at RPE 6.5–7.0 (3 RIR / -15% load) with +30s rest, and running replaced in place with a loggable 1.25-mile Zone 1–2 recovery flush (<135 BPM).',
     };
   }
 
@@ -449,7 +476,7 @@ export function applyOperationalConditionToDay(
       run: adaptedCardio.run,
       pace: adaptedCardio.pace,
       operationalNote:
-        'Austere / Field Kit Full-Day Mode Active: Gym lifts and supersets swapped to ruck, sandbag, and bodyweight field equivalents (+2 rep density @ RPE 8), and track/treadmill cardio converted to unmarked field shuttles or outdoor patrol rucks.',
+        'Austere / Field Kit Full-Day Mode Active: Gym lifts and supersets swapped to ruck, sandbag, and bodyweight field equivalents (+2 rep density @ RPE 8), and track/treadmill cardio converted in place to unmarked field shuttles or outdoor patrol rucks.',
     };
   }
 
@@ -477,30 +504,19 @@ export function applyOperationalConditionToExercises(
         isIntervalRunExercise(ex.name, ex.targetReps);
 
       if (isCardio) {
-        if (isIntervalRunExercise(ex.name, ex.targetReps)) {
-          const reducedSets = Math.max(2, Math.round((ex.defaultSets || 6) * 0.5));
-          return {
-            ...ex,
-            defaultSets: reducedSets,
-            targetRpe: 6.5,
-            restPeriodSeconds: (ex.restPeriodSeconds || 60) + 30,
-            pace: 'Controlled Technique Pace (RPE 6.5 • +30s Rest)',
-            scalingNote: 'Unit PT: -50% Intervals @ RPE 6.5',
-            notes: `${ex.notes ? ex.notes + ' · ' : ''}Unit PT Cardio Adjustment: Cut interval volume by 50% at controlled RPE 6.5 (or log a 12-min recovery walk).`,
-          };
-        }
-
-        // Continuous run or ruck -> optional 12-min easy Zone 1 recovery walk
         return {
           ...ex,
-          name: `Optional 12-Min Easy Zone 1 Recovery Flush (Unit PT Covered: ${ex.name.replace(/\[.*?\]/g, '').trim()})`,
+          name: '12–15 Min Easy Zone 1 Recovery Walk / Flush (Post-Unit PT)',
+          type: 'cardio',
           defaultSets: 1,
-          targetReps: '12 mins (1.0 mi recovery walk)',
+          targetReps: '1.0 mile',
           distance_miles: 1.0,
           targetRpe: 3,
+          restPeriodSeconds: 0,
           pace: 'Easy Zone 1 Recovery Walk (RPE 2–3 • HR < 125 BPM)',
-          scalingNote: 'Unit PT: Scaled to 12m Recovery Flush',
-          notes: 'Morning Unit PT 3+ Mi Run covered primary aerobic load. Log a 12-min recovery flush walk or mark complete.',
+          originalExerciseName: ex.originalExerciseName || ex.name,
+          scalingNote: 'Unit PT: Replaced Run with 1.0 Mi Recovery Walk',
+          notes: 'Morning Unit PT covered primary running volume. Log distance & time for your 12–15 min recovery flush walk.',
         };
       }
 
@@ -529,29 +545,19 @@ export function applyOperationalConditionToExercises(
         isIntervalRunExercise(ex.name, ex.targetReps);
 
       if (isCardio) {
-        if (isIntervalRunExercise(ex.name, ex.targetReps)) {
-          const reducedSets = Math.max(2, Math.round((ex.defaultSets || 6) * 0.5));
-          return {
-            ...ex,
-            defaultSets: reducedSets,
-            targetRpe: 6.5,
-            restPeriodSeconds: (ex.restPeriodSeconds || 60) + 30,
-            pace: 'FTX Low-CNS Pace (RPE 6.5 • Nasal Recovery)',
-            scalingNote: 'FTX: -50% Intervals @ RPE 6.5',
-            notes: `${ex.notes ? ex.notes + ' · ' : ''}FTX / Low-Sleep Adjustment: Interval volume cut 50% and intensity capped at RPE 6.5 (or swap to 15-min Zone 2 walk).`,
-          };
-        }
-
         return {
           ...ex,
           name: '15–20 Min Easy Zone 1–2 Recovery Walk / Flush',
+          type: 'cardio',
           defaultSets: 1,
-          targetReps: '15–20 mins (1.25 mi recovery flush)',
+          targetReps: '1.25 miles',
           distance_miles: 1.25,
           targetRpe: 3.5,
+          restPeriodSeconds: 0,
           pace: 'Zone 1–2 Nasal Recovery (<135 BPM • RPE 3–4)',
-          scalingNote: 'FTX: 15-20m Zone 1-2 Flush (<135 BPM)',
-          notes: 'FTX / Low-Sleep (<5h) Adjustment: High-CNS conditioning shifted to a 15–20 min low-impact Zone 1–2 recovery flush.',
+          originalExerciseName: ex.originalExerciseName || ex.name,
+          scalingNote: 'FTX: Replaced Run with 1.25 Mi Zone 1-2 Flush',
+          notes: 'FTX / Low-Sleep (<5h) Adjustment: High-CNS running replaced in place with a loggable 1.25-mile low-impact Zone 1–2 recovery flush.',
         };
       }
 
@@ -584,10 +590,12 @@ export function applyOperationalConditionToExercises(
           return {
             ...ex,
             name: `${ex.name.replace(/Track\/Treadmill/gi, 'Unmarked Field Shuttle')} (Field Course)`,
+            type: 'cardio',
             targetRpe: 8,
             pace: `${ex.pace || 'Hard Field Effort'} • Unmarked Field Shuttle / Perimeter Course`,
+            originalExerciseName: ex.originalExerciseName || ex.name,
             scalingNote: 'Austere Field: Unmarked Shuttle Course @ RPE 8',
-            notes: `${ex.notes ? ex.notes + ' · ' : ''}Austere Field Cardio: Execute repeats as timed hard shuttles on flat dirt road or field perimeter.`,
+            notes: `${ex.notes ? ex.notes + ' · ' : ''}Austere Field Cardio: Execute repeats as timed hard shuttles on flat dirt road or field perimeter; log distance & split time.`,
           };
         }
 
@@ -596,10 +604,13 @@ export function applyOperationalConditionToExercises(
           return {
             ...ex,
             name: 'Outdoor Field Patrol Ruck March (35–45 lb Field Pack)',
-            targetReps: ex.targetReps || '20 mins (1.5 mi target)',
+            type: 'cardio',
+            defaultSets: 1,
+            targetReps: ex.targetReps || '1.5 miles',
             distance_miles: ex.distance_miles || 1.5,
             targetRpe: 8,
             pace: 'Brisk Patrol Pace (~15:00/mi • RPE 8) on Field Terrain',
+            originalExerciseName: ex.originalExerciseName || ex.name,
             scalingNote: 'Austere Field: Outdoor Field Patrol Ruck',
             notes: `${ex.notes ? ex.notes + ' · ' : ''}Austere Field Swap: Replaced incline treadmill with outdoor field patrol ruck march.`,
           };
@@ -608,8 +619,10 @@ export function applyOperationalConditionToExercises(
         return {
           ...ex,
           name: `${ex.name} (Field Perimeter Route)`,
+          type: 'cardio',
           targetRpe: ex.targetRpe || 7.5,
           pace: `${ex.pace || 'Conversational Pace'} • Field Terrain Effort`,
+          originalExerciseName: ex.originalExerciseName || ex.name,
           scalingNote: 'Austere Field: Unmarked Perimeter Route',
         };
       }

@@ -500,7 +500,7 @@ export function isTimedHoldExercise(
   }
 
   if (
-    /\b(run|runs|running|jog|jogging|sprint|sprints|mile|miles|mi|km|meter|meters|yard|yds|yd|rower|rowing|skierg|bike|assault|airdyne|treadmill|spin|ruck|carry|carries|farmer|suitcase|sled|drag|shuttle)\b/i.test(
+    /\b(run|runs|running|jog|jogging|walk|walking|march|sprint|sprints|mile|miles|mi|km|meter|meters|yard|yds|yd|rower|rowing|rowerg|skierg|erg|bike|assault|airdyne|treadmill|spin|ruck|carry|carries|farmer|suitcase|sled|drag|shuttle|recovery|flush|aerobic|tempo|threshold|zone|interval|repeat)\b/i.test(
       `${name} ${reps}`
     ) &&
     !/\b(plank|wall\s+sit|dead\s+hang|hollow\s+body|hollow\s+hold|bear\s+crawl\s+hold|negative\s+hold)\b/i.test(name)
@@ -532,22 +532,22 @@ export function isIntervalRunExercise(
 
   if (!name) return false;
 
-  // Exclude traditional strength, calisthenics, core, carries, sled drags, and full-event SDC simulations
+  // Exclude traditional strength, med-ball throws, calisthenics, core, carries, sled drags/pushes, and full-event SDC simulations
   if (
-    /\b(squat|squats|deadlift|deadlifts|rdl|bench|press|presses|row|rows|pull-up|pull-ups|pullup|pullups|chin-up|chin-ups|push-up|push-ups|pushup|pushups|dip|dips|curl|curls|raise|raises|swing|swings|lunge|lunges|step-up|step-ups|plank|planks|copenhagen|wall\s+sit|dead\s+hang|hollow\s+body|hollow\s+hold|rollout|rollouts|hip\s+thrust|glute\s+bridge|calf|calves|shrug|shrugs|thruster|thrusters|clean|snatch|woodchop|woodchopper|russian\s+twist|bird-?dog|dead\s+bug|mcgill|crunch|sit-up|farmer|farmers|suitcase|bear-hug|casualty\s+drag|backward\s+sled\s+drag|reverse\s+sled\s+drag|heavy\s+sled\s+push|sprint-drag-carry|250m\s+sprint-drag-carry|combat\s+medley|amrap|emom|box\s+jump|broad\s+jump|trap-bar\s+jump)\b/i.test(
+    /\b(squat|squats|deadlift|deadlifts|rdl|bench|press|presses|row|rows|pull-up|pull-ups|pullup|pullups|chin-up|chin-ups|push-up|push-ups|pushup|pushups|dip|dips|curl|curls|raise|raises|swing|swings|lunge|lunges|step-up|step-ups|plank|planks|copenhagen|wall\s+sit|dead\s+hang|hollow\s+body|hollow\s+hold|rollout|rollouts|hip\s+thrust|glute\s+bridge|calf|calves|shrug|shrugs|thruster|thrusters|clean|snatch|woodchop|woodchopper|russian\s+twist|bird-?dog|dead\s+bug|mcgill|crunch|sit-up|farmer|farmers|suitcase|bear-hug|casualty\s+drag|backward\s+sled\s+drag|reverse\s+sled\s+drag|heavy\s+sled\s+push|sled\s+sprint|sled\s+push|sled\s+drag|prowler|sprint-drag-carry|250m\s+sprint-drag-carry|combat\s+medley|amrap|emom|box\s+jump|broad\s+jump|trap-bar\s+jump|med-?ball|medicine\s+ball|chest\s+pass|slam\s*ball|rotational\s+throw)\b/i.test(
       name
     ) &&
-    !/\b(hill\s+sprints?|sled\s+sprints?|flying\s+sprints?|build-up\s+sprints?|prone-to-sprint)\b/i.test(name)
+    !/\b(hill\s+sprints?|flying\s+sprints?|build-up\s+sprints?|prone-to-sprint|threshold\s+intervals?|threshold\s+repeats?)\b/i.test(name)
   ) {
     return false;
   }
 
-  // Exclude continuous runs / rucks / benchmarks even if their notes mention strides or intervals
+  // Exclude continuous runs / rucks / walks / recovery flushes / benchmarks even if their notes mention strides or intervals
   if (
-    /\b(steady\s+aerobic|steady\s+zone\s*2|zone\s*2\s+run|zone\s*2\s+aerobic|zone\s*2\s+recovery|post-lift\s+aerobic|long\s+steady|long\s+aerobic|long\s+run|long\s+slow|base\s+run|recovery\s+run|recovery\s+spin|flush\s+run|flush\s+jog|shakeout|tempo\s+run|threshold\s+run|threshold\s+pace\s+run|threshold\s+push|over-distance|time\s+trial|benchmark\s+run|benchmark\s+time\s+trial|mock\s+assessment\s+run|benchmark\s+assessment|official\s+2-mile\s+run|2-mile\s+run|1\.5-mile|3-mile|fartlek|ruck|ruck\s+march|battle\s+simulation\s+march|cross-training|optional\s+light\s+spin)\b/i.test(
+    /\b(steady\s+aerobic|steady\s+zone\s*2|zone\s*2\s+run|zone\s*2\s+aerobic|zone\s*2\s+recovery|zone\s*2\s+bike|zero-impact\s+zone\s*2|stationary\s+bike\s+or\s+rower\s+flush|rower\s+flush|recovery\s+walk|recovery\s+flush|incline\s+treadmill\s+walk|incline\s+walk|patrol\s+walk|post-lift\s+aerobic|long\s+steady|long\s+aerobic|long\s+run|long\s+slow|base\s+run|recovery\s+run|recovery\s+spin|flush\s+run|flush\s+jog|shakeout|tempo\s+run|threshold\s+run|threshold\s+pace\s+run|threshold\s+push|over-distance|time\s+trial|benchmark\s+run|benchmark\s+time\s+trial|mock\s+assessment\s+run|benchmark\s+assessment|official\s+2-mile\s+run|2-mile\s+run|1\.5-mile|3-mile|fartlek|ruck|ruck\s+march|battle\s+simulation\s+march|cross-training|optional\s+light\s+spin)\b/i.test(
       name
     ) &&
-    !/\b(track\s+intervals?|track\s+repeats?|track\/treadmill\s+repeats?|run\s+repeats?|pace\s+repeats?|400m\s+repeats?|800m\s+repeats?|1,?000m\s+repeats?|300m\s+track|hill\s+sprints?)\b/i.test(
+    !/\b(track\s+intervals?|track\s+repeats?|track\/treadmill\s+repeats?|run\s+repeats?|pace\s+repeats?|400m\s+repeats?|800m\s+repeats?|1,?000m\s+repeats?|300m\s+track|hill\s+sprints?|threshold\s+intervals?|threshold\s+repeats?|threshold\s+run\s+repeats?|shuttle\s+repeats?|patrol\s+shuttle\s+repeats?)\b/i.test(
       name
     )
   ) {
@@ -556,7 +556,7 @@ export function isIntervalRunExercise(
 
   // Explicit interval / repeat / sprint keywords in the exercise name
   if (
-    /\b(track\s+intervals?|short\s+sprint\s+intervals?|long\s+intervals?|interval\s+speed|speed\s+intervals?|speed-endurance\s+intervals?|test-simulation\s+intervals?|high-speed\s+openers?|technical\s+strides?|track\s+repeats?|track\/treadmill\s+repeats?|unmarked\s+field\s+shuttle\s+repeats?|unmarked\s+field\s+threshold\s+repeats?|unmarked\s+field\s+threshold\s+runs?|unmarked\s+field\s+patrol\s+shuttles?|field\s+combat\s+sprints?|run\s+repeats?|pace\s+repeats?|sprint\s+repeats?|hill\s+sprints?|sled\s+sprints?|flying\s+sprints?|build-up\s+sprints?|prone-to-sprint|pro\s+agility|t-drill|t-test|imt\s+bound|strides?|30:30|60:60)\b/i.test(
+    /\b(track\s+intervals?|short\s+sprint\s+intervals?|long\s+intervals?|interval\s+speed|speed\s+intervals?|speed-endurance\s+intervals?|test-simulation\s+intervals?|threshold\s+intervals?|threshold\s+repeats?|threshold\s+run\s+repeats?|erg\s+intervals?|bike\s+intervals?|high-speed\s+openers?|technical\s+strides?|track\s+repeats?|track\/treadmill\s+repeats?|unmarked\s+field\s+shuttle\s+repeats?|unmarked\s+field\s+threshold\s+repeats?|unmarked\s+field\s+threshold\s+runs?|unmarked\s+field\s+patrol\s+shuttles?|unmarked\s+field\s+patrol\s+shuttle\s+repeats?|field\s+shuttle\s+repeats?|road\s+shuttle\s+repeats?|shuttle\s+repeats?|field\s+combat\s+sprints?|field\s+combat\s+shuttle\s+sprints?|run\s+repeats?|pace\s+repeats?|sprint\s+repeats?|hill\s+sprints?|flying\s+sprints?|build-up\s+sprints?|prone-to-sprint|pro\s+agility|t-drill|t-test|imt\s+bound|strides?|30:30|60:60)\b/i.test(
       name
     )
   ) {
@@ -737,7 +737,7 @@ export function isContinuousRunOrRuckExercise(
   }
 
   if (
-    /\b(run|runs|running|jog|jogging|ruck|rucking|march|aerobic|zone\s*2|tempo|threshold|long\s+slow|shakeout|flush|time\s+trial|2-mile|1\.5-mile|3-mile|fartlek|spin|cross-training)\b/i.test(
+    /\b(run|runs|running|jog|jogging|ruck|rucking|march|aerobic|zone\s*1|zone\s*2|tempo|threshold|long\s+slow|shakeout|flush|recovery\s+walk|incline\s+treadmill\s+walk|incline\s+walk|patrol\s+walk|brisk\s+walk|unweighted\s+walk|stationary\s+bike|rowerg|skierg|rower\s+flush|time\s+trial|2-mile|1\.5-mile|3-mile|fartlek|spin|cross-training)\b/i.test(
       name
     )
   ) {

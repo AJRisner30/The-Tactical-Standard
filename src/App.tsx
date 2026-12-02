@@ -201,6 +201,7 @@ export default function App() {
   // Android Back Button handler: close open modals or return to workouts
   const hasOpenModal = 
     activeLiveProgram !== null || 
+    isDailyReadinessOpen ||
     isCoachBuilderOpen ||
     isGuidedTourOpen ||
     isSingleDayModalOpen ||
@@ -215,6 +216,9 @@ export default function App() {
   const handleCloseTopModal = () => {
     if (activeLiveProgram !== null) {
       setActiveLiveProgram(null);
+    } else if (isDailyReadinessOpen) {
+      markDailyReadinessCompletedToday(currentAthlete, user?.uid, user?.email);
+      setIsDailyReadinessOpen(false);
     } else if (isCoachBuilderOpen) {
       setIsCoachBuilderOpen(false);
       setEditingCoachProgram(null);
@@ -1171,13 +1175,18 @@ export default function App() {
         onOpenQuestionnaire={() => setIsQuestionnaireOpen(true)}
       />
 
-      {/* Mandatory Once-Daily Tactical Readiness Questionnaire at First Login of the Day */}
+      {/* Daily Tactical Readiness Check-In (Optional / Dismissible Anytime) */}
       <DailyReadinessModal
         isOpen={isDailyReadinessOpen}
         athlete={currentAthlete}
         logs={logs}
         userId={user?.uid}
         userEmail={user?.email}
+        allowDismiss={true}
+        onClose={() => {
+          markDailyReadinessCompletedToday(currentAthlete, user?.uid, user?.email);
+          setIsDailyReadinessOpen(false);
+        }}
         onComplete={handleDailyReadinessComplete}
       />
     </div>
