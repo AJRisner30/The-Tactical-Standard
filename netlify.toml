@@ -2,6 +2,13 @@
   publish = "dist"
   command = "npm run build"
 
+[build.environment]
+  # The Firebase web config in firebase-applet-config.json (apiKey, OAuth client ID,
+  # reCAPTCHA site key) is public by design and is bundled into the client.
+  # Netlify's smart detection flags the "AIza..." key pattern, so it is disabled here.
+  # Standard secrets scanning (for values of env vars) remains enabled.
+  SECRETS_SCAN_SMART_DETECTION_ENABLED = "false"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
