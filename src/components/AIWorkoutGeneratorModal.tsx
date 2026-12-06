@@ -426,12 +426,7 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
       category: (planData.category as any) || selectedMasterMeta.category || 'Hybrid',
       frequency: planData.frequency || selectedMasterMeta.frequency,
       estimatedDurationMinutes: planData.estimatedDurationMinutes || sessionDurationMinutes,
-      recommendedWarmupId:
-        (planData.baseProgramKey || baseProgramKey) === 'tactical_hypertrophy'
-          ? 'warmup-dime-tactical-bb'
-          : (planData.baseProgramKey || baseProgramKey) === 'hybrid_db'
-            ? 'warmup-dime-express-6min'
-            : 'warmup-dime-mandatory',
+      recommendedWarmupId: 'warmup-dime-mandatory',
       description: planData.description || `Adapted from ${selectedMasterMeta.title} for ${fitnessLevel} ability and clinical joint guardrails.`,
       baseProgramKey: planData.baseProgramKey || baseProgramKey,
       programKind: planData.programKind,

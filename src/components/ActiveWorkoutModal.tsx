@@ -46,6 +46,13 @@ import {
   matchEventStandardForExercise,
   getLiveExerciseSwapOptions,
 } from '../utils/inWorkoutStandardsAndSwaps';
+import { isCompoundMovement } from '../utils/compoundWarmup';
+import { CompoundWarmupInlinePanel } from './CompoundWarmupInlinePanel';
+import {
+  DimeWarmupBlock,
+  DIME_WARMUP_ROUTINE,
+  DimeWarmupStatus,
+} from './DimeWarmupBlock';
 
 interface ActiveWorkoutModalProps {
   program: WorkoutProgram;
@@ -470,6 +477,10 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
     });
   });
 
+  const [activeStage, setActiveStage] = useState<'dime_warmup' | 'exercises'>('dime_warmup');
+  const [dimeWarmupStatus, setDimeWarmupStatus] = useState<DimeWarmupStatus>('pending');
+  const [completedDimeStepIds, setCompletedDimeStepIds] = useState<string[]>([]);
+
   const [activeExerciseIndex, setActiveExerciseIndex] = useState<number>(0);
   const [subsequentSetPacingMap, setSubsequentSetPacingMap] = useState<
     Record<string, SubsequentSetPacingRecommendation>
@@ -481,6 +492,40 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
   const [isFinishing, setIsFinishing] = useState<boolean>(false);
   const [showExitModal, setShowExitModal] = useState<boolean>(false);
   const [showRpeGuide, setShowRpeGuide] = useState<boolean>(false);
+  const [showCompoundWarmup, setShowCompoundWarmup] = useState<boolean>(false);
+
+  const handleToggleDimeStep = (stepId: string) => {
+    setCompletedDimeStepIds((prev) => {
+      const exists = prev.includes(stepId);
+      const next = exists ? prev.filter((id) => id !== stepId) : [...prev, stepId];
+      if (next.length === DIME_WARMUP_ROUTINE.steps.length) {
+        setDimeWarmupStatus('completed');
+      } else if (dimeWarmupStatus === 'completed') {
+        setDimeWarmupStatus('pending');
+      }
+      return next;
+    });
+    soundManager.playSetLogged();
+    haptics.tap();
+  };
+
+  const handleCompleteDimeWarmup = () => {
+    setCompletedDimeStepIds(DIME_WARMUP_ROUTINE.steps.map((s) => s.id));
+    setDimeWarmupStatus('completed');
+    setActiveStage('exercises');
+    setActiveExerciseIndex(0);
+    soundManager.playSetLogged();
+    haptics.success();
+  };
+
+  const handleSkipDimeWarmup = () => {
+    if (dimeWarmupStatus !== 'completed') {
+      setDimeWarmupStatus('skipped');
+    }
+    setActiveStage('exercises');
+    setActiveExerciseIndex(0);
+    haptics.tap();
+  };
 
   // Live 1-Tap Exercise Swap & Official Event Standards Drawer
   const [isSwapDrawerOpen, setIsSwapDrawerOpen] = useState<boolean>(false);
@@ -492,6 +537,7 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
   useEffect(() => {
     setIsSwapDrawerOpen(false);
     setCustomSwapName('');
+    setShowCompoundWarmup(false);
   }, [activeExerciseIndex]);
 
   const openStandardsForCurrentExercise = () => {
@@ -1337,7 +1383,9 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
               </span>
             </div>
             <p className="text-[10px] sm:text-[11px] text-zinc-400 font-mono tabular-nums">
-              Exercise {activeExerciseIndex + 1} of {exercises.length} · {totalSetsCompleted}/{totalPlannedSets} sets done
+              {activeStage === 'dime_warmup'
+                ? `Step 00: DIME Warm-Up (${completedDimeStepIds.length}/${DIME_WARMUP_ROUTINE.steps.length} moves) · ${totalSetsCompleted}/${totalPlannedSets} sets done`
+                : `Exercise ${activeExerciseIndex + 1} of ${exercises.length} · ${totalSetsCompleted}/${totalPlannedSets} sets done`}
             </p>
           </div>
         </div>
@@ -1434,15 +1482,71 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
           </div>
 
           <div className="flex md:flex-col gap-1.5 w-full overflow-x-auto md:overflow-x-visible">
+            {/* Step 00: Mandatory 10-Minute DIME Warm-Up at the start of every workout */}
+            <button
+              type="button"
+              onClick={() => setActiveStage('dime_warmup')}
+              className={`w-full text-left p-2 rounded-xl transition-all flex items-center justify-between cursor-pointer shrink-0 md:shrink ${
+                activeStage === 'dime_warmup'
+                  ? 'bg-amber-500 text-black font-black shadow-md'
+                  : dimeWarmupStatus === 'completed'
+                  ? 'bg-emerald-950/20 text-zinc-300 border border-emerald-500/30 hover:bg-zinc-900'
+                  : 'bg-zinc-900/70 hover:bg-zinc-800/80 text-zinc-300 border border-zinc-800/80'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <div
+                  className={`w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold shrink-0 ${
+                    dimeWarmupStatus === 'completed'
+                      ? 'bg-emerald-500 text-black'
+                      : activeStage === 'dime_warmup'
+                      ? 'bg-black text-amber-400 font-black'
+                      : 'bg-zinc-800 text-amber-400'
+                  }`}
+                >
+                  {dimeWarmupStatus === 'completed' ? (
+                    <Check className="w-3 h-3 stroke-[3]" />
+                  ) : (
+                    <Flame className="w-3 h-3" />
+                  )}
+                </div>
+                <div className="truncate">
+                  <p className="text-xs font-bold truncate leading-tight">10-Min DIME Warm-Up</p>
+                  <span
+                    className={`text-[10px] font-mono tabular-nums ${
+                      activeStage === 'dime_warmup' ? 'text-black/80 font-bold' : 'text-zinc-400'
+                    }`}
+                  >
+                    {dimeWarmupStatus === 'completed'
+                      ? 'Completed (9/9)'
+                      : dimeWarmupStatus === 'skipped'
+                      ? 'Skipped'
+                      : `${completedDimeStepIds.length}/${DIME_WARMUP_ROUTINE.steps.length} moves`}
+                  </span>
+                </div>
+              </div>
+              <ChevronRight
+                className={`w-3.5 h-3.5 shrink-0 hidden md:block ${
+                  activeStage === 'dime_warmup' ? 'text-black' : 'text-zinc-600'
+                }`}
+              />
+            </button>
+
             {exercises.map((ex, idx) => {
               const setsDone = ex.sets.filter((s) => s.completed).length;
               const isDone = setsDone === ex.sets.length;
-              const isCurrent = idx === activeExerciseIndex;
+              const isCurrent = activeStage === 'exercises' && idx === activeExerciseIndex;
 
               return (
                 <button
                   key={ex.exerciseId}
-                  onClick={() => setActiveExerciseIndex(idx)}
+                  onClick={() => {
+                    if (activeStage === 'dime_warmup' && dimeWarmupStatus === 'pending' && completedDimeStepIds.length === 0) {
+                      setDimeWarmupStatus('skipped');
+                    }
+                    setActiveStage('exercises');
+                    setActiveExerciseIndex(idx);
+                  }}
                   className={`w-full text-left p-2 rounded-xl transition-all flex items-center justify-between cursor-pointer shrink-0 md:shrink ${
                     isCurrent
                       ? 'bg-amber-500 text-black font-black shadow-md'
@@ -1481,8 +1585,21 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
           </div>
         </div>
 
-        {/* Center Current Exercise Work Area */}
-        {currentExercise && (
+        {/* Center Work Area: Step 00 DIME Warm-Up OR Current Exercise */}
+        {activeStage === 'dime_warmup' ? (
+          <div className="flex-1 p-3 sm:p-5 md:p-6 overflow-y-auto bg-[#090b0d]">
+            <DimeWarmupBlock
+              mode="live_session"
+              status={dimeWarmupStatus}
+              completedStepIds={completedDimeStepIds}
+              onToggleStep={handleToggleDimeStep}
+              onCompleteAll={handleCompleteDimeWarmup}
+              onSkip={handleSkipDimeWarmup}
+              firstExerciseName={exercises[0]?.exerciseName}
+            />
+          </div>
+        ) : (
+          currentExercise && (
           <div className="flex-1 p-3 sm:p-5 md:p-6 overflow-y-auto bg-[#090b0d]">
             <div className="max-w-3xl mx-auto space-y-4 sm:space-y-5">
               
@@ -2095,7 +2212,31 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isCompoundMovement(
+                      currentExercise.format === 'superset' && currentExercise.supersetExercises?.[0]
+                        ? currentExercise.supersetExercises[0].name
+                        : currentExercise.exerciseName,
+                      {
+                        muscleGroup: currentExercise.muscleGroup,
+                        isTimed: currentExercise.isTimed,
+                        isIntervalRun: currentExercise.isIntervalRun,
+                        format: currentExercise.format,
+                      }
+                    ) && (
+                      <button
+                        type="button"
+                        onClick={() => setShowCompoundWarmup((prev) => !prev)}
+                        className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition-all flex items-center gap-1 cursor-pointer ${
+                          showCompoundWarmup
+                            ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                            : 'bg-zinc-900 text-zinc-300 hover:text-amber-300 border-zinc-800'
+                        }`}
+                      >
+                        <Flame className="w-3.5 h-3.5 text-amber-400" />
+                        <span>{showCompoundWarmup ? 'Hide Warm-Up' : 'Warm-Up Ramp'}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setShowRpeGuide(!showRpeGuide)}
@@ -2110,6 +2251,26 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                     </button>
                   </div>
                 </div>
+
+                {/* Optional Compound Movement Warm-Up Ramp (Zero Clutter Until Toggled) */}
+                {showCompoundWarmup && (
+                  <CompoundWarmupInlinePanel
+                    exerciseName={
+                      currentExercise.format === 'superset' && currentExercise.supersetExercises?.[0]
+                        ? currentExercise.supersetExercises[0].name
+                        : currentExercise.exerciseName
+                    }
+                    initialGoalWeightLbs={
+                      currentExercise.format === 'superset'
+                        ? currentExercise.sets[0]?.supersetEntries?.[0]?.weightLbs
+                        : currentExercise.sets[0]?.weightLbs
+                    }
+                    onClose={() => setShowCompoundWarmup(false)}
+                    onApplyGoalToWorkingSets={(goalLbs) => {
+                      handleApplyOverloadWeightToAllSets(activeExerciseIndex, goalLbs);
+                    }}
+                  />
+                )}
 
                 {/* Compact RPE Guide (when toggled) */}
                 {showRpeGuide && (
@@ -3369,12 +3530,17 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
               <div className="flex items-center justify-between gap-3 pt-2">
                 <button
                   type="button"
-                  disabled={activeExerciseIndex === 0}
-                  onClick={() => setActiveExerciseIndex((prev) => Math.max(0, prev - 1))}
-                  className="px-3.5 sm:px-4 py-2 bg-zinc-800/80 disabled:opacity-30 hover:bg-zinc-800 text-zinc-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  onClick={() => {
+                    if (activeExerciseIndex === 0) {
+                      setActiveStage('dime_warmup');
+                    } else {
+                      setActiveExerciseIndex((prev) => Math.max(0, prev - 1));
+                    }
+                  }}
+                  className="px-3.5 sm:px-4 py-2 bg-zinc-800/80 hover:bg-zinc-800 text-zinc-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <ChevronLeft className="w-4 h-4" />
-                  <span>Previous</span>
+                  <span>{activeExerciseIndex === 0 ? 'DIME Warm-Up' : 'Previous'}</span>
                 </button>
 
                 <div className="text-xs font-mono text-zinc-400 tabular-nums">
@@ -3403,6 +3569,7 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
               </div>
             </div>
           </div>
+          )
         )}
       </div>
 

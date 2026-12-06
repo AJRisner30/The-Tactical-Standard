@@ -56,6 +56,7 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { AIWorkoutGeneratorModal } from './components/AIWorkoutGeneratorModal';
 import { AISingleDayWorkoutModal } from './components/AISingleDayWorkoutModal';
 import { CoachProgramBuilderModal } from './components/CoachProgramBuilderModal';
+import { TacticalCoachChatbox } from './components/TacticalCoachChatbox';
 import { useFirebase } from './context/FirebaseContext';
 import { 
   subscribeToUserWorkoutLogs, 
@@ -1188,6 +1189,21 @@ export default function App() {
           setIsDailyReadinessOpen(false);
         }}
         onComplete={handleDailyReadinessComplete}
+      />
+
+      {/* Floating Collapsible 24/7 Tactical Coach Chatbox */}
+      <TacticalCoachChatbox
+        context={{
+          activeProgramTitle:
+            activeProgramKey === 'custom_ai' && activeCustomAIProgram
+              ? activeCustomAIProgram.title
+              : activeProgramKey,
+          sessionTitle: activeLiveProgram ? activeLiveProgram.title : undefined,
+          exercises: activeLiveProgram
+            ? activeLiveProgram.exercises.map((e) => e.name)
+            : undefined,
+          readinessScore: readiness.overallScore,
+        }}
       />
     </div>
   );

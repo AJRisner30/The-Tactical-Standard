@@ -250,7 +250,7 @@ export const BUILT_IN_PROGRAM_TRACKS: TrainingTrack[] = [
     equipment: ['Dumbbells', 'Bench', 'Pull-Up Bar', 'Ruck'],
     accentColor: 'amber',
     linkedProgramKey: 'hybrid_db',
-    recommendedWarmupId: 'warmup-dime-express-6min',
+    recommendedWarmupId: 'warmup-dime-mandatory',
     isCoachPreferred: true,
     mesocycles: EXPRESS_DB_MESOCYCLES,
     splitSummary: [
@@ -303,7 +303,7 @@ export const BUILT_IN_PROGRAM_TRACKS: TrainingTrack[] = [
     equipment: ['Barbell', 'Dumbbells', 'Cables', 'Ruck (35–55 lb)'],
     accentColor: 'amber',
     linkedProgramKey: 'tactical_hypertrophy',
-    recommendedWarmupId: 'warmup-dime-tactical-bb',
+    recommendedWarmupId: 'warmup-dime-mandatory',
     mesocycles: TACTICAL_BB_MESOCYCLES,
     splitSummary: [
       'Day 1: Upper Push & Back Thickness',

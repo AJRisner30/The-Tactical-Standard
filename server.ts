@@ -2757,11 +2757,259 @@ RULES:
       res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
       res.end();
     } catch (err: any) {
-      console.error('[Server] Gemini streaming failed:', err);
+      console.log('[Server] Streaming interrupted:', err?.message || err);
       res.write(`data: ${JSON.stringify({ error: err?.message || 'Streaming failed' })}\n\n`);
       res.end();
     }
   });
+
+  function buildTacticalCoachFallbackReply(
+    userMessage: string,
+    context?: {
+      activeProgramTitle?: string;
+      volumeTier?: string;
+      constraintMode?: string;
+      operationalCondition?: string;
+      sessionTitle?: string;
+      exercises?: string[];
+      readinessScore?: number;
+    }
+  ): string {
+    const q = (userMessage || '').toLowerCase();
+    const progName = context?.activeProgramTitle || 'your active program';
+    const sessionLine = context?.sessionTitle ? ` (${context.sessionTitle})` : '';
+
+    // 1. Nutrition, Macros, Protein, Calories, Creatine, Hydration, Weight Loss / Muscle Gain Diet
+    if (
+      /\b(nutrition|diet|eat|food|protein|carb|carbs|fat|fats|macro|macros|calorie|calories|deficit|surplus|bulk|cut|recomp|creatine|supplement|electrolyte|water|hydrate|hydration|meal|pre[- ]?workout|post[- ]?workout)\b/.test(
+        q
+      )
+    ) {
+      return [
+        `**Tactical Nutrition, Macros & Supplementation Guide:**`,
+        `- **Protein Target:** Aim for **0.8g – 1.0g per lb of bodyweight** daily (split across 3–5 meals of 30–45g) to maximize muscle protein synthesis and recovery.`,
+        `- **Carbohydrates (Fuel for Output):** Scale carbs to your training load—**1.5g – 2.5g per lb** on heavy lifting, running, or rucking days; **1.0g – 1.5g per lb** on rest or light days.`,
+        `- **Healthy Fats:** Keep at **0.35g – 0.45g per lb** of bodyweight to support hormone production and joint health.`,
+        `- **Calorie Adjustments:**`,
+        `  - **Fat Loss / Recomp:** 300–500 kcal daily deficit while keeping protein at **1.0g/lb** to preserve lean mass and strength.`,
+        `  - **Muscle & Strength Gain:** 250–350 kcal daily surplus.`,
+        `- **Hydration & Creatine:** Drink **0.6–0.75 oz of water per lb** of bodyweight daily plus electrolytes (sodium/potassium/magnesium) during sweat sessions. Take **5g Creatine Monohydrate** daily for power output and cognitive resilience.`,
+      ].join('\n');
+    }
+
+    // 2. Running, Rucking, Cardio, Zone 2, VO2 Max, Pacing
+    if (/\b(run|running|ruck|rucking|zone 2|cardio|aerobic|anaerobic|vo2|pace|sprint|interval|mile|2[- ]?mile|5[- ]?mile|stamina|endurance|shin splint)\b/.test(q)) {
+      return [
+        `**Conditioning, Running & Rucking Principles:**`,
+        `- **80/20 Polarization:** Keep ~80% of your weekly mileage at **Zone 2 conversational pace** (nasal breathing or able to speak full sentences, ~65–75% max HR) to build capillary density and stroke volume without taxing CNS recovery, and ~20% at **Threshold / Interval pace** (400m–800m repeats).`,
+        `- **Rucking Progression:** Keep dry ruck load between **25–35 lb** for regular training (45 lb only on specific peak preparation marches). Maintain a brisk **13:30–15:00/mile shuffle** with short, quick strides underneath your hips—never over-stride.`,
+        `- **Concurrent Scheduling:** Whenever possible, separate heavy lower-body lifting and hard running by 6+ hours, or perform strength first before easy Zone 2 aerobic work.`,
+      ].join('\n');
+    }
+
+    // 3. Sleep, Recovery, Soreness, CNS Fatigue, Mobility
+    if (/\b(sleep|recover|recovery|cns|hrv|rest day|mobility|stretch|stretching|warm|cold plunge|sauna|overtrain|burnout)\b/.test(q)) {
+      return [
+        `**Recovery, Sleep & CNS Management:**`,
+        `- **Sleep Architecture:** Target **7.5–8.5 hours** in a cool, dark room. If shift work or field duty cuts sleep under 6 hours, drop training volume by 25–30% and cap intensity at **RPE 7–7.5** the next day.`,
+        `- **Active Recovery Days:** Perform 15–20 minutes of low-impact Zone 1/2 movement (walk, easy bike, or mobility flow) plus thoracic spine, hip flexor, and ankle dorsiflexion work rather than sitting completely stagnant.`,
+        `- **Managing DOMS / Soreness:** Light blood-flow movement, hydration with electrolytes, and hitting your daily protein target clear soreness fastest.`,
+      ].join('\n');
+    }
+
+    // 4. Exercise Form, Technique, Biomechanics
+    if (/\b(form|technique|cue|how to do|squat|deadlift|bench|overhead press|pull[- ]?up|row|lunge|rdl|brace|bracing|breathing)\b/.test(q)) {
+      return [
+        `**Core Biomechanics & Lifting Technique Checklist:**`,
+        `- **360° Bracing (ValSalva / Abdominal Wall):** Before initiating any compound rep, breathe deep into your belt-line (360° expansion) and lock your ribs down over your pelvis.`,
+        `- **Squat & Hinge:** Root your full foot (tripod foot: big toe, little toe, heel), drive knees out in line with toes, and keep the bar/load directly over mid-foot.`,
+        `- **Pressing (Bench / Overhead / DB):** Retract and depress your shoulder blades into the bench (or stack ribs over hips overhead), keep forearms vertical under the load, and press smoothly to lockout.`,
+        `- **Pulling (Rows / Pull-Ups):** Initiate every rep by depressing/retracting your scapulae first—pull with your elbows toward your hips rather than curling with your wrists.`,
+      ].join('\n');
+    }
+
+    // 5. Compound warmup questions or goal weight ramp calculation
+    const weightMatch = q.match(/(\d{2,3})\s*(?:lb|lbs|pound|pounds)?/);
+    if (/\b(warm[- ]?up|ramp|primer|empty bar|goal weight|work set)\b/.test(q)) {
+      const goal = weightMatch ? Math.max(45, parseInt(weightMatch[1], 10)) : 225;
+      const w55 = Math.max(55, Math.round((goal * 0.55) / 5) * 5);
+      const w72 = Math.max(65, Math.round((goal * 0.72) / 5) * 5);
+      const w85 = Math.max(75, Math.round((goal * 0.85) / 5) * 5);
+      return [
+        `**Compound Warm-Up Ramp Protocol (Target Working Weight: ${goal} lb):**`,
+        `Before your first working set on any compound lift, ramp up nervous system recruitment without accumulating metabolic fatigue:`,
+        `- **Set W1 (Empty Bar / Groove):** 45 lb × 8–10 reps (45s rest) — dial in stance, bracing, and full range of motion.`,
+        `- **Set W2 (~55% Speed):** ${w55} lb × 5 reps (60s rest) — move the bar with maximal concentric speed.`,
+        `- **Set W3 (~72% Acclimation):** ${w72} lb × 3 reps (75s rest) — lock in your full 360° breath brace.`,
+        `- **Set W4 (~85% CNS Primer):** ${w85} lb × 1–2 reps (90s rest) — sharp neural primer, then load **${goal} lb** for Work Set 1.`,
+        ``,
+        `*Tip:* Tap the **Warm-Up** button on any compound movement row (or **Warm-Up Ramp** inside the live workout modal) to auto-calculate exact weights and plate loading for your goal weight.`,
+      ].join('\n');
+    }
+
+    // 6. Volume questions (sets, Standard vs High Volume, deloads, fatigue)
+    if (/\b(volume|sets|too much|fatigue|tired|sore|deload|standard vs high|high volume)\b/.test(q)) {
+      return [
+        `**Training Volume & Recovery Calibration:**`,
+        `- **Optimal Weekly Volume:** Most athletes progress best on **10–16 hard working sets per muscle group per week**.`,
+        `- **Standard vs. High Volume:** Switch to **Standard Volume** (~20–25% fewer sets) during high-stress work weeks or when sleep is restricted; use **High Volume** when recovery, calories, and sleep are dialed in.`,
+        `- **Deload Protocol:** Every 4th–6th week, reduce total sets by 35–40% while keeping working weights at ~80–85% of normal to let connective tissue and CNS supercompensate.`,
+      ].join('\n');
+    }
+
+    // 7. Intensity / RPE / RIR / weight selection / progressive overload
+    if (/\b(intensity|rpe|rir|heavy|weight|how much weight|overload|progress|increase|reps|set 1)\b/.test(q)) {
+      return [
+        `**Intensity (RPE) & Progressive Overload Rules:**`,
+        `- **RPE 7 (3+ Reps in Reserve):** Fast bar speed; used for technique, deloads, or low-sleep days.`,
+        `- **RPE 8 (2 Reps in Reserve):** Your primary daily target. Heavy enough to drive strength and hypertrophy while leaving 2 clean reps in the tank.`,
+        `- **RPE 9 (1 Rep in Reserve):** Top heavy compound sets or peak realization blocks.`,
+        `- **Double Progression Rule:** Start at the bottom of your prescribed rep range (e.g., 6 reps in a 6–8 range). Once you hit the top of the range across all sets at **RPE ≤ 8.5**, add **+10 lb** to lower-body compounds, **+5 lb** to upper-body compounds/carries, or **+2.5–5 lb** to dumbbells next session.`,
+      ].join('\n');
+    }
+
+    // 8. Injury / pain / swap / equipment substitute
+    if (/\b(hurt|pain|injury|knee|shoulder|back|hip|swap|substitute|replace|equipment|no barbell|hotel)\b/.test(q)) {
+      return [
+        `**Smart Movement Swaps & Joint Protection:**`,
+        `- **Knee / Hip Irritation:** Swap road running for RowErg/Bike/Incline Walk and replace deep squats/lunges with parallel Box Squats, Belt Squats, and Controlled Step-Ups.`,
+        `- **Shoulder / Overhead Pain:** Swap overhead or wide-grip barbell pressing for **Neutral-Grip Dumbbell Floor Press** or **Landmine Press** to protect the shoulder capsule.`,
+        `- **Lower Back Tightness:** Replace conventional floor pulls with **High-Handle Trap Bar Deadlifts**, **Belt/Box Squats**, and **Chest-Supported Rows**.`,
+      ].join('\n');
+    }
+
+    // 9. Program selection / comparison
+    if (/\b(program|track|switch|which plan|aft|acft|apex|hypertrophy|dumbbell|pat|hybrid)\b/.test(q)) {
+      return [
+        `**Tactical Standard Program Tracks Overview (Currently on: ${progName}${sessionLine}):**`,
+        `- **12-Week Dumbbell Hybrid:** 4 days/week combining progressive dumbbell strength with tactical Zone 2 & interval running.`,
+        `- **Hybrid Performance:** Concurrent barbell force production + aerobic/anaerobic engine conditioning.`,
+        `- **Apex Protocol:** Max strength, explosive power, and heavy chassis durability.`,
+        `- **Tactical Hypertrophy:** Joint-resilient structural muscle mass and work capacity.`,
+        `- **AFT Combat Readiness:** Targeted peaking for 3RM Deadlift, Hand-Release Push-Ups, Sprint-Drag-Carry, Plank, and 2-Mile Run.`,
+        `- **Universal PAT:** Law enforcement & tactical physical ability test preparation.`,
+      ].join('\n');
+    }
+
+    // General open-ended response for any other question
+    return [
+      `**Coach Response:**`,
+      `I can help you with **any question**—whether it's exercise form, nutrition & macros, strength/hypertrophy science, running & rucking pacing, injury modifications, recovery, or any other topic:`,
+      `- **Strength & Warm-Ups:** Use a 3–4 step progressive ramp (Empty Bar → 55% → 72% → 85%) before working sets at **RPE 8 (2 Reps in Reserve)**.`,
+      `- **Nutrition & Recovery:** Target **0.8–1.0g protein/lb**, stay hydrated with electrolytes, and aim for 7.5+ hours of sleep.`,
+      `- **Conditioning:** Build an 80/20 split of conversational Zone 2 aerobic base work and high-output intervals.`,
+      ``,
+      `Tell me the exact topic, movement, nutrition goal, or question you have and I will give you a direct answer.`,
+    ].join('\n');
+  }
+
+  // POST /api/coach-chat (and alias /api/gemini/chat) — Multi-turn Coaching Chat for ANY question
+  const handleCoachChatRequest = async (req: express.Request, res: express.Response) => {
+    const { message, history = [], context = {} } = req.body || {};
+
+    if (!message || typeof message !== 'string' || !message.trim()) {
+      return res.status(400).json({ error: 'Please enter a question.' });
+    }
+
+    const ai = getGeminiClient();
+
+    const systemInstruction = [
+      `You are the Head Tactical Strength, Conditioning & Performance Coach at The Tactical Standard, available 24/7 to answer ANY question the user asks.`,
+      `CRITICAL RULE: Answer ANY question directly, thoroughly, and accurately—do NOT limit your answers to the user's current workout program!`,
+      `- If the user asks a general question about fitness, biomechanics, lifting form, nutrition, macros, calories, supplements, weight loss, muscle gain, running, rucking, swimming, sleep, recovery, injuries, anatomy, military/law enforcement prep, mindset, math/plate loading, or ANY general knowledge topic outside their current program, answer their exact question directly and completely.`,
+      `- Only mention their current program or app controls if their question specifically asks about their current program, today's workout, or how to use a feature in the app.`,
+      `- Never mention being an AI or any model names. Keep responses clear, practical, well-structured, and easy to read.`,
+      ``,
+      `BACKGROUND APP & DOCTRINE REFERENCE (use ONLY when relevant to the user's question):`,
+      `- App Programs: 12-Week Dumbbell Hybrid, Hybrid Performance, Apex Protocol, Tactical Hypertrophy, AFT Combat Readiness, and Universal PAT.`,
+      `- Volume & Intensity: Standard Volume trims ~1 set per movement (~20-25% reduction) vs High Volume; RPE 8 = 2 Reps in Reserve; double progression adds +10 lb lower compounds / +5 lb upper compounds once top of rep range is hit across all sets at RPE <= 8.5.`,
+      `- Optional Compound Warm-Up Ramp: Tapping "Warm-Up" on any compound movement row (or "Warm-Up Ramp" in the live workout tracker) calculates 3-4 progressive sets based on the user's Goal Working Weight (Empty Bar 45 lb x 8-10, ~55% x 5, ~72% x 3, ~85% x 1-2 primer reps).`,
+      context?.activeProgramTitle ? `- User's Active Program (reference only if asked): ${context.activeProgramTitle}` : '',
+      context?.sessionTitle ? `- User's Current Session (reference only if asked): ${context.sessionTitle}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    if (!ai) {
+      return res.json({
+        success: true,
+        reply: buildTacticalCoachFallbackReply(message, context),
+        source: 'local_coach_engine',
+      });
+    }
+
+    try {
+      // Build strictly alternating user -> model history starting with a 'user' turn
+      const rawHistory = Array.isArray(history)
+        ? history
+            .filter(
+              (item: any) =>
+                item &&
+                (item.role === 'user' || item.role === 'model') &&
+                typeof item.text === 'string' &&
+                item.text.trim().length > 0
+            )
+            .slice(-16)
+        : [];
+
+      const sanitizedHistory: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
+      for (const item of rawHistory) {
+        const role = item.role as 'user' | 'model';
+        if (sanitizedHistory.length === 0 && role !== 'user') {
+          continue; // History must start with a user turn
+        }
+        const prev = sanitizedHistory[sanitizedHistory.length - 1];
+        if (prev && prev.role === role) {
+          prev.parts[0].text += `\n${item.text.trim()}`;
+        } else {
+          sanitizedHistory.push({
+            role,
+            parts: [{ text: item.text.trim() }],
+          });
+        }
+      }
+      // Ensure history ends with a 'model' turn before chat.sendMessage sends the new 'user' turn
+      if (sanitizedHistory.length > 0 && sanitizedHistory[sanitizedHistory.length - 1].role === 'user') {
+        sanitizedHistory.pop();
+      }
+
+      const chat = ai.chats.create({
+        model: 'gemini-3.1-flash-lite',
+        history: sanitizedHistory,
+        config: {
+          systemInstruction,
+        },
+      });
+
+      const response = await callWithTimeout(
+        chat.sendMessage({
+          message: message.trim(),
+        }),
+        15000
+      );
+
+      const replyText = (response.text ?? '').trim();
+      if (!replyText) {
+        throw new Error('Empty chat reply');
+      }
+
+      return res.json({
+        success: true,
+        reply: replyText,
+        source: 'gemini-3.1-flash-lite',
+      });
+    } catch (err: any) {
+      console.log('[Server] Coach chat using local tactical coaching engine:', err?.message || err);
+      return res.json({
+        success: true,
+        reply: buildTacticalCoachFallbackReply(message, context),
+        source: 'local_coach_engine',
+      });
+    }
+  };
+
+  app.post('/api/coach-chat', handleCoachChatRequest);
+  app.post('/api/gemini/chat', handleCoachChatRequest);
 
   const server = http.createServer(app);
 

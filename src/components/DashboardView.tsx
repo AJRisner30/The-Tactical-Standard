@@ -60,6 +60,13 @@ import {
 } from '../types';
 import { COACH_RULES } from '../data/protocolData';
 import { auth } from '../firebase';
+import { isCompoundMovement } from '../utils/compoundWarmup';
+import { CompoundWarmupInlinePanel } from './CompoundWarmupInlinePanel';
+import {
+  DimeWarmupBlock,
+  DIME_WARMUP_ROUTINE,
+  DimeWarmupStatus,
+} from './DimeWarmupBlock';
 
 export interface DashboardViewProps {
   userId?: string;
@@ -185,6 +192,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [activeInfoDrawer, setActiveInfoDrawer] = useState<'overload' | 'cues' | null>(null);
   const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({});
+  const [expandedWarmupId, setExpandedWarmupId] = useState<string | null>(null);
+  const [dimeStatusBySession, setDimeStatusBySession] = useState<Record<string, DimeWarmupStatus>>({});
+  const [dimeStepsBySession, setDimeStepsBySession] = useState<Record<string, string[]>>({});
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
   const [rawBenchmarks, setRawBenchmarks] = useState<GlobalBenchmarkLog[]>(() =>
@@ -1297,56 +1307,137 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             ) : (
               <>
+                {(() => {
+                  const sessionKey = `${displayedTrack.id}-w${currentWeekNumber}-d${currentDayInWeek}`;
+                  const sessionDimeStatus: DimeWarmupStatus = dimeStatusBySession[sessionKey] || 'pending';
+                  const sessionDimeSteps: string[] = dimeStepsBySession[sessionKey] || [];
+
+                  return (
+                    <DimeWarmupBlock
+                      mode="inline_row"
+                      status={sessionDimeStatus}
+                      completedStepIds={sessionDimeSteps}
+                      onToggleStep={(stepId) => {
+                        setDimeStepsBySession((prev) => {
+                          const current = prev[sessionKey] || [];
+                          const next = current.includes(stepId)
+                            ? current.filter((id) => id !== stepId)
+                            : [...current, stepId];
+                          if (next.length === DIME_WARMUP_ROUTINE.steps.length) {
+                            setDimeStatusBySession((sPrev) => ({ ...sPrev, [sessionKey]: 'completed' }));
+                          } else if (sessionDimeStatus === 'completed') {
+                            setDimeStatusBySession((sPrev) => ({ ...sPrev, [sessionKey]: 'pending' }));
+                          }
+                          return { ...prev, [sessionKey]: next };
+                        });
+                      }}
+                      onCompleteAll={() => {
+                        setDimeStepsBySession((prev) => ({
+                          ...prev,
+                          [sessionKey]: DIME_WARMUP_ROUTINE.steps.map((s) => s.id),
+                        }));
+                        setDimeStatusBySession((prev) => ({ ...prev, [sessionKey]: 'completed' }));
+                      }}
+                      onSkip={() => {
+                        setDimeStatusBySession((prev) => ({ ...prev, [sessionKey]: 'skipped' }));
+                      }}
+                      onRestore={() => {
+                        setDimeStepsBySession((prev) => ({ ...prev, [sessionKey]: [] }));
+                        setDimeStatusBySession((prev) => ({ ...prev, [sessionKey]: 'pending' }));
+                      }}
+                    />
+                  );
+                })()}
                 <div className="divide-y divide-[#1E2635]">
                   {activeFlexAdaptation
                     ? activeFlexAdaptation.exercises.map((fx, idx) => {
                         const matchedBm = globalBenchmarks.find((b) => b.movement_id === fx.movement_id);
+                        const flexRowKey = `flex-${fx.movement_id}-${idx}`;
+                        const isCompound = isCompoundMovement(fx.name, { blockType: fx.blockType });
+                        const isWarmupOpen = expandedWarmupId === flexRowKey;
+                        const parsedLoadMatch = (fx.prescribedLoadNote || '').match(/(\d+(?:\.\d+)?)\s*lb/i);
+                        const parsedGoalLbs = parsedLoadMatch ? parseFloat(parsedLoadMatch[1]) : undefined;
+
                         return (
                           <div
-                            key={`${fx.movement_id}-${idx}`}
-                            className="px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-[#151B26]/60 transition-colors"
+                            key={flexRowKey}
+                            className="px-4 sm:px-6 py-4 flex flex-col gap-3 hover:bg-[#151B26]/60 transition-colors"
                           >
-                            <div className="min-w-0 space-y-1">
-                              <div className="flex items-baseline gap-2.5">
-                                <span className="font-mono text-xs text-slate-500 tabular-nums shrink-0">
-                                  {String(idx + 1).padStart(2, '0')}
-                                </span>
-                                <h4 className="text-sm sm:text-base font-semibold text-white">
-                                  {fx.name}
-                                </h4>
+                            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                              <div className="min-w-0 space-y-1">
+                                <div className="flex items-baseline gap-2.5">
+                                  <span className="font-mono text-xs text-slate-500 tabular-nums shrink-0">
+                                    {String(idx + 1).padStart(2, '0')}
+                                  </span>
+                                  <h4 className="text-sm sm:text-base font-semibold text-white">
+                                    {fx.name}
+                                  </h4>
+                                </div>
+                                <div className="pl-6 text-xs text-slate-400 flex flex-wrap items-center gap-x-2">
+                                  <span>{fx.blockType}</span>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="text-emerald-400">Flex Adapted</span>
+                                  {fx.notes && (
+                                    <>
+                                      <span aria-hidden="true">·</span>
+                                      <span className="text-slate-400">{fx.notes}</span>
+                                    </>
+                                  )}
+                                </div>
                               </div>
-                              <div className="pl-6 text-xs text-slate-400 flex flex-wrap items-center gap-x-2">
-                                <span>{fx.blockType}</span>
-                                <span aria-hidden="true">·</span>
-                                <span className="text-emerald-400">Flex Adapted</span>
-                                {fx.notes && (
-                                  <>
-                                    <span aria-hidden="true">·</span>
-                                    <span className="text-slate-400">{fx.notes}</span>
-                                  </>
+
+                              <div className="pl-6 md:pl-0 flex flex-wrap md:flex-col md:items-end gap-1 shrink-0 font-mono tabular-nums">
+                                <div className="text-sm font-semibold text-white">
+                                  {fx.sets} × {fx.reps}{' '}
+                                  <span className="text-xs font-normal text-slate-400">
+                                    @ RPE {fx.targetRpe}
+                                  </span>
+                                </div>
+                                {fx.prescribedLoadNote && (
+                                  <div className="text-xs text-amber-300">{fx.prescribedLoadNote}</div>
                                 )}
+                                <div className="flex items-center gap-2 text-[11px]">
+                                  <span
+                                    className={`inline-flex items-center gap-1 ${
+                                      matchedBm ? 'text-emerald-400' : 'text-slate-500'
+                                    }`}
+                                  >
+                                    <Trophy className="w-3 h-3 shrink-0" />
+                                    <span>{formatBenchmarkValue(matchedBm)}</span>
+                                  </span>
+                                  {isCompound && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedWarmupId((prev) =>
+                                          prev === flexRowKey ? null : flexRowKey
+                                        )
+                                      }
+                                      className={`inline-flex items-center gap-0.5 font-sans transition-colors cursor-pointer ${
+                                        isWarmupOpen
+                                          ? 'text-amber-300 font-semibold'
+                                          : 'text-slate-400 hover:text-amber-300'
+                                      }`}
+                                    >
+                                      <Flame className="w-3 h-3 text-amber-400" />
+                                      <span>{isWarmupOpen ? 'Hide Warm-Up' : 'Warm-Up'}</span>
+                                    </button>
+                                  )}
+                                </div>
                               </div>
                             </div>
 
-                            <div className="pl-6 md:pl-0 flex flex-wrap md:flex-col md:items-end gap-1 shrink-0 font-mono tabular-nums">
-                              <div className="text-sm font-semibold text-white">
-                                {fx.sets} × {fx.reps}{' '}
-                                <span className="text-xs font-normal text-slate-400">
-                                  @ RPE {fx.targetRpe}
-                                </span>
+                            {isCompound && isWarmupOpen && (
+                              <div className="ml-0 sm:ml-6">
+                                <CompoundWarmupInlinePanel
+                                  exerciseName={fx.name}
+                                  prescribedWeightLbs={parsedGoalLbs}
+                                  benchmarkWeightLbs={matchedBm?.best_weight_lbs}
+                                  onClose={() => setExpandedWarmupId(null)}
+                                  compact
+                                />
                               </div>
-                              {fx.prescribedLoadNote && (
-                                <div className="text-xs text-amber-300">{fx.prescribedLoadNote}</div>
-                              )}
-                              <div
-                                className={`text-[11px] flex items-center gap-1 ${
-                                  matchedBm ? 'text-emerald-400' : 'text-slate-500'
-                                }`}
-                              >
-                                <Trophy className="w-3 h-3 shrink-0" />
-                                <span>{formatBenchmarkValue(matchedBm)}</span>
-                              </div>
-                            </div>
+                            )}
                           </div>
                         );
                       })
@@ -1513,9 +1604,58 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                         : 'Log PR'}
                                     </span>
                                   </button>
+                                  {isCompoundMovement(
+                                    isSuperset && ex.supersetExercises?.[0]
+                                      ? ex.supersetExercises[0].name
+                                      : ex.name,
+                                    {
+                                      blockType: ex.blockType,
+                                      muscleGroup: ex.muscleGroup,
+                                      isEasyRun: ex.isEasyRun,
+                                      isIntervalRun: ex.isIntervalRun,
+                                      format: ex.format,
+                                    }
+                                  ) && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedWarmupId((prev) =>
+                                          prev === ex.id ? null : ex.id
+                                        )
+                                      }
+                                      aria-label={`Toggle compound warm-up ramp for ${ex.name}`}
+                                      className={`inline-flex items-center gap-0.5 font-sans transition-colors cursor-pointer ${
+                                        expandedWarmupId === ex.id
+                                          ? 'text-amber-300 font-semibold'
+                                          : 'text-slate-400 hover:text-amber-300'
+                                      }`}
+                                    >
+                                      <Flame className="w-3 h-3 text-amber-400" />
+                                      <span>
+                                        {expandedWarmupId === ex.id ? 'Hide Warm-Up' : 'Warm-Up'}
+                                      </span>
+                                    </button>
+                                  )}
                                 </div>
                               </div>
                             </div>
+
+                            {/* Optional Compound Movement Warm-Up Ramp (Zero Clutter Until Toggled) */}
+                            {expandedWarmupId === ex.id && (
+                              <div className="ml-0 sm:ml-6">
+                                <CompoundWarmupInlinePanel
+                                  exerciseName={
+                                    isSuperset && ex.supersetExercises?.[0]
+                                      ? ex.supersetExercises[0].name
+                                      : ex.name
+                                  }
+                                  prescribedWeightLbs={ex.prescribedWeightLbs}
+                                  benchmarkWeightLbs={ex.benchmark?.best_weight_lbs}
+                                  onClose={() => setExpandedWarmupId(null)}
+                                  compact
+                                />
+                              </div>
+                            )}
 
                             {/* Inline Quick Global PR / Conditioning Logger */}
                             {isEditing && (

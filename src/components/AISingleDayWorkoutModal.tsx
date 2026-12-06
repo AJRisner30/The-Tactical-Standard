@@ -28,6 +28,11 @@ import { useRestTimer } from '../hooks/useRestTimer';
 import { saveSingleDayWorkout } from '../utils/storage';
 import { isCircuitExercise } from '../utils/circuitParser';
 import { TacticalCircuitCard } from './TacticalCircuitCard';
+import {
+  DimeWarmupBlock,
+  DIME_WARMUP_ROUTINE,
+  DimeWarmupStatus,
+} from './DimeWarmupBlock';
 
 interface AISingleDayWorkoutModalProps {
   isOpen: boolean;
@@ -88,6 +93,8 @@ export const AISingleDayWorkoutModal: React.FC<AISingleDayWorkoutModalProps> = (
   const [generatedWorkout, setGeneratedWorkout] = useState<WorkoutProgram | null>(null);
   const [isSaved, setIsSaved] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [singleDimeStatus, setSingleDimeStatus] = useState<DimeWarmupStatus>('pending');
+  const [singleDimeSteps, setSingleDimeSteps] = useState<string[]>([]);
 
   // Dedicated, wall-clock synchronized rest timer for previewing / testing rest periods in single-day workout
   const {
@@ -914,6 +921,35 @@ export const AISingleDayWorkoutModal: React.FC<AISingleDayWorkoutModalProps> = (
                 </div>
 
                 <div className="space-y-2.5">
+                  <div className="rounded-xl overflow-hidden border border-zinc-800 bg-[#0e1217]">
+                    <DimeWarmupBlock
+                      mode="inline_row"
+                      status={singleDimeStatus}
+                      completedStepIds={singleDimeSteps}
+                      onToggleStep={(stepId) => {
+                        setSingleDimeSteps((prev) => {
+                          const next = prev.includes(stepId)
+                            ? prev.filter((id) => id !== stepId)
+                            : [...prev, stepId];
+                          if (next.length === DIME_WARMUP_ROUTINE.steps.length) {
+                            setSingleDimeStatus('completed');
+                          } else if (singleDimeStatus === 'completed') {
+                            setSingleDimeStatus('pending');
+                          }
+                          return next;
+                        });
+                      }}
+                      onCompleteAll={() => {
+                        setSingleDimeSteps(DIME_WARMUP_ROUTINE.steps.map((s) => s.id));
+                        setSingleDimeStatus('completed');
+                      }}
+                      onSkip={() => setSingleDimeStatus('skipped')}
+                      onRestore={() => {
+                        setSingleDimeSteps([]);
+                        setSingleDimeStatus('pending');
+                      }}
+                    />
+                  </div>
                   {generatedWorkout.exercises.map((ex, idx) => {
                     if (isCircuitExercise(ex)) {
                       return (

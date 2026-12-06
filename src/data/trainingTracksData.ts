@@ -1380,7 +1380,7 @@ export const TRAINING_TRACKS: TrainingTrack[] = [
     accentColor: 'amber',
     linkedProgramKey: 'hybrid_db',
     totalWeeks: 12,
-    recommendedWarmupId: 'warmup-dime-express-6min',
+    recommendedWarmupId: 'warmup-dime-mandatory',
     splitSummary: [
       'Day 1: 30m Upper Push/Pull Density Supersets',
       'Day 2: 30m Lower Power & Carry Express',
