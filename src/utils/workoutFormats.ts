@@ -124,9 +124,10 @@ function stripTrailingSetRepSpec(raw: string): string {
 function splitSupersetMovementNames(rawTitle: string): string[] {
   let cleaned = stripTrailingSetRepSpec(rawTitle)
     .replace(/\(\s*superset\s*\)/gi, '')
-    .replace(/^(?:(?:finisher\s+pair|core\s+finisher|carry\s+finisher)\s*[-—–:]\s*)?(?:superset|giant\s*set)\s*\d*\s*[:.—–-]?\s*/i, '')
-    .replace(/\bsuperset\s*\d*\s*[:.—–-]\s*/gi, '')
-    .replace(/\bgiant\s*set\s*\d*\s*[:.—–-]\s*/gi, '')
+    .replace(/\(\s*\d+\s*rounds?\s*superset\s*\)/gi, '')
+    .replace(/^(?:(?:finisher\s+pair|core\s+finisher|carry\s+finisher|ab\s+finisher)\s*(?:\([^)]*\))?\s*[-—–:]?\s*)?(?:superset|giant\s*set)?\s*[a-z0-9]*\s*[:.—–-]?\s*/i, '')
+    .replace(/\bsuperset\s*[a-z0-9]*\s*[:.—–-]\s*/gi, '')
+    .replace(/\bgiant\s*set\s*[a-z0-9]*\s*[:.—–-]\s*/gi, '')
     .trim();
 
   // Handle explicit "A1: Squat / A2: RDL" or "A1 Squat + A2 RDL"

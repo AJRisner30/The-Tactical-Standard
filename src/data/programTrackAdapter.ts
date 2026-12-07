@@ -36,6 +36,8 @@ import {
   getUniversalPatWeekData,
   getAftWeekData,
   getExpressDbWeekData,
+  getMilitaryPrepWeekData,
+  getMilitaryCutWeekData,
 } from './protocolData';
 import { matchExerciseNameToMovementId } from './trainingTracksData';
 import {
@@ -235,6 +237,68 @@ const UNIVERSAL_PAT_MESOCYCLES: TrackMesocyclePhase[] = [
   },
 ];
 
+const MILITARY_PREP_MESOCYCLES: TrackMesocyclePhase[] = [
+  {
+    id: 'mil_prep_b1',
+    label: 'Block 1: Foundation & 15–20 Min Run Base',
+    weeksLabel: 'Wks 1–2',
+    badge: '15–20m Easy · 4×1:30 Intervals · 15m Tempo / 25–30m Long',
+    weekRange: [1, 2],
+    defaultWeek: 1,
+  },
+  {
+    id: 'mil_prep_b2',
+    label: 'Block 2: Volume Build & 20–25 Min Run Base',
+    weeksLabel: 'Wks 3–4',
+    badge: '20–25m Easy · 5×1:45 Intervals · 20m Tempo / 30–35m Long',
+    weekRange: [3, 4],
+    defaultWeek: 3,
+  },
+  {
+    id: 'mil_prep_b3',
+    label: 'Block 3: Stamina Expansion & 25–30 Min Run Base',
+    weeksLabel: 'Wks 5–6',
+    badge: '25–30m Easy · 6×2:00 Intervals · 25m Tempo / 35–45m Long',
+    weekRange: [5, 6],
+    defaultWeek: 5,
+  },
+  {
+    id: 'mil_prep_b4',
+    label: 'Block 4: Readiness Peak & 30–35 Min Run Base',
+    weeksLabel: 'Wks 7–8',
+    badge: '30–35m Easy · 6×2:00 or 8×1:30 Intervals · 30m Tempo / 45–55m Long',
+    weekRange: [7, 8],
+    defaultWeek: 7,
+  },
+];
+
+const MILITARY_CUT_MESOCYCLES: TrackMesocyclePhase[] = [
+  {
+    id: 'military_cut_phase1',
+    label: 'Phase 1: Foundation',
+    weeksLabel: 'Wks 1–4',
+    badge: 'Straight Sets · 30s Rest · 3-Rd Ab Finisher',
+    weekRange: [1, 2, 3, 4],
+    defaultWeek: 1,
+  },
+  {
+    id: 'military_cut_phase2',
+    label: 'Phase 2: Density',
+    weeksLabel: 'Wks 5–8',
+    badge: 'A1/A2 & B1/B2 Supersets · 30s Rest · 3-Rd Ab Finisher',
+    weekRange: [5, 6, 7, 8],
+    defaultWeek: 5,
+  },
+  {
+    id: 'military_cut_phase3',
+    label: 'Phase 3: Recomposition',
+    weeksLabel: 'Wks 9–12',
+    badge: 'Drop Sets · 20m EMOM · 30s Rest · 3-Rd Ab Finisher',
+    weekRange: [9, 10, 11, 12],
+    defaultWeek: 9,
+  },
+];
+
 export const BUILT_IN_PROGRAM_TRACKS: TrainingTrack[] = [
   {
     id: 'hybrid_db',
@@ -260,6 +324,58 @@ export const BUILT_IN_PROGRAM_TRACKS: TrainingTrack[] = [
       'Day 4: Zone 2 Aerobic Run',
       'Day 5: Full-Body Tactical Armor',
       'Day 6: Incline Ruck March',
+    ],
+    sessions: [],
+  },
+  {
+    id: 'military_prep',
+    badge: 'Military Prep · 8 Wks',
+    category: 'Military',
+    title: '8-Week Military Prep Program',
+    focusSummary: 'Strength + Time-Based Running using 1 adjustable dumbbell (up to 20 lbs), single-stack cable machine, and bodyweight with progressive easy, interval, and tempo/long runs.',
+    frequencyLabel: '8 Wks · 5–6 d/wk',
+    totalWeeks: 8,
+    standardDaysPerWeek: 5,
+    highVolumeDaysPerWeek: 6,
+    avgDurationMinutes: 45,
+    equipment: ['1 Adjustable DB (≤20 lbs)', 'Single-Stack Cable', 'Bodyweight'],
+    accentColor: 'emerald',
+    linkedProgramKey: 'military_prep',
+    recommendedWarmupId: 'warmup-dime-mandatory',
+    mesocycles: MILITARY_PREP_MESOCYCLES,
+    splitSummary: [
+      'Day 1: Lower + Push + Easy Run',
+      'Day 2: Push-up Endurance + Core',
+      'Day 3: Interval Run',
+      'Day 4: Lower + Pull + Carry',
+      'Day 5: Tempo or Long Run',
+      'Day 6: Optional Conditioning / Recovery',
+    ],
+    sessions: [],
+  },
+  {
+    id: 'military_cut',
+    badge: 'DB + Cable Cut · 12 Wks',
+    category: 'Hypertrophy',
+    title: '12-Week Military Cut & Recomposition (DB + Cable)',
+    focusSummary: '3-phase Dumbbell + Cable cutting & recomposition protocol (Foundation, Density Supersets, Recomposition Drop Sets & EMOM) with strict 30-second rest and 3-round Ab Finisher superset.',
+    frequencyLabel: '12 Wks · 5 d/wk',
+    totalWeeks: 12,
+    standardDaysPerWeek: 5,
+    highVolumeDaysPerWeek: 5,
+    avgDurationMinutes: 45,
+    equipment: ['Dumbbells', 'Cable Machine'],
+    accentColor: 'amber',
+    linkedProgramKey: 'military_cut',
+    recommendedWarmupId: 'warmup-dime-mandatory',
+    mesocycles: MILITARY_CUT_MESOCYCLES,
+    splitSummary: [
+      'Day 1: Push (Chest, Shoulders, Triceps) + Ab Finisher',
+      'Day 2: Pull (Back, Biceps) + Ab Finisher',
+      'Day 3: Legs + Ab Finisher',
+      'Day 4: Upper Hybrid (Strength Endurance) + Ab Finisher',
+      'Day 5: Conditioning + Core + Ab Finisher',
+      'Day 6–7: Rest / Active Recovery',
     ],
     sessions: [],
   },
@@ -940,6 +1056,10 @@ export function getRealWeekProtocol(track: TrainingTrack, weekNumber: number): P
       return getAftWeekData(clampedWeek);
     case 'universal_pat':
       return getUniversalPatWeekData(clampedWeek);
+    case 'military_prep':
+      return getMilitaryPrepWeekData(clampedWeek);
+    case 'military_cut':
+      return getMilitaryCutWeekData(clampedWeek);
     default: {
       // Custom AI or Coach-Published WorkoutProgram
       const prog = track.sourceProgram;
@@ -1136,7 +1256,9 @@ function buildPrescribedExercisesFromProtocolDay(
       isCarryDistance: isCarry,
       isBodyweight: isBw,
       distanceMiles: isEasyRun
-        ? extractDistanceMiles(name, parsed.targetReps) || extractDistanceMiles(str) || 1.5
+        ? extractDistanceMiles(name, parsed.targetReps) ||
+          extractDistanceMiles(str) ||
+          (/\b(min|mins|minute|minutes)\b/i.test(parsed.targetReps) ? undefined : 1.5)
         : undefined,
       sourceTemplate: enrichedTemplate,
     };
@@ -1473,13 +1595,19 @@ export function transformRealProgramDay(
         : !activeIsIntervalRun && isContinuousRunOrRuckExercise(activeName, activeReps);
     const activeDistanceMiles =
       constraintSwap?.distanceMiles ??
-      (activeIsEasyRun ? ex.distanceMiles || extractDistanceMiles(activeName, activeReps) || 1.5 : undefined);
+      (activeIsEasyRun
+        ? ex.distanceMiles ||
+          extractDistanceMiles(activeName, activeReps) ||
+          (/\b(min|mins|minute|minutes)\b/i.test(activeReps) ? undefined : 1.5)
+        : undefined);
 
-    // Standard Volume Tier trims accessory sets by ~20–25%
+    // Standard Volume Tier trims accessory sets by ~20–25% (except for fixed-volume Military Prep & Military Cut protocols)
     let adjustedSets = constraintSwap?.sets !== undefined ? constraintSwap.sets : activeIsEasyRun ? 1 : originalSets;
     let wasVolumeTrimmed = false;
     if (
       programState.volume_tier === 'standard' &&
+      track.id !== 'military_prep' &&
+      track.id !== 'military_cut' &&
       ex.isAccessory &&
       !activeIsEasyRun &&
       !activeIsIntervalRun &&

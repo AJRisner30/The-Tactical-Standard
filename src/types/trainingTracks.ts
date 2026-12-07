@@ -7,6 +7,8 @@ import { ProtocolDay } from '../data/protocolData';
  */
 export type BuiltInTrackId =
   | 'hybrid_db'
+  | 'military_prep'
+  | 'military_cut'
   | 'apex_protocol'
   | 'tactical_hypertrophy'
   | 'hybrid_protocol'

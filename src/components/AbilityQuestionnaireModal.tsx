@@ -564,7 +564,13 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
                   </span>
                   <span className="text-zinc-600">•</span>
                   <span className="text-xs text-amber-400 font-mono font-bold">
-                    {equipmentAccess === 'bodyweight_dumbbells' ? 'DB & BW' : 'Full Gym'}
+                    {equipmentAccess === 'single_db_cable'
+                      ? '1 DB (≤20 lb) + Cable'
+                      : equipmentAccess === 'bodyweight_dumbbells'
+                      ? 'DB & BW'
+                      : equipmentAccess === 'basic_station_gym'
+                      ? 'DB + Cable Gym'
+                      : 'Full Gym'}
                   </span>
                 </div>
               </div>

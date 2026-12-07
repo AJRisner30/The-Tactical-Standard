@@ -105,19 +105,24 @@ export const AEROBIC_OPTIONS: AbilityBenchmarkOption<QuestionnaireAnswers['aerob
 
 export const EQUIPMENT_OPTIONS = [
   {
+    id: 'single_db_cable' as const,
+    label: '1 Adjustable Dumbbell (up to 20 lbs), Single-Stack Cable & Bodyweight',
+    sublabel: 'Minimalist military prep setup: 1 adjustable DB (≤20 lbs), single-stack cable machine, and bodyweight only',
+  },
+  {
     id: 'bodyweight_dumbbells' as const,
     label: 'Dumbbells & Calisthenics Only',
     sublabel: 'Barracks floor, austere FOB, home gym, or minimal equipment (dumbbells, bench, pull-up bar)',
   },
   {
+    id: 'basic_station_gym' as const,
+    label: 'Basic Unit / Company Gym (Dumbbells + Cable Machine)',
+    sublabel: 'Dumbbells, single or dual cable stack, pull-up bar, and standard treadmill',
+  },
+  {
     id: 'full_tactical_gym' as const,
     label: 'Full Commercial / Military Base Gym',
     sublabel: 'Olympic barbells, squat racks, trap bars, dumbbells, turf, sleds, and cardio equipment',
-  },
-  {
-    id: 'basic_station_gym' as const,
-    label: 'Basic Unit / Company Gym',
-    sublabel: 'Moderate dumbbells, cable stack, pull-up bar, and standard treadmill',
   },
 ];
 
@@ -140,6 +145,20 @@ export const EXPERIENCE_OPTIONS = [
 ];
 
 export const GOAL_OPTIONS = [
+  {
+    id: 'military_prep_foundation' as const,
+    label: '8-Week Military Prep Program (Strength + Time-Based Running)',
+    badge: '1 DB (≤20 lbs) + Cable + Progressive Time-Based Runs',
+    description: '8-week strength and time-based running progression built for 1 adjustable dumbbell (up to 20 lbs), a single-stack cable machine, and bodyweight: push-up endurance, lower/upper strength, carries, and progressive easy, interval, and tempo/long runs.',
+    preferredProgram: 'military_prep' as ProgramKey,
+  },
+  {
+    id: 'military_cut_recomp' as const,
+    label: '12-Week Military Cut & Recomposition Program (Dumbbell + Cable)',
+    badge: 'DB + Cable Fat Loss & Muscle Definition • 30s Rest',
+    description: '12-week 3-phase cutting and recomposition split (Phase 1 Foundation, Phase 2 Density Supersets, Phase 3 Recomposition Drop Sets & 20m EMOM) with strict 30-second rest between sets and a mandatory 3-round Ab Finisher superset.',
+    preferredProgram: 'military_cut' as ProgramKey,
+  },
   {
     id: 'tactical_duty_readiness' as const,
     label: 'Combat Readiness & Tactical Agility',
@@ -252,7 +271,51 @@ export function calculateProgramRecommendation(
       ],
       equipmentNotice: answers.equipmentAccess === 'bodyweight_dumbbells'
         ? 'Engineered exclusively for dumbbells and bodyweight calisthenics.'
+        : answers.equipmentAccess === 'single_db_cable'
+        ? 'Engineered for 1 adjustable dumbbell (≤20 lbs), single-stack cable machine, and bodyweight.'
         : 'Engineered for your full base gym access.',
+    };
+  }
+
+  if (answers.primaryGoalCategory === 'military_prep_foundation' || answers.equipmentAccess === 'single_db_cable') {
+    return {
+      programKey: 'military_prep',
+      programTitle: '8-Week Military Prep Program',
+      badge: 'Strength + Time-Based Running (With Rest Times)',
+      durationText: '8-Week Progressive Program (4 Two-Week Run Blocks)',
+      weeklySplit: '5–6 Days / Week: Lower + Push + Easy Run • Push-up Endurance + Core • Interval Run • Lower + Pull + Carry • Tempo or Long Run',
+      fitnessTier,
+      startingWeek: 1,
+      startingPhaseTitle: 'Weeks 1–2: 15–20 Min Easy Run • 4×(1:30 Hard / 2:00 Easy) Intervals • 15m Tempo or 25–30m Long Run',
+      primaryRationale:
+        'Matched directly to your military prep profile and equipment setup. Combines structured lower/push/pull/carry strength and push-up density with progressive time-based running (RPE 3–4 Easy, RPE 5–6 Steady Tempo/Long, and RPE 7–8 Intervals) using 1 adjustable dumbbell (up to 20 lbs), a single-stack cable machine, and bodyweight only.',
+      keyActionPoints: [
+        'Day 1 (Lower + Push + Easy Run) & Day 4 (Lower + Pull + Carry) use intentionally short 45–90s rest times to mimic military training demands while preserving movement quality.',
+        'Day 2 builds push-up stamina via a 10-minute Push-up Density block (5–8 reps every 30 sec) paired with Plank (3×60s), Leg Raises (3×15), and Dead Bug (3×10/side).',
+        'Time-based running progresses every 2 weeks across Easy Runs (15–20m → 30–35m), Interval Runs (4 rounds → 6–8 rounds), and Tempo (15m → 30m) or Long Runs (25–30m → 45–55m).',
+      ],
+      equipmentNotice: 'Equipment: 1 adjustable dumbbell (up to 20 lbs), single-stack cable machine, bodyweight only.',
+    };
+  }
+
+  if (answers.primaryGoalCategory === 'military_cut_recomp') {
+    return {
+      programKey: 'military_cut',
+      programTitle: '12-Week Dumbbell + Cable Cutting & Recomposition Program',
+      badge: '3-Phase DB + Cable Cutting & Recomposition • 30s Rest',
+      durationText: '12-Week 3-Phase Program (Foundation • Density • Recomposition)',
+      weeklySplit: '5 Days / Week: Push • Pull • Legs • Upper Hybrid • Conditioning + Core (Days 6–7 Rest)',
+      fitnessTier,
+      startingWeek: 1,
+      startingPhaseTitle: 'Phase 1 — Foundation (Weeks 1–4): Straight Sets + 3-Round Ab Finisher Superset',
+      primaryRationale:
+        'Selected for cutting body fat, improving muscle tone, and maintaining strength using Dumbbells and a Cable Machine. Progresses from Phase 1 Foundation (Weeks 1–4) into Phase 2 Density A1/A2 & B1/B2 Supersets (Weeks 5–8) and Phase 3 Recomposition Drop Sets, Circuit Rounds & 20-Min EMOM (Weeks 9–12).',
+      keyActionPoints: [
+        'Strict 30-second rest between all sets and ab rounds; maintain controlled tempo (2–3 sec eccentric, 1 sec concentric).',
+        'Every training day concludes with the 3-Round Ab Finisher Superset: Cable Crunch x15 + Dumbbell Russian Twist x20 (each side) with 30s rest.',
+        'Nutrition & Recovery Directive: Keep a 300–500 kcal deficit, hydrate minimum 3L water/day, and add optional 15–20 min incline walk or jump rope post-training.',
+      ],
+      equipmentNotice: 'Requires only Dumbbells and a Cable Machine.',
     };
   }
 
@@ -278,6 +341,27 @@ export function calculateProgramRecommendation(
   }
 
   if (answers.preparingForPat === 'yes_upcoming_pat' || answers.primaryGoalCategory === 'universal_pat_testing') {
+    if (fitnessTier === 'Recruit Foundation' && (answers.pushUpScore === 'under_15' || answers.aerobicScore === 'under_1_mile')) {
+      return {
+        programKey: 'military_prep',
+        programTitle: '8-Week Military Prep Program',
+        badge: 'Recruit Foundation • Strength + Time-Based Running',
+        durationText: '8-Week Progressive Program (4 Two-Week Run Blocks)',
+        weeklySplit: '5–6 Days / Week: Lower + Push + Easy Run • Push-up Endurance + Core • Interval Run • Lower + Pull + Carry • Tempo or Long Run',
+        fitnessTier,
+        startingWeek: 1,
+        startingPhaseTitle: 'Weeks 1–2: 15–20 Min Easy Run • 4×(1:30 Hard / 2:00 Easy) Intervals • 15m Tempo or 25–30m Long Run',
+        primaryRationale:
+          'Based on your current push-up and running baseline, the 8-Week Military Prep Program is your optimal entry track. It builds continuous time-based running stamina (progressing from 15–20 min easy runs to 30–35 min and structured intervals) alongside push-up density and foundational dumbbell/cable strength without overwhelming joint recovery.',
+        keyActionPoints: [
+          'Day 1 & Day 2 build push-up volume systematically using 5×(max reps - 2) and a 10-minute Push-up Density block (5–8 reps every 30 sec).',
+          'Time-based running guidelines (RPE 3–4 conversational, RPE 5–6 steady, RPE 7–8 controlled hard) let you build aerobic capacity safely at your current pace.',
+          'Requires only 1 adjustable dumbbell (up to 20 lbs), a single-stack cable machine, and bodyweight.',
+        ],
+        equipmentNotice: 'Equipment: 1 adjustable dumbbell (up to 20 lbs), single-stack cable machine, bodyweight only.',
+      };
+    }
+
     return {
       programKey: 'universal_pat',
       programTitle: 'General Military PFT & Selection Readiness (PFT / CFT / PRT)',
@@ -357,6 +441,27 @@ export function calculateProgramRecommendation(
         'Zone 2 conversational base running develops high cardiac stroke volume.',
         'Threshold runs expand your sustained top speed and stamina under fatigue.',
       ],
+    };
+  }
+
+  if (fitnessTier === 'Recruit Foundation' && (answers.equipmentAccess === 'basic_station_gym' || answers.pushUpScore === 'under_15' || answers.aerobicScore === 'under_1_mile')) {
+    return {
+      programKey: 'military_prep',
+      programTitle: '8-Week Military Prep Program',
+      badge: 'Recruit Foundation • Strength + Time-Based Running',
+      durationText: '8-Week Progressive Program (4 Two-Week Run Blocks)',
+      weeklySplit: '5–6 Days / Week: Lower + Push + Easy Run • Push-up Endurance + Core • Interval Run • Lower + Pull + Carry • Tempo or Long Run',
+      fitnessTier,
+      startingWeek: 1,
+      startingPhaseTitle: 'Weeks 1–2: 15–20 Min Easy Run • 4×(1:30 Hard / 2:00 Easy) Intervals • 15m Tempo or 25–30m Long Run',
+      primaryRationale:
+        'Recommended for your Recruit Foundation readiness tier. Builds foundational push-up endurance, lower/upper strength, suitcase carries, and progressive time-based running over 8 weeks using minimal equipment before transitioning into high-mileage barbell and heavy rucking protocols.',
+      keyActionPoints: [
+        'Day 1 (Lower + Push + Easy Run) & Day 4 (Lower + Pull + Carry) use 45–90s rest periods to build military work capacity.',
+        'Day 2 features a 10-minute Push-up Density block (5–8 reps every 30 sec) + Plank, Leg Raises, and Dead Bug.',
+        'Time-based running scales progressively every 2 weeks across Easy, Interval, and Tempo/Long runs.',
+      ],
+      equipmentNotice: 'Equipment: 1 adjustable dumbbell (up to 20 lbs), single-stack cable machine, bodyweight only.',
     };
   }
 

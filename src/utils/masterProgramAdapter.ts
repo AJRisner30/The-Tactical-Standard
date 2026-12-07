@@ -18,6 +18,8 @@ import {
   getUniversalPatWeekData,
   getAftWeekData,
   getExpressDbWeekData,
+  getMilitaryPrepWeekData,
+  getMilitaryCutWeekData,
 } from '../data/protocolData';
 import {
   extractBannedMovements,
@@ -126,6 +128,30 @@ export const MASTER_PROGRAMS_CATALOG: MasterProgramMetadata[] = [
     category: 'Athletic Conditioning',
     summary: 'Targeted preparation for general military physical readiness and selection standards (PFT / CFT / PRT): 1.5-mile & 3-mile benchmark runs, 300m anaerobic shuttle sprints, 180 lb casualty drag simulation, box jumps, pull-ups, and cadence push-up/plank density.',
     defaultEquipment: 'Full Commercial Gym (Barbells, DBs, Cables, Machines)',
+  },
+  {
+    key: 'military_prep',
+    title: '8-Week Military Prep Program',
+    shortTitle: '8-Wk Military Prep',
+    subtitle: 'Strength + Time-Based Running (1 Adjustable DB ≤20 lbs, Single-Stack Cable & Bodyweight)',
+    nativeWeeks: 8,
+    recommendedWeeksOptions: [4, 8],
+    frequency: '5–6 Days / Week (Days 1–5 Core + Day 6 Optional Conditioning/Recovery + Day 7 Rest)',
+    category: 'Hybrid',
+    summary: '8-week progressive military preparation combining Goblet Squat, DB RDL, Push-up Density, DB Split Squat, Lat Pulldown/Cable Row, Suitcase Carries, and 4 two-week time-based running progressions (Easy Run, Interval Run, and Tempo or Long Run) with exact 30–90s rest intervals.',
+    defaultEquipment: '1 Adjustable Dumbbell (up to 20 lbs), Single-Stack Cable Machine, Bodyweight Only',
+  },
+  {
+    key: 'military_cut',
+    title: '12-Week Dumbbell + Cable Cutting & Recomposition Program',
+    shortTitle: '12-Wk Military Cut',
+    subtitle: '3-Phase Dumbbell + Cable Cutting & Recomposition (30s Rest + 3-Round Ab Finisher Superset)',
+    nativeWeeks: 12,
+    recommendedWeeksOptions: [4, 8, 12],
+    frequency: '5 Days / Week (Push • Pull • Legs • Upper Hybrid • Conditioning + Core)',
+    category: 'Hypertrophy',
+    summary: '12-week cutting and recomposition program across Phase 1 Foundation (Weeks 1–4), Phase 2 Density Supersets (Weeks 5–8), and Phase 3 Recomposition Drop Sets, Circuit Rounds & 20-Min EMOM (Weeks 9–12) with strict 30-second rest between sets and a 3-round Ab Finisher superset after every workout.',
+    defaultEquipment: 'Dumbbells + Cable Machine',
   },
 ];
 
@@ -714,6 +740,16 @@ function getMasterPhaseForWeek(baseKey: ProgramKey, weekNum: number, totalWeeksR
   if (baseKey === 'hybrid_db') {
     const cycleWeek = ((weekNum - 1) % 12) + 1;
     return getExpressDbWeekData(cycleWeek);
+  }
+
+  if (baseKey === 'military_prep') {
+    const cycleWeek = ((weekNum - 1) % 8) + 1;
+    return getMilitaryPrepWeekData(cycleWeek);
+  }
+
+  if (baseKey === 'military_cut') {
+    const cycleWeek = ((weekNum - 1) % 12) + 1;
+    return getMilitaryCutWeekData(cycleWeek);
   }
 
   // Default: 'hybrid_protocol'

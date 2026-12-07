@@ -241,14 +241,23 @@ export interface WorkoutSessionLog {
   }[];
 }
 
-export type ProgramKey = 'apex_protocol' | 'tactical_hypertrophy' | 'hybrid_protocol' | 'hybrid_db' | 'universal_pat' | 'aft_protocol' | 'custom_ai';
+export type ProgramKey =
+  | 'apex_protocol'
+  | 'tactical_hypertrophy'
+  | 'hybrid_protocol'
+  | 'hybrid_db'
+  | 'universal_pat'
+  | 'aft_protocol'
+  | 'military_prep'
+  | 'military_cut'
+  | 'custom_ai';
 
 export interface QuestionnaireAnswers {
   completedAt: string;
   pushUpScore: 'under_15' | '15_to_30' | '30_to_50' | 'over_50';
   pullUpScore: 'zero' | '1_to_5' | '6_to_12' | 'over_12';
   aerobicScore: 'under_1_mile' | '13_to_16_min' | '10_30_to_13_min' | 'sub_10_30';
-  equipmentAccess: 'bodyweight_dumbbells' | 'full_tactical_gym' | 'basic_station_gym';
+  equipmentAccess: 'bodyweight_dumbbells' | 'full_tactical_gym' | 'basic_station_gym' | 'single_db_cable';
   liftingExperience: 'beginner' | 'intermediate' | 'advanced_tactical';
   weeklyDays: 3 | 4 | 5 | 6;
   primaryGoalCategory: 
@@ -259,6 +268,8 @@ export interface QuestionnaireAnswers {
     | 'complete_apex_peak'
     | 'universal_pat_testing'
     | 'aft_specific_testing'
+    | 'military_prep_foundation'
+    | 'military_cut_recomp'
     | 'custom_ai_individualized';
   preparingForPat?: 'yes_upcoming_pat' | 'no_general_tactical';
   injuryConstraints?: string;
@@ -556,7 +567,7 @@ export function isIntervalRunExercise(
 
   // Explicit interval / repeat / sprint keywords in the exercise name
   if (
-    /\b(track\s+intervals?|short\s+sprint\s+intervals?|long\s+intervals?|interval\s+speed|speed\s+intervals?|speed-endurance\s+intervals?|test-simulation\s+intervals?|threshold\s+intervals?|threshold\s+repeats?|threshold\s+run\s+repeats?|erg\s+intervals?|bike\s+intervals?|high-speed\s+openers?|technical\s+strides?|track\s+repeats?|track\/treadmill\s+repeats?|unmarked\s+field\s+shuttle\s+repeats?|unmarked\s+field\s+threshold\s+repeats?|unmarked\s+field\s+threshold\s+runs?|unmarked\s+field\s+patrol\s+shuttles?|unmarked\s+field\s+patrol\s+shuttle\s+repeats?|field\s+shuttle\s+repeats?|road\s+shuttle\s+repeats?|shuttle\s+repeats?|field\s+combat\s+sprints?|field\s+combat\s+shuttle\s+sprints?|run\s+repeats?|pace\s+repeats?|sprint\s+repeats?|hill\s+sprints?|flying\s+sprints?|build-up\s+sprints?|prone-to-sprint|pro\s+agility|t-drill|t-test|imt\s+bound|strides?|30:30|60:60)\b/i.test(
+    /\b(interval\s+runs?|track\s+intervals?|short\s+sprint\s+intervals?|long\s+intervals?|interval\s+speed|speed\s+intervals?|speed-endurance\s+intervals?|test-simulation\s+intervals?|threshold\s+intervals?|threshold\s+repeats?|threshold\s+run\s+repeats?|erg\s+intervals?|bike\s+intervals?|high-speed\s+openers?|technical\s+strides?|track\s+repeats?|track\/treadmill\s+repeats?|unmarked\s+field\s+shuttle\s+repeats?|unmarked\s+field\s+threshold\s+repeats?|unmarked\s+field\s+threshold\s+runs?|unmarked\s+field\s+patrol\s+shuttles?|unmarked\s+field\s+patrol\s+shuttle\s+repeats?|field\s+shuttle\s+repeats?|road\s+shuttle\s+repeats?|shuttle\s+repeats?|field\s+combat\s+sprints?|field\s+combat\s+shuttle\s+sprints?|run\s+repeats?|pace\s+repeats?|sprint\s+repeats?|hill\s+sprints?|flying\s+sprints?|build-up\s+sprints?|prone-to-sprint|pro\s+agility|t-drill|t-test|imt\s+bound|strides?|30:30|60:60)\b/i.test(
       name
     )
   ) {

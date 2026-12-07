@@ -669,7 +669,7 @@ export function parseExerciseString(exerciseStr: string): ParsedExercise {
     const rpeMatch = overloadHint.match(/rpe\s*(\d+(?:\.\d+)?)/i);
     if (rpeMatch) {
       const parsedRpe = parseFloat(rpeMatch[1]);
-      if (!isNaN(parsedRpe) && parsedRpe >= 5 && parsedRpe <= 10) {
+      if (!isNaN(parsedRpe) && parsedRpe >= 1 && parsedRpe <= 10) {
         targetRpe = parsedRpe;
       }
     }
@@ -2505,6 +2505,543 @@ export function getExpressDbWeekData(weekNumber: number): ProtocolPhase {
     days: clonedDays,
   };
 }
+
+// ============================================================================
+// 8-WEEK MILITARY PREP PROGRAM (Strength + Time-Based Running With Rest Times)
+// Equipment: 1 adjustable dumbbell (up to 20 lbs), single-stack cable machine, bodyweight
+// ============================================================================
+
+const MILITARY_PREP_DIME_WARMUP =
+  'Mandatory 10-Minute DIME Warm-Up (Optional Skip Available): 1) Bodyweight Squats (10), 2) Squat Jumps (8), 3) Forward Lunges (8/leg), 4) Side Plank (20s/side), 5) Push-Ups (10), 6) Single-Leg Reach (6/leg), 7) Side Hop to Balance (6/side), 8) Ice Skaters (8/side), 9) "L" Hops (5/leg).';
+
+export function getMilitaryPrepWeekData(weekNumber: number): ProtocolPhase {
+  const week = Math.max(1, Math.min(8, weekNumber));
+
+  const easyRunProgression =
+    week <= 2
+      ? { label: '15–20 min (continuous)', blockLabel: 'Weeks 1–2: 15–20 min (continuous)' }
+      : week <= 4
+      ? { label: '20–25 min', blockLabel: 'Weeks 3–4: 20–25 min' }
+      : week <= 6
+      ? { label: '25–30 min', blockLabel: 'Weeks 5–6: 25–30 min' }
+      : { label: '30–35 min', blockLabel: 'Weeks 7–8: 30–35 min' };
+
+  const intervalProgression =
+    week <= 2
+      ? {
+          sets: 4,
+          reps: '1:30 hard / 2:00 easy jog or walk',
+          restSec: 120,
+          blockLabel: 'Weeks 1–2: 4 rounds – 1:30 hard / 2:00 easy jog or walk',
+        }
+      : week <= 4
+      ? {
+          sets: 5,
+          reps: '1:45 hard / 1:45 easy',
+          restSec: 105,
+          blockLabel: 'Weeks 3–4: 5 rounds – 1:45 hard / 1:45 easy',
+        }
+      : week <= 6
+      ? {
+          sets: 6,
+          reps: '2:00 hard / 1:30 easy',
+          restSec: 90,
+          blockLabel: 'Weeks 5–6: 6 rounds – 2:00 hard / 1:30 easy',
+        }
+      : {
+          sets: 6,
+          reps: '2:00 hard / 1:15 easy (or 8x1:30 hard / 1:30 easy)',
+          restSec: 75,
+          blockLabel: 'Weeks 7–8: 6 rounds – 2:00 hard / 1:15 easy OR 8 rounds – 1:30 hard / 1:30 easy',
+        };
+
+  const tempoOrLongProgression =
+    week <= 2
+      ? {
+          label: 'Tempo 15 min OR Long 25–30 min',
+          blockLabel: 'Weeks 1–2: Tempo 15 min OR Long 25–30 min',
+        }
+      : week <= 4
+      ? {
+          label: 'Tempo 20 min OR Long 30–35 min',
+          blockLabel: 'Weeks 3–4: Tempo 20 min OR Long 30–35 min',
+        }
+      : week <= 6
+      ? {
+          label: 'Tempo 25 min OR Long 35–45 min',
+          blockLabel: 'Weeks 5–6: Tempo 25 min OR Long 35–45 min',
+        }
+      : {
+          label: 'Tempo 30 min OR Long 45–55 min',
+          blockLabel: 'Weeks 7–8: Tempo 30 min OR Long 45–55 min',
+        };
+
+  const blockTitle =
+    week <= 2
+      ? 'Block 1 (Weeks 1–2): Foundational Strength & 15–20m Run Base'
+      : week <= 4
+      ? 'Block 2 (Weeks 3–4): Push-Up Density & 20–25m Aerobic Expansion'
+      : week <= 6
+      ? 'Block 3 (Weeks 5–6): 6-Round Intervals & 25–30m Stamina'
+      : 'Block 4 (Weeks 7–8): Peak Military Entry Readiness & 30–55m Endurance';
+
+  const days: ProtocolDay[] = [
+    {
+      day: 'Day 1',
+      focus: 'Lower + Push + Easy Run',
+      warmup: MILITARY_PREP_DIME_WARMUP,
+      strength: [
+        'Goblet Squat (4x15) [Rest: 60s • RPE 7.5 • Rest 60 sec between sets (1 adjustable DB up to 20 lbs)]',
+        'DB Romanian Deadlift (3x15) [Rest: 60s • RPE 7.5 • Rest 60 sec between sets]',
+        'Push-ups (5xmax reps - 2) [Rest: 90s • RPE 8 • 5×(max reps – 2) — stop 2 reps shy of failure; Rest 90 sec]',
+        'Cable Chest Press (3x15) [Rest: 60s • RPE 7.5 • Single-stack cable machine; Rest 60 sec]',
+        'Cable Chest Fly (3x12) [Rest: 60s • RPE 7.5 • Single-stack cable machine; Rest 60 sec]',
+        `Easy Run (1x${easyRunProgression.label}) [Rest: 0s • RPE 3.5 • ${easyRunProgression.blockLabel} @ RPE 3–4 (Easy, conversational)]`,
+      ],
+      run: 'Included in session',
+      pace: `${easyRunProgression.blockLabel} • RPE 3–4: Easy, conversational`,
+      progressionRule:
+        'Rest times are intentionally short (60s–90s) to mimic military training demands while preserving movement quality.',
+    },
+    {
+      day: 'Day 2',
+      focus: 'Push-up Endurance + Core',
+      warmup: MILITARY_PREP_DIME_WARMUP,
+      strength: [
+        'Push-up Density: 10 minutes (20x5-8 reps every 30 sec) [Rest: 30s • RPE 8 • 10 minutes: perform 5–8 reps at the top of every 30 sec interval]',
+        'Plank (3x60 sec) [Rest: 30s • RPE 8 • 3×60 sec hold with 30 sec rest]',
+        'Leg Raises (3x15) [Rest: 45s • RPE 7.5 • 3×15 with 30–45 sec rest]',
+        'Dead Bug (3x10/side) [Rest: 30s • RPE 7.5 • 3×10/side with 30 sec rest]',
+        `Optional Easy Run (1x${easyRunProgression.label}) [Rest: 0s • RPE 3.5 • Optional Easy Run (${easyRunProgression.blockLabel}) @ RPE 3–4: Easy, conversational]`,
+      ],
+      run: 'Included in session',
+      pace: `Optional Easy Run: ${easyRunProgression.blockLabel} • RPE 3–4: Easy, conversational`,
+      progressionRule: 'Push-up Density: Sustain 5–8 crisp reps every 30 seconds across all 10 minutes.',
+    },
+    {
+      day: 'Day 3',
+      focus: 'Interval Run',
+      warmup: MILITARY_PREP_DIME_WARMUP,
+      strength: [
+        `Interval Run (${intervalProgression.sets}x${intervalProgression.reps}) [Rest: ${intervalProgression.restSec}s • RPE 7.5 • ${intervalProgression.blockLabel} • Hard intervals @ RPE 7–8 (Hard but controlled)]`,
+      ],
+      run: 'Included in session',
+      pace: `${intervalProgression.blockLabel} • RPE 7–8: Hard but controlled`,
+      progressionRule: intervalProgression.blockLabel,
+    },
+    {
+      day: 'Day 4',
+      focus: 'Lower + Pull + Carry',
+      warmup: MILITARY_PREP_DIME_WARMUP,
+      strength: [
+        'DB Split Squat (4x10/leg) [Rest: 60s • RPE 7.5 • 4×10/leg with 60 sec rest (1 adjustable DB up to 20 lbs)]',
+        'Bodyweight Hip Thrust (3x20) [Rest: 45s • RPE 7.5 • 3×20 with 45 sec rest]',
+        'Lat Pulldown (4x12-15) [Rest: 60s • RPE 8 • 4×12–15 with 60 sec rest (single-stack cable machine)]',
+        'Cable Row (3x15) [Rest: 60s • RPE 7.5 • 3×15 with 60 sec rest (single-stack cable machine)]',
+        'DB Suitcase Carry (4x45 sec) [Rest: 45s • RPE 8 • 4×45 sec carry with 45 sec rest]',
+      ],
+      run: 'Rest from running (No Separate Run on Day 4)',
+      pace: 'N/A',
+      progressionRule: 'Short 45–60s rest periods mimic military conditioning demands while preserving posture.',
+    },
+    {
+      day: 'Day 5',
+      focus: 'Tempo or Long Run',
+      warmup: MILITARY_PREP_DIME_WARMUP,
+      strength: [
+        `Tempo or Long Run (1x${tempoOrLongProgression.label}) [Rest: 0s • RPE 5.5 • ${tempoOrLongProgression.blockLabel} • Tempo @ RPE 5–6 (Steady, comfortably uncomfortable) OR Long Run @ RPE 3–4 (Easy, conversational)]`,
+      ],
+      run: 'Included in session',
+      pace: `${tempoOrLongProgression.blockLabel} • Tempo: RPE 5–6 | Long Run: RPE 3–4`,
+      progressionRule: tempoOrLongProgression.blockLabel,
+    },
+    {
+      day: 'Day 6',
+      focus: 'Optional Conditioning / Recovery',
+      warmup: MILITARY_PREP_DIME_WARMUP,
+      strength: [
+        `Optional Easy Conditioning / Active Recovery (1x${easyRunProgression.label}) [Rest: 0s • RPE 3.5 • Optional easy conversational run, brisk walk, or mobility flow @ RPE 3–4]`,
+      ],
+      run: 'Included in session',
+      pace: 'RPE 3–4: Easy, conversational recovery effort',
+      progressionRule: 'Optional conditioning or active joint recovery before Day 7 Rest.',
+    },
+    {
+      day: 'Day 7',
+      focus: 'Complete Rest',
+      warmup: 'None. Full rest and recovery.',
+      strength: ['Complete Rest: Full muscular and cardiovascular recovery.'],
+      run: 'Complete Rest',
+      pace: 'N/A',
+      progressionRule: 'Full recovery prior to next training week.',
+    },
+  ];
+
+  return {
+    id: `military_prep_week_${week}`,
+    title: `8-Week Military Prep Program — Week ${week}`,
+    weeks: `Week ${week} of 8 • ${blockTitle}`,
+    desc: 'Strength + Time-Based Running (With Rest Times). Equipment: 1 adjustable dumbbell (up to 20 lbs), single-stack cable machine, and bodyweight movements. Rest times are intentionally short to mimic military training demands while preserving movement quality.',
+    coachRule:
+      'Time-Based Running Guidelines: RPE 3–4 = Easy, conversational | RPE 5–6 = Steady, comfortably uncomfortable | RPE 7–8 = Hard but controlled.',
+    days,
+  };
+}
+
+export const MILITARY_PREP_PROTOCOL: ProtocolPhase = getMilitaryPrepWeekData(1);
+PROTOCOL_DATA.military_prep = MILITARY_PREP_PROTOCOL;
+
+// ============================================================================
+// 12-WEEK MILITARY CUT PROGRAM (Dumbbell + Cable Cutting & Recomposition)
+// Goal: Cut body fat, improve muscle tone, maintain strength
+// Equipment: Dumbbells + Cable Machine | Rest Between Sets: 30 seconds
+// Ab Finisher: 3-set superset after each workout (Cable Crunch x15 + DB Russian Twist x20/side, Rest 30s)
+// ============================================================================
+
+const MILITARY_CUT_AB_FINISHER =
+  'Ab Finisher (3 Rounds Superset): Cable Crunch + Dumbbell Russian Twist (3x15 + 20/side) [Rest: 30s • RPE 8 • 3-Round Superset: Cable Crunch x15 + Dumbbell Russian Twist x20 (each side). Rest 30s between sets]';
+
+export const MILITARY_CUT_PHASES: Record<'cut_phase1' | 'cut_phase2' | 'cut_phase3', ProtocolPhase> = {
+  cut_phase1: {
+    id: 'cut_phase1',
+    title: 'Phase 1 — Foundation (Weeks 1–4)',
+    weeks: 'Weeks 1–4',
+    desc: '12-Week Dumbbell + Cable Cutting & Recomposition Program. Goal: Cut body fat, improve muscle tone, maintain strength. Rest 30 seconds between all sets and ab rounds. Maintain controlled tempo (2–3 sec eccentric, 1 sec concentric), 300–500 kcal deficit, and minimum 3L water/day.',
+    coachRule:
+      'Strict 30-Second Rest Rule: Rest 30 seconds between all sets and ab rounds. Maintain controlled tempo (2–3 sec eccentric, 1 sec concentric) and finish every workout with the 3-Round Ab Finisher Superset.',
+    days: [
+      {
+        day: 'Day 1',
+        focus: 'Push (Chest, Shoulders, Triceps)',
+        warmup: MILITARY_PREP_DIME_WARMUP,
+        strength: [
+          'DB Bench Press (3x12) [Rest: 30s • RPE 8 • Controlled tempo: 2–3 sec eccentric, 1 sec concentric]',
+          'Cable Fly (3x15) [Rest: 30s • RPE 8 • Rest 30 seconds between sets]',
+          'DB Shoulder Press (3x10) [Rest: 30s • RPE 8 • Rest 30 seconds between sets]',
+          'Cable Lateral Raise (3x15) [Rest: 30s • RPE 8 • Rest 30 seconds between sets]',
+          'Cable Triceps Pressdown (3x12) [Rest: 30s • RPE 8 • Rest 30 seconds between sets]',
+          MILITARY_CUT_AB_FINISHER,
+        ],
+        run: 'Rest from running (Optional 15–20 min incline walk or jump rope post-training)',
+        pace: 'Optional 15–20 min post-workout incline walk',
+        progressionRule: 'Rest 30 seconds between all sets and ab rounds; focus on weekly progressive overload.',
+      },
+      {
+        day: 'Day 2',
+        focus: 'Pull (Back, Biceps)',
+        warmup: MILITARY_PREP_DIME_WARMUP,
+        strength: [
+          'DB Row (3x10) [Rest: 30s • RPE 8 • Controlled tempo: 2–3 sec eccentric, 1 sec concentric]',
+          'Cable Pulldown (3x12) [Rest: 30s • RPE 8 • Rest 30 seconds between sets]',
+          'DB Reverse Fly (3x15) [Rest: 30s • RPE 8 • Rest 30 seconds between sets]',
+          'DB Hammer Curl (3x12) [Rest: 30s • RPE 8 • Rest 30 seconds between sets]',
+          'Cable Curl (3x15) [Rest: 30s • RPE 8 • Rest 30 seconds between sets]',
+          MILITARY_CUT_AB_FINISHER,
+        ],
+        run: 'Rest from running (Optional 15–20 min incline walk or jump rope post-training)',
+        pace: 'Optional 15–20 min post-workout incline walk',
+        progressionRule: 'Rest 30 seconds between all sets and ab rounds; controlled 2–3s eccentric.',
+      },
+      {
+        day: 'Day 3',
+        focus: 'Legs',
+        warmup: MILITARY_PREP_DIME_WARMUP,
+        strength: [
+          'DB Goblet Squat (3x12) [Rest: 30s • RPE 8 • Controlled tempo: 2–3 sec eccentric, 1 sec concentric]',
+          'DB RDL (3x10) [Rest: 30s • RPE 8 • Rest 30 seconds between sets]',
+          'DB Reverse Lunge (3x10/leg) [Rest: 30s • RPE 8 • Rest 30 seconds between sets]',
+          'Cable Kickback (3x15) [Rest: 30s • RPE 8 • Rest 30 seconds between sets]',
+          'DB Calf Raise (3x20) [Rest: 30s • RPE 8 • Rest 30 seconds between sets]',
+          MILITARY_CUT_AB_FINISHER,
+        ],
+        run: 'Rest from running (Optional 15–20 min incline walk or jump rope post-training)',
+        pace: 'Optional 15–20 min post-workout incline walk',
+        progressionRule: 'Rest 30 seconds between all sets and ab rounds; full range of motion.',
+      },
+      {
+        day: 'Day 4',
+        focus: 'Upper Hybrid (Strength Endurance)',
+        warmup: MILITARY_PREP_DIME_WARMUP,
+        strength: [
+          'DB Incline Press (3x10) [Rest: 30s • RPE 8 • Controlled tempo: 2–3 sec eccentric, 1 sec concentric]',
+          'DB Row (3x10) [Rest: 30s • RPE 8 • Rest 30 seconds between sets]',
+          'Cable Face Pull (3x15) [Rest: 30s • RPE 8 • Rest 30 seconds between sets]',
+          'DB Curl + Press (3x12) [Rest: 30s • RPE 8 • Rest 30 seconds between sets]',
+          'Cable Ab Crunch (4x20) [Rest: 30s • RPE 8 • Rest 30 seconds between sets]',
+          MILITARY_CUT_AB_FINISHER,
+        ],
+        run: 'Rest from running (Optional 15–20 min incline walk or jump rope post-training)',
+        pace: 'Optional 15–20 min post-workout incline walk',
+        progressionRule: 'Rest 30 seconds between all sets and ab rounds.',
+      },
+      {
+        day: 'Day 5',
+        focus: 'Conditioning + Core (3 Rounds)',
+        warmup: MILITARY_PREP_DIME_WARMUP,
+        strength: [
+          'DB Thruster (3x10) [Rest: 30s • RPE 8 • 3 Rounds Conditioning Circuit: DB Thruster 10, DB Renegade Row 10, Jump Squat 15, Plank 45s]',
+          'DB Renegade Row (3x10) [Rest: 30s • RPE 8 • 3 Rounds Conditioning Circuit: DB Thruster 10, DB Renegade Row 10, Jump Squat 15, Plank 45s]',
+          'Jump Squat (3x15) [Rest: 30s • RPE 8 • 3 Rounds Conditioning Circuit: DB Thruster 10, DB Renegade Row 10, Jump Squat 15, Plank 45s]',
+          'Plank (3x45 sec) [Rest: 30s • RPE 8 • 3 Rounds Conditioning Circuit: 45s Plank hold]',
+          MILITARY_CUT_AB_FINISHER,
+        ],
+        run: 'Rest from running (Conditioning circuit included in session)',
+        pace: '3 Rounds • Rest 30s between sets',
+        progressionRule: 'Complete all 3 rounds of the conditioning circuit followed by the 3-round Ab Finisher.',
+      },
+      {
+        day: 'Day 6',
+        focus: 'Rest / Active Recovery',
+        warmup: 'None. Optional 15–20 min incline walk or light mobility.',
+        strength: ['Complete Rest: Active recovery, hydration (minimum 3L water/day), and 300–500 kcal deficit.'],
+        run: 'Complete Rest',
+        pace: 'N/A',
+        progressionRule: 'Active recovery & hydration.',
+      },
+      {
+        day: 'Day 7',
+        focus: 'Rest / Active Recovery',
+        warmup: 'None. Full rest and weekly progress check-in.',
+        strength: ['Complete Rest: Track weekly weight/reps and progress photos.'],
+        run: 'Complete Rest',
+        pace: 'N/A',
+        progressionRule: 'Full recovery prior to next training week.',
+      },
+    ],
+  },
+
+  cut_phase2: {
+    id: 'cut_phase2',
+    title: 'Phase 2 — Density (Weeks 5–8)',
+    weeks: 'Weeks 5–8',
+    desc: 'Phase 2 Density Supersets (A1/A2 & B1/B2 pairings + Finisher + 3-Round Ab Finisher). Rest 30 seconds between all sets and ab rounds with controlled 2–3 sec eccentric tempo.',
+    coachRule:
+      'Phase 2 Density Supersets: Pair A1 + A2 for 4 rounds (or 3 rounds on Day 4), pair B1 + B2 for 3 rounds, complete the targeted Finisher, and finish with the 3-Round Ab Finisher Superset (30s rest).',
+    days: [
+      {
+        day: 'Day 1',
+        focus: 'Push — Density Supersets (Chest, Shoulders, Triceps)',
+        warmup: MILITARY_PREP_DIME_WARMUP,
+        strength: [
+          'Superset A: A1 DB Incline Press + A2 Cable Fly (4x10 + 15) [Rest: 30s • RPE 8 • A1 DB Incline Press 4x10 + A2 Cable Fly 4x15 • Rest 30s]',
+          'Superset B: B1 DB Arnold Press + B2 Cable Lateral Raise (3x12 + 15) [Rest: 30s • RPE 8 • B1 DB Arnold Press 3x12 + B2 Cable Lateral Raise 3x15 • Rest 30s]',
+          'Finisher: Overhead Cable Extension (3x12) [Rest: 30s • RPE 8 • Rest 30s between sets]',
+          MILITARY_CUT_AB_FINISHER,
+        ],
+        run: 'Rest from running (Optional 15–20 min incline walk or jump rope post-training)',
+        pace: 'Optional 15–20 min post-workout incline walk',
+        progressionRule: 'Rest 30 seconds between all superset rounds, finisher sets, and ab rounds.',
+      },
+      {
+        day: 'Day 2',
+        focus: 'Pull — Density Supersets (Back, Biceps)',
+        warmup: MILITARY_PREP_DIME_WARMUP,
+        strength: [
+          'Superset A: A1 DB Row + A2 Cable Row (4x10 + 12) [Rest: 30s • RPE 8 • A1 DB Row 4x10 + A2 Cable Row 4x12 • Rest 30s]',
+          'Superset B: B1 DB Rear Delt Fly + B2 Cable Rope Curl (3x15 + 12) [Rest: 30s • RPE 8 • B1 DB Rear Delt Fly 3x15 + B2 Cable Rope Curl 3x12 • Rest 30s]',
+          'Finisher: DB Zottman Curl (2x15) [Rest: 30s • RPE 8 • Rest 30s between sets]',
+          MILITARY_CUT_AB_FINISHER,
+        ],
+        run: 'Rest from running (Optional 15–20 min incline walk or jump rope post-training)',
+        pace: 'Optional 15–20 min post-workout incline walk',
+        progressionRule: 'Rest 30 seconds between all superset rounds, finisher sets, and ab rounds.',
+      },
+      {
+        day: 'Day 3',
+        focus: 'Legs — Density Supersets',
+        warmup: MILITARY_PREP_DIME_WARMUP,
+        strength: [
+          'Superset A: A1 DB Front Squat + A2 DB RDL (4x10 + 10) [Rest: 30s • RPE 8 • A1 DB Front Squat 4x10 + A2 DB RDL 4x10 • Rest 30s]',
+          'Superset B: B1 DB Step-Up + B2 Cable Kickback (3x12/leg + 15) [Rest: 30s • RPE 8 • B1 DB Step-Up 3x12/leg + B2 Cable Kickback 3x15 • Rest 30s]',
+          'Finisher: DB Calf Raise (3x20) [Rest: 30s • RPE 8 • Rest 30s between sets]',
+          MILITARY_CUT_AB_FINISHER,
+        ],
+        run: 'Rest from running (Optional 15–20 min incline walk or jump rope post-training)',
+        pace: 'Optional 15–20 min post-workout incline walk',
+        progressionRule: 'Rest 30 seconds between all superset rounds, finisher sets, and ab rounds.',
+      },
+      {
+        day: 'Day 4',
+        focus: 'Upper Hybrid — Density Supersets',
+        warmup: MILITARY_PREP_DIME_WARMUP,
+        strength: [
+          'Superset A: A1 DB Flat Press + A2 DB Row (3x12 + 12) [Rest: 30s • RPE 8 • A1 DB Flat Press 3x12 + A2 DB Row 3x12 • Rest 30s]',
+          'Superset B: B1 Cable Lateral Raise + B2 DB Curl + Press (3x15 + 12) [Rest: 30s • RPE 8 • B1 Cable Lateral Raise 3x15 + B2 DB Curl + Press 3x12 • Rest 30s]',
+          'Finisher: Cable Ab Crunch (4x20) [Rest: 30s • RPE 8 • Rest 30s between sets]',
+          MILITARY_CUT_AB_FINISHER,
+        ],
+        run: 'Rest from running (Optional 15–20 min incline walk or jump rope post-training)',
+        pace: 'Optional 15–20 min post-workout incline walk',
+        progressionRule: 'Rest 30 seconds between all superset rounds, finisher sets, and ab rounds.',
+      },
+      {
+        day: 'Day 5',
+        focus: 'Conditioning + Core (4 Rounds)',
+        warmup: MILITARY_PREP_DIME_WARMUP,
+        strength: [
+          'DB Snatch (4x8/arm) [Rest: 30s • RPE 8.5 • 4 Rounds Conditioning: DB Snatch 8/arm, DB Front Squat 10, DB Push-Up Row 10, Jump Lunge 10/leg, Plank 45s]',
+          'DB Front Squat (4x10) [Rest: 30s • RPE 8.5 • 4 Rounds Conditioning: DB Snatch 8/arm, DB Front Squat 10, DB Push-Up Row 10, Jump Lunge 10/leg, Plank 45s]',
+          'DB Push-Up Row (4x10) [Rest: 30s • RPE 8.5 • 4 Rounds Conditioning: DB Snatch 8/arm, DB Front Squat 10, DB Push-Up Row 10, Jump Lunge 10/leg, Plank 45s]',
+          'Jump Lunge (4x10/leg) [Rest: 30s • RPE 8.5 • 4 Rounds Conditioning: DB Snatch 8/arm, DB Front Squat 10, DB Push-Up Row 10, Jump Lunge 10/leg, Plank 45s]',
+          'Plank (4x45 sec) [Rest: 30s • RPE 8.5 • 4 Rounds Conditioning: 45s Plank hold]',
+          MILITARY_CUT_AB_FINISHER,
+        ],
+        run: 'Rest from running (4-Round Conditioning Circuit included in session)',
+        pace: '4 Rounds • Rest 30s between sets',
+        progressionRule: 'Complete 4 full conditioning rounds followed by the 3-round Ab Finisher.',
+      },
+      {
+        day: 'Day 6',
+        focus: 'Rest / Active Recovery',
+        warmup: 'None. Optional 15–20 min incline walk or light mobility.',
+        strength: ['Complete Rest: Active recovery, hydration (minimum 3L water/day), and 300–500 kcal deficit.'],
+        run: 'Complete Rest',
+        pace: 'N/A',
+        progressionRule: 'Active recovery & hydration.',
+      },
+      {
+        day: 'Day 7',
+        focus: 'Rest / Active Recovery',
+        warmup: 'None. Full rest and weekly progress check-in.',
+        strength: ['Complete Rest: Track weekly weight/reps and progress photos.'],
+        run: 'Complete Rest',
+        pace: 'N/A',
+        progressionRule: 'Full recovery prior to next training week.',
+      },
+    ],
+  },
+
+  cut_phase3: {
+    id: 'cut_phase3',
+    title: 'Phase 3 — Recomposition (Weeks 9–12)',
+    weeks: 'Weeks 9–12',
+    desc: 'Phase 3 Recomposition: Drop sets on Push & Pull days, 4-Round Leg Complex, 3-Round Upper Hybrid Circuit, and a 20-Minute Conditioning EMOM, all finished with the 3-Round Ab Finisher Superset (30s rest).',
+    coachRule:
+      'Phase 3 Recomposition Protocol: Execute a drop set on the final set of every Push and Pull movement (+ drop), maintain strict 30-second rest periods, and finish every session with the 3-Round Ab Finisher.',
+    days: [
+      {
+        day: 'Day 1',
+        focus: 'Push — Drop Set Recomposition',
+        warmup: MILITARY_PREP_DIME_WARMUP,
+        strength: [
+          'DB Incline Press (3x12 + drop) [Rest: 30s • RPE 8.5 • 3x12 + drop set; Rest 30s between sets]',
+          'Cable Fly (3x15 + drop) [Rest: 30s • RPE 8.5 • 3x15 + drop set; Rest 30s between sets]',
+          'DB Shoulder Press (3x10 + drop) [Rest: 30s • RPE 8.5 • 3x10 + drop set; Rest 30s between sets]',
+          'Cable Triceps Pressdown (3x15 + drop) [Rest: 30s • RPE 8.5 • 3x15 + drop set; Rest 30s between sets]',
+          MILITARY_CUT_AB_FINISHER,
+        ],
+        run: 'Rest from running (Optional 15–20 min incline walk or jump rope post-training)',
+        pace: 'Optional 15–20 min post-workout incline walk',
+        progressionRule: 'Perform a drop set on each exercise while holding strict 30-second rest periods.',
+      },
+      {
+        day: 'Day 2',
+        focus: 'Pull — Drop Set Recomposition',
+        warmup: MILITARY_PREP_DIME_WARMUP,
+        strength: [
+          'DB Row (3x10 + drop) [Rest: 30s • RPE 8.5 • 3x10 + drop set; Rest 30s between sets]',
+          'Cable Pulldown (3x12 + drop) [Rest: 30s • RPE 8.5 • 3x12 + drop set; Rest 30s between sets]',
+          'DB Curl (3x12 + drop) [Rest: 30s • RPE 8.5 • 3x12 + drop set; Rest 30s between sets]',
+          'Cable Face Pull (3x15 + drop) [Rest: 30s • RPE 8.5 • 3x15 + drop set; Rest 30s between sets]',
+          MILITARY_CUT_AB_FINISHER,
+        ],
+        run: 'Rest from running (Optional 15–20 min incline walk or jump rope post-training)',
+        pace: 'Optional 15–20 min post-workout incline walk',
+        progressionRule: 'Perform a drop set on each exercise while holding strict 30-second rest periods.',
+      },
+      {
+        day: 'Day 3',
+        focus: 'Legs (4 Rounds)',
+        warmup: MILITARY_PREP_DIME_WARMUP,
+        strength: [
+          'DB Front Squat (4x10) [Rest: 30s • RPE 8.5 • 4 Rounds: DB Front Squat 10, DB RDL 10, DB Reverse Lunge 10/leg, Jump Squat 15]',
+          'DB RDL (4x10) [Rest: 30s • RPE 8.5 • 4 Rounds: DB Front Squat 10, DB RDL 10, DB Reverse Lunge 10/leg, Jump Squat 15]',
+          'DB Reverse Lunge (4x10/leg) [Rest: 30s • RPE 8.5 • 4 Rounds: DB Front Squat 10, DB RDL 10, DB Reverse Lunge 10/leg, Jump Squat 15]',
+          'Jump Squat (4x15) [Rest: 30s • RPE 8.5 • 4 Rounds: DB Front Squat 10, DB RDL 10, DB Reverse Lunge 10/leg, Jump Squat 15]',
+          MILITARY_CUT_AB_FINISHER,
+        ],
+        run: 'Rest from running (Optional 15–20 min incline walk or jump rope post-training)',
+        pace: 'Optional 15–20 min post-workout incline walk',
+        progressionRule: 'Complete 4 rounds with 30 seconds rest followed by the 3-round Ab Finisher.',
+      },
+      {
+        day: 'Day 4',
+        focus: 'Upper Hybrid (3 Rounds)',
+        warmup: MILITARY_PREP_DIME_WARMUP,
+        strength: [
+          'DB Incline Press (3x12) [Rest: 30s • RPE 8.5 • 3 Rounds: DB Incline Press 12, DB Row 12, DB Curl + Press 12, Cable Face Pull 15, Cable Ab Crunch 20]',
+          'DB Row (3x12) [Rest: 30s • RPE 8.5 • 3 Rounds: DB Incline Press 12, DB Row 12, DB Curl + Press 12, Cable Face Pull 15, Cable Ab Crunch 20]',
+          'DB Curl + Press (3x12) [Rest: 30s • RPE 8.5 • 3 Rounds: DB Incline Press 12, DB Row 12, DB Curl + Press 12, Cable Face Pull 15, Cable Ab Crunch 20]',
+          'Cable Face Pull (3x15) [Rest: 30s • RPE 8.5 • 3 Rounds: DB Incline Press 12, DB Row 12, DB Curl + Press 12, Cable Face Pull 15, Cable Ab Crunch 20]',
+          'Cable Ab Crunch (3x20) [Rest: 30s • RPE 8.5 • 3 Rounds: DB Incline Press 12, DB Row 12, DB Curl + Press 12, Cable Face Pull 15, Cable Ab Crunch 20]',
+          MILITARY_CUT_AB_FINISHER,
+        ],
+        run: 'Rest from running (Optional 15–20 min incline walk or jump rope post-training)',
+        pace: 'Optional 15–20 min post-workout incline walk',
+        progressionRule: 'Complete 3 rounds with 30 seconds rest followed by the 3-round Ab Finisher.',
+      },
+      {
+        day: 'Day 5',
+        focus: 'Conditioning — 20-Minute EMOM + Ab Finisher',
+        warmup: MILITARY_PREP_DIME_WARMUP,
+        strength: [
+          'EMOM 20min: DB Thrusters 8, Renegade Rows 8, Jump Lunges 8 (20x8 Thrusters + 8 Renegade Rows + 8 Jump Lunges) [Rest: 30s • RPE 8.5 • EMOM 20min: DB Thrusters 8, Renegade Rows 8, Jump Lunges 8]',
+          MILITARY_CUT_AB_FINISHER,
+        ],
+        run: 'Rest from running (20-Minute EMOM included in session)',
+        pace: '20-Minute EMOM • Rest 30s between ab finisher sets',
+        progressionRule: 'Complete the 20-minute EMOM followed by the 3-round Ab Finisher Superset.',
+      },
+      {
+        day: 'Day 6',
+        focus: 'Rest / Active Recovery',
+        warmup: 'None. Optional 15–20 min incline walk or light mobility.',
+        strength: ['Complete Rest: Active recovery, hydration (minimum 3L water/day), and 300–500 kcal deficit.'],
+        run: 'Complete Rest',
+        pace: 'N/A',
+        progressionRule: 'Active recovery & hydration.',
+      },
+      {
+        day: 'Day 7',
+        focus: 'Rest / Active Recovery',
+        warmup: 'None. Full rest and weekly progress check-in.',
+        strength: ['Complete Rest: Track weekly weight/reps and progress photos.'],
+        run: 'Complete Rest',
+        pace: 'N/A',
+        progressionRule: 'Full recovery prior to next training week.',
+      },
+    ],
+  },
+};
+
+export const MILITARY_CUT_BASE_PROTOCOL: ProtocolPhase = MILITARY_CUT_PHASES.cut_phase1;
+PROTOCOL_DATA.military_cut = MILITARY_CUT_BASE_PROTOCOL;
+
+export function getMilitaryCutWeekData(weekNumber: number): ProtocolPhase {
+  const week = Math.max(1, Math.min(12, weekNumber));
+  const basePhase =
+    week <= 4
+      ? MILITARY_CUT_PHASES.cut_phase1
+      : week <= 8
+      ? MILITARY_CUT_PHASES.cut_phase2
+      : MILITARY_CUT_PHASES.cut_phase3;
+
+  const phaseShortLabel =
+    week <= 4
+      ? 'Phase 1 — Foundation (Weeks 1–4)'
+      : week <= 8
+      ? 'Phase 2 — Density (Weeks 5–8)'
+      : 'Phase 3 — Recomposition (Weeks 9–12)';
+
+  return {
+    ...basePhase,
+    id: `military_cut_week_${week}`,
+    title: `12-Week Military Cut Program (DB + Cable) — Week ${week}`,
+    weeks: `Week ${week} of 12 • ${phaseShortLabel}`,
+    days: JSON.parse(JSON.stringify(basePhase.days)) as ProtocolDay[],
+  };
+}
+
 
 
 

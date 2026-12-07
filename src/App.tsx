@@ -183,7 +183,19 @@ export default function App() {
     if (storedKey === 'custom_ai' && getStoredActiveCustomAIProgram()) {
       return 'custom_ai';
     }
-    if (storedKey && ['apex_protocol', 'tactical_hypertrophy', 'hybrid_protocol', 'hybrid_db', 'aft_protocol', 'universal_pat'].includes(storedKey)) {
+    if (
+      storedKey &&
+      [
+        'apex_protocol',
+        'tactical_hypertrophy',
+        'hybrid_protocol',
+        'hybrid_db',
+        'aft_protocol',
+        'universal_pat',
+        'military_prep',
+        'military_cut',
+      ].includes(storedKey)
+    ) {
       return storedKey as ProgramKey;
     }
     if (getStoredActiveCustomAIProgram()) {

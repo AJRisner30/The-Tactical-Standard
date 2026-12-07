@@ -79,7 +79,8 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
     if (initialBaseProgramKey) {
       setBaseProgramKey(initialBaseProgramKey);
       const meta = getMasterProgramMetadata(initialBaseProgramKey);
-      const defaultWks = meta.key === 'universal_pat' || meta.key === 'aft_protocol' ? 8 : 12;
+      const defaultWks =
+        meta.key === 'universal_pat' || meta.key === 'aft_protocol' || meta.key === 'military_prep' ? 8 : 12;
       setScheduleWeeks(defaultWks);
       setScheduleDuration(`${defaultWks}weeks`);
       setFrequency(meta.frequency);
@@ -90,7 +91,8 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
     setSelectedCustomProgram(null);
     setBaseProgramKey(progKey);
     const meta = getMasterProgramMetadata(progKey);
-    const defaultWks = progKey === 'universal_pat' || progKey === 'aft_protocol' ? 8 : 12;
+    const defaultWks =
+      progKey === 'universal_pat' || progKey === 'aft_protocol' || progKey === 'military_prep' ? 8 : 12;
     setScheduleWeeks(defaultWks);
     setScheduleDuration(`${defaultWks}weeks`);
     setFrequency(meta.frequency);
@@ -526,10 +528,10 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
   // Available week horizon buttons based on the selected master program
   const availableWeekOptions = baseProgramKey === 'apex_protocol'
     ? [4, 8, 12, 26, 52]
-    : baseProgramKey === 'tactical_hypertrophy'
+    : baseProgramKey === 'tactical_hypertrophy' || baseProgramKey === 'military_cut'
     ? [4, 8, 12]
-    : baseProgramKey === 'aft_protocol'
-    ? [8]
+    : baseProgramKey === 'aft_protocol' || baseProgramKey === 'military_prep'
+    ? [4, 8]
     : baseProgramKey === 'universal_pat'
     ? [4, 6, 8, 12]
     : [4, 6, 8, 12];
