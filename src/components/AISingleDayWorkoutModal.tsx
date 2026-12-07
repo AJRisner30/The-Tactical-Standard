@@ -33,6 +33,15 @@ import {
   DIME_WARMUP_ROUTINE,
   DimeWarmupStatus,
 } from './DimeWarmupBlock';
+import {
+  BODYPART_SPLIT_SECTIONS,
+  BodypartSectionId,
+  MASTER_BODYPART_SPLIT_LIBRARY,
+  SplitVariationNumber,
+  buildWorkoutProgramFromBodypartSplit,
+} from '../data/bodypartSplitLibrary';
+import { isCompoundMovement } from '../utils/compoundWarmup';
+import { CompoundWarmupInlinePanel } from './CompoundWarmupInlinePanel';
 
 interface AISingleDayWorkoutModalProps {
   isOpen: boolean;
@@ -95,6 +104,15 @@ export const AISingleDayWorkoutModal: React.FC<AISingleDayWorkoutModalProps> = (
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [singleDimeStatus, setSingleDimeStatus] = useState<DimeWarmupStatus>('pending');
   const [singleDimeSteps, setSingleDimeSteps] = useState<string[]>([]);
+
+  // Master Single-Day Bodypart Split Library (18 Workouts) state
+  const [activeMode, setActiveMode] = useState<'split_library' | 'custom_builder'>('split_library');
+  const [selectedBodypart, setSelectedBodypart] = useState<BodypartSectionId>('Chest');
+  const [selectedVariation, setSelectedVariation] = useState<SplitVariationNumber>(1);
+  const [includeSplitConditioning, setIncludeSplitConditioning] = useState<boolean>(true);
+  const [showOverviewMatrix, setShowOverviewMatrix] = useState<boolean>(false);
+  const [expandedSplitWarmupKey, setExpandedSplitWarmupKey] = useState<string | null>(null);
+  const [splitSavedId, setSplitSavedId] = useState<string | null>(null);
 
   // Dedicated, wall-clock synchronized rest timer for previewing / testing rest periods in single-day workout
   const {
@@ -412,6 +430,42 @@ export const AISingleDayWorkoutModal: React.FC<AISingleDayWorkoutModalProps> = (
     }
   };
 
+  const selectedSplitWorkoutsForSection = MASTER_BODYPART_SPLIT_LIBRARY.filter(
+    (w) => w.section === selectedBodypart
+  );
+  const activeSplitWorkout =
+    selectedSplitWorkoutsForSection.find((w) => w.variationNumber === selectedVariation) ||
+    selectedSplitWorkoutsForSection[0] ||
+    MASTER_BODYPART_SPLIT_LIBRARY[0];
+
+  const handleStartSplitWorkoutNow = () => {
+    const program = buildWorkoutProgramFromBodypartSplit(activeSplitWorkout, includeSplitConditioning);
+    saveSingleDayWorkout(program);
+    onStartWorkout(program);
+    if (onSaveToCloud) {
+      onSaveToCloud(program).catch(() => {});
+    }
+    onClose();
+  };
+
+  const handleSaveSplitWorkout = async () => {
+    const program = buildWorkoutProgramFromBodypartSplit(activeSplitWorkout, includeSplitConditioning);
+    saveSingleDayWorkout(program);
+    if (onSaveToCloud) {
+      setIsSaving(true);
+      try {
+        await onSaveToCloud(program);
+        setSplitSavedId(activeSplitWorkout.id);
+      } catch (err) {
+        console.warn('[AISingleDayWorkout] Save split error:', err);
+      } finally {
+        setIsSaving(false);
+      }
+    } else {
+      setSplitSavedId(activeSplitWorkout.id);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
       <div className="relative w-full max-w-4xl bg-[#090b0d] border border-amber-500/40 rounded-2xl shadow-2xl overflow-hidden flex flex-col my-auto max-h-[92vh]">
@@ -419,36 +473,495 @@ export const AISingleDayWorkoutModal: React.FC<AISingleDayWorkoutModalProps> = (
         <div className="h-1 bg-gradient-to-r from-amber-600 via-amber-400 to-amber-600" />
 
         {/* MODAL HEADER */}
-        <div className="p-4 sm:p-6 border-b border-zinc-800 bg-[#0e1217] flex items-center justify-between gap-4 shrink-0">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center shrink-0">
-              <Zap className="w-5 h-5 text-amber-400 fill-amber-400" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap text-[11px] font-mono text-zinc-400">
-                <span className="text-amber-400 font-bold uppercase tracking-wider">On-Demand Session</span>
-                <span aria-hidden="true" className="hidden sm:inline">·</span>
-                <span className="hidden sm:inline">Custom Mission Target</span>
+        <div className="p-4 sm:p-5 border-b border-zinc-800 bg-[#0e1217] flex flex-col gap-3 shrink-0">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center shrink-0">
+                <Dumbbell className="w-5 h-5 text-amber-400" />
               </div>
-              <h2 className="text-lg sm:text-xl font-black text-white font-athletic uppercase tracking-wide truncate mt-0.5">
-                Single-Day Workout Builder
-              </h2>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap text-[11px] font-mono text-zinc-400">
+                  <span className="text-amber-400 font-bold uppercase tracking-wider">
+                    Off-Program Single-Day Sessions
+                  </span>
+                  <span aria-hidden="true" className="hidden sm:inline">·</span>
+                  <span className="hidden sm:inline">6 Muscle Groups · 18 Bodypart Splits</span>
+                </div>
+                <h2 className="text-lg sm:text-xl font-black text-white font-athletic uppercase tracking-wide truncate mt-0.5">
+                  Master Single-Day Bodypart Split Library
+                </h2>
+              </div>
             </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-xl transition cursor-pointer shrink-0"
+              aria-label="Close dialog"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-xl transition cursor-pointer shrink-0"
-            aria-label="Close dialog"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {/* Segmented Mode Switcher: 18-Workout Bodypart Split Library vs Custom On-Demand Builder */}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="inline-flex p-1 rounded-xl bg-[#090b0d] border border-zinc-800 gap-1">
+              <button
+                type="button"
+                onClick={() => setActiveMode('split_library')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  activeMode === 'split_library'
+                    ? 'bg-amber-400 text-[#090b0d]'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <Dumbbell className="w-3.5 h-3.5" />
+                <span>Bodypart Split Library (18 Workouts)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveMode('custom_builder')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  activeMode === 'custom_builder'
+                    ? 'bg-amber-400 text-[#090b0d]'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Custom On-Demand Builder</span>
+              </button>
+            </div>
+
+            {activeMode === 'split_library' && (
+              <button
+                type="button"
+                onClick={() => setShowOverviewMatrix((prev) => !prev)}
+                className="px-2.5 py-1.5 rounded-lg border border-zinc-800 bg-[#090b0d] hover:border-amber-400/50 text-[11px] font-mono text-zinc-300 hover:text-amber-300 transition-colors cursor-pointer"
+              >
+                {showOverviewMatrix ? 'Hide 18-Session Matrix' : 'View 18-Session Matrix'}
+              </button>
+            )}
+          </div>
         </div>
 
         {/* MODAL BODY */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-6 flex-1 scrollbar-thin scrollbar-thumb-zinc-700">
-          {!generatedWorkout ? (
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1 scrollbar-thin scrollbar-thumb-zinc-700">
+          {activeMode === 'split_library' ? (
+            <div className="space-y-5">
+              {/* Collapsible 6x3 Master Overview Matrix */}
+              {showOverviewMatrix && (
+                <div className="rounded-xl border border-zinc-800 bg-[#0e1217] overflow-hidden">
+                  <div className="px-4 py-2.5 border-b border-zinc-800 flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-amber-400 font-mono">
+                      Complete Training Library · 6 Muscle Groups · 18 Sessions
+                    </span>
+                    <span className="text-[11px] text-zinc-400">Click any cell to load session</span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-zinc-800 bg-[#090b0d] text-zinc-400 font-mono text-[11px] uppercase">
+                          <th className="py-2.5 px-3">Bodypart</th>
+                          <th className="py-2.5 px-3">Variation 1 (Heavy)</th>
+                          <th className="py-2.5 px-3">Variation 2 (Hypertrophy)</th>
+                          <th className="py-2.5 px-3">Variation 3 (Metabolic)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-800/70">
+                        {BODYPART_SPLIT_SECTIONS.map((sec) => (
+                          <tr key={sec.id} className="hover:bg-zinc-900/40">
+                            <td className="py-2.5 px-3 font-bold text-white">{sec.label}</td>
+                            {([1, 2, 3] as SplitVariationNumber[]).map((vNum) => {
+                              const isCellActive =
+                                selectedBodypart === sec.id && selectedVariation === vNum;
+                              const summary =
+                                vNum === 1
+                                  ? sec.variation1Summary
+                                  : vNum === 2
+                                  ? sec.variation2Summary
+                                  : sec.variation3Summary;
+                              return (
+                                <td key={vNum} className="py-1.5 px-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedBodypart(sec.id);
+                                      setSelectedVariation(vNum);
+                                      setShowOverviewMatrix(false);
+                                    }}
+                                    className={`w-full text-left px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                                      isCellActive
+                                        ? 'bg-amber-400/20 border border-amber-400 text-amber-200 font-semibold'
+                                        : 'hover:bg-zinc-800 text-zinc-300'
+                                    }`}
+                                  >
+                                    {summary}
+                                  </button>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* 1. Six Muscle Group Selector Tabs */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                    1. Select Target Muscle Group
+                  </span>
+                  <span className="text-[11px] font-mono text-zinc-400">
+                    Off-program sessions log PRs without resetting your main track
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  {BODYPART_SPLIT_SECTIONS.map((sec) => {
+                    const isSelected = selectedBodypart === sec.id;
+                    return (
+                      <button
+                        key={sec.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedBodypart(sec.id);
+                          setExpandedSplitWarmupKey(null);
+                        }}
+                        className={`py-2.5 px-3 rounded-xl border text-center transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-amber-400 text-[#090b0d] border-amber-400 font-black shadow-md'
+                            : 'bg-[#0e1217] border-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-white font-bold'
+                        }`}
+                      >
+                        <span className="text-xs uppercase tracking-wide block">{sec.label}</span>
+                        <span
+                          className={`text-[10px] font-mono block mt-0.5 ${
+                            isSelected ? 'text-[#090b0d]/80 font-semibold' : 'text-zinc-500'
+                          }`}
+                        >
+                          3 Variations
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2. Three Physiological Stimulus Variations for Selected Muscle Group */}
+              <div className="space-y-2">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 block">
+                  2. Choose Physiological Stimulus ({selectedBodypart} Variations 1–3)
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {selectedSplitWorkoutsForSection.map((workout) => {
+                    const isSelected = activeSplitWorkout.id === workout.id;
+                    return (
+                      <button
+                        key={workout.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedVariation(workout.variationNumber);
+                          setExpandedSplitWarmupKey(null);
+                        }}
+                        className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                          isSelected
+                            ? 'bg-amber-500/15 border-amber-400 text-white ring-1 ring-amber-400/40 shadow-md'
+                            : 'bg-[#0e1217] border-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-white'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded font-bold ${
+                                isSelected
+                                  ? 'bg-amber-400 text-[#090b0d]'
+                                  : 'bg-zinc-800 text-zinc-400'
+                              }`}
+                            >
+                              {workout.variationBadge}
+                            </span>
+                            <span className="text-[11px] font-mono text-zinc-400">
+                              ~{workout.estimatedMinutes}m
+                            </span>
+                          </div>
+                          <h4 className="text-xs sm:text-sm font-bold text-white mt-2 leading-snug">
+                            {workout.title}
+                          </h4>
+                        </div>
+                        <div className="text-[11px] text-zinc-400 font-mono flex items-center justify-between pt-1 border-t border-zinc-800/80">
+                          <span>{workout.exercises.length} Blocks</span>
+                          <span className="text-amber-300 truncate max-w-[150px]">
+                            + {workout.conditioningCategory}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3. Active Bodypart Split Session Specification */}
+              <div className="rounded-2xl border border-zinc-800 bg-[#0e1217] overflow-hidden">
+                {/* Workout Title Banner */}
+                <div className="px-4 sm:px-5 py-4 border-b border-zinc-800 bg-[#121720] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap text-[11px] font-mono">
+                      <span className="text-amber-400 font-bold uppercase">
+                        Section: {activeSplitWorkout.section}
+                      </span>
+                      <span className="text-zinc-600">·</span>
+                      <span className="text-zinc-300">{activeSplitWorkout.variationBadge}</span>
+                      <span className="text-zinc-600">·</span>
+                      <span className="text-emerald-400">
+                        ~{includeSplitConditioning ? activeSplitWorkout.estimatedMinutes : Math.max(30, activeSplitWorkout.estimatedMinutes - 20)} Min
+                      </span>
+                    </div>
+                    <h3 className="text-base sm:text-lg font-black text-white font-athletic uppercase tracking-wide mt-0.5">
+                      {activeSplitWorkout.title}
+                    </h3>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleStartSplitWorkoutNow}
+                    className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#090b0d] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shrink-0 shadow-md"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <span>Start Session</span>
+                  </button>
+                </div>
+
+                {/* Mandatory DIME Warm-Up (With Skip Option) */}
+                <DimeWarmupBlock
+                  mode="inline_row"
+                  status={singleDimeStatus}
+                  completedStepIds={singleDimeSteps}
+                  onToggleStep={(stepId) => {
+                    setSingleDimeSteps((prev) => {
+                      const next = prev.includes(stepId)
+                        ? prev.filter((id) => id !== stepId)
+                        : [...prev, stepId];
+                      if (next.length === DIME_WARMUP_ROUTINE.steps.length) {
+                        setSingleDimeStatus('completed');
+                      } else if (singleDimeStatus === 'completed') {
+                        setSingleDimeStatus('pending');
+                      }
+                      return next;
+                    });
+                  }}
+                  onCompleteAll={() => {
+                    setSingleDimeSteps(DIME_WARMUP_ROUTINE.steps.map((s) => s.id));
+                    setSingleDimeStatus('completed');
+                  }}
+                  onSkip={() => setSingleDimeStatus('skipped')}
+                  onRestore={() => {
+                    setSingleDimeSteps([]);
+                    setSingleDimeStatus('pending');
+                  }}
+                />
+
+                {/* Session-Specific Prescribed Warm-Up from PDF */}
+                <div className="px-4 sm:px-5 py-3 border-b border-zinc-800/80 bg-[#0b0e13] flex items-start gap-2.5 text-xs">
+                  <Flame className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold text-zinc-200">Session Warm-Up: </span>
+                    <span className="text-zinc-300">{activeSplitWorkout.warmUp}</span>
+                  </div>
+                </div>
+
+                {/* Exercise Table matching PDF Columns: Exercise & Execution | Sets | Reps | Intensity | Rest */}
+                <div className="divide-y divide-zinc-800/80">
+                  <div className="hidden sm:grid sm:grid-cols-12 gap-2 px-5 py-2.5 bg-[#090b0d] text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                    <div className="col-span-6">Exercise &amp; Execution</div>
+                    <div className="col-span-1 text-center">Sets</div>
+                    <div className="col-span-2 text-center">Reps</div>
+                    <div className="col-span-1 text-center">Intensity</div>
+                    <div className="col-span-2 text-right">Rest</div>
+                  </div>
+
+                  {activeSplitWorkout.exercises.map((ex, idx) => {
+                    const warmupKey = `${activeSplitWorkout.id}-ex-${idx}`;
+                    const showCompoundWarmup = isCompoundMovement(ex.name);
+                    const isWarmupExpanded = expandedSplitWarmupKey === warmupKey;
+
+                    return (
+                      <div key={warmupKey} className="px-4 sm:px-5 py-3.5 hover:bg-zinc-900/30 transition-colors">
+                        {ex.format === 'superset' && ex.supersetMovements ? (
+                          <div className="space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-mono font-bold">
+                                  {ex.supersetMovements.length === 3 ? 'Tri-Set' : 'Superset'} · {ex.setsLabel}
+                                </span>
+                                <span className="text-xs font-bold text-white">{ex.name}</span>
+                              </div>
+                              <div className="flex items-center gap-2 text-xs font-mono">
+                                <span className="text-zinc-400">Rest after round:</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleSingleTimer(ex.name, ex.restSeconds)}
+                                  className="px-2.5 py-1 rounded-lg bg-[#090b0d] border border-zinc-800 hover:border-amber-400 text-amber-300 flex items-center gap-1 cursor-pointer"
+                                  title="Start rest timer"
+                                >
+                                  <Timer className="w-3.5 h-3.5" />
+                                  <span>{ex.restLabel}</span>
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="pl-2 sm:pl-3 border-l-2 border-amber-500/40 space-y-2">
+                              {ex.supersetMovements.map((sub) => (
+                                <div
+                                  key={sub.tag}
+                                  className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-2 items-center bg-[#090b0d]/70 px-3 py-2 rounded-lg border border-zinc-800/70 text-xs"
+                                >
+                                  <div className="sm:col-span-6 flex items-baseline gap-2">
+                                    <span className="font-mono font-bold text-amber-400 shrink-0">
+                                      {sub.tag}.
+                                    </span>
+                                    <div>
+                                      <span className="font-semibold text-white">{sub.name}</span>
+                                      {sub.executionNote && (
+                                        <span className="text-zinc-400 ml-1.5">
+                                          ({sub.executionNote})
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <div className="sm:col-span-1 sm:text-center font-mono text-zinc-300">
+                                    <span className="sm:hidden text-zinc-500 mr-1">Sets:</span>
+                                    {ex.setsLabel}
+                                  </div>
+                                  <div className="sm:col-span-2 sm:text-center font-mono font-semibold text-white">
+                                    <span className="sm:hidden text-zinc-500 mr-1">Reps:</span>
+                                    {sub.reps}
+                                  </div>
+                                  <div className="sm:col-span-1 sm:text-center font-mono text-amber-300">
+                                    <span className="sm:hidden text-zinc-500 mr-1">Intensity:</span>
+                                    {sub.intensityLabel}
+                                  </div>
+                                  <div className="sm:col-span-2 sm:text-right font-mono text-zinc-400">
+                                    <span className="sm:hidden text-zinc-500 mr-1">Rest:</span>
+                                    {sub.restLabel}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ) : (
+                          <div>
+                            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                              <div className="sm:col-span-6 flex items-start gap-2">
+                                <span className="font-mono font-bold text-amber-400 text-xs mt-0.5 shrink-0">
+                                  {ex.numberLabel}
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-sm font-bold text-white">{ex.name}</span>
+                                    {showCompoundWarmup && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setExpandedSplitWarmupKey((prev) =>
+                                            prev === warmupKey ? null : warmupKey
+                                          )
+                                        }
+                                        className={`px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer ${
+                                          isWarmupExpanded
+                                            ? 'bg-amber-400/20 text-amber-300 border border-amber-400/40'
+                                            : 'bg-zinc-800/90 text-zinc-300 hover:text-amber-300'
+                                        }`}
+                                      >
+                                        Warm-Up Sets
+                                      </button>
+                                    )}
+                                  </div>
+                                  {ex.executionNote && (
+                                    <p className="text-xs text-zinc-400 mt-0.5">
+                                      ({ex.executionNote})
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-3 sm:contents text-xs font-mono">
+                                <div className="sm:col-span-1 sm:text-center text-zinc-200">
+                                  <span className="sm:hidden text-zinc-500 mr-1">Sets:</span>
+                                  {ex.setsLabel}
+                                </div>
+                                <div className="sm:col-span-2 sm:text-center font-bold text-white">
+                                  <span className="sm:hidden text-zinc-500 mr-1">Reps:</span>
+                                  {ex.reps}
+                                </div>
+                                <div className="sm:col-span-1 sm:text-center text-amber-300">
+                                  <span className="sm:hidden text-zinc-500 mr-1">Intensity:</span>
+                                  {ex.intensityLabel}
+                                </div>
+                                <div className="sm:col-span-2 flex sm:justify-end">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleSingleTimer(ex.name, ex.restSeconds)}
+                                    className="px-2.5 py-1 rounded-lg bg-[#090b0d] border border-zinc-800 hover:border-amber-400 text-zinc-200 hover:text-amber-300 flex items-center gap-1 cursor-pointer"
+                                    title="Start rest timer"
+                                  >
+                                    <Timer className="w-3.5 h-3.5 text-amber-400" />
+                                    <span>{ex.restLabel}</span>
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+
+                            {showCompoundWarmup && isWarmupExpanded && (
+                              <CompoundWarmupInlinePanel
+                                exerciseName={ex.name}
+                                onClose={() => setExpandedSplitWarmupKey(null)}
+                              />
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Conditioning Integration Block */}
+                <div className="px-4 sm:px-5 py-4 border-t border-zinc-800 bg-[#0b0e13] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <Activity className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                    <div className="text-xs">
+                      <span className="font-bold text-emerald-300">
+                        Conditioning ({activeSplitWorkout.conditioningCategory}):{' '}
+                      </span>
+                      <span className="text-zinc-200">
+                        {activeSplitWorkout.conditioningPrescription}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setIncludeSplitConditioning((prev) => !prev)}
+                    className={`px-3 py-1.5 rounded-lg border text-xs font-mono font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors ${
+                      includeSplitConditioning
+                        ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+                        : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    {includeSplitConditioning ? (
+                      <CheckSquare className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : (
+                      <Square className="w-3.5 h-3.5 text-zinc-500" />
+                    )}
+                    <span>
+                      {includeSplitConditioning ? 'Conditioning Included' : 'Skip Conditioning'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : !generatedWorkout ? (
             /* CONFIGURATION / INTAKE FORM */
             <div className="space-y-6">
               {/* INTRO CALLOUT */}
@@ -1184,7 +1697,47 @@ export const AISingleDayWorkoutModal: React.FC<AISingleDayWorkoutModalProps> = (
 
         {/* MODAL FOOTER */}
         <div className="p-4 sm:p-5 border-t border-zinc-800 bg-[#090b0d] flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
-          {!generatedWorkout ? (
+          {activeMode === 'split_library' ? (
+            <>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-zinc-700 bg-zinc-900 text-zinc-300 hover:text-white text-xs font-bold uppercase transition cursor-pointer whitespace-nowrap"
+              >
+                Close
+              </button>
+
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={handleSaveSplitWorkout}
+                  disabled={isSaving || splitSavedId === activeSplitWorkout.id}
+                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-zinc-700 bg-zinc-900 hover:border-amber-400/50 text-zinc-200 text-xs font-bold uppercase transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+                >
+                  {splitSavedId === activeSplitWorkout.id ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Saved to History</span>
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Save Session</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleStartSplitWorkoutNow}
+                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#090b0d] font-black uppercase text-xs tracking-wider font-athletic shadow-lg transition cursor-pointer active:scale-95 flex items-center justify-center gap-2 whitespace-nowrap"
+                >
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>Start {activeSplitWorkout.shortTitle} Session</span>
+                </button>
+              </div>
+            </>
+          ) : !generatedWorkout ? (
             <>
               <button
                 type="button"

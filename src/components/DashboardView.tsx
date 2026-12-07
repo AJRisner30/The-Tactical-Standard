@@ -1105,6 +1105,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </button>
                 )}
 
+                {onOpenSingleDayWorkout && (
+                  <button
+                    type="button"
+                    onClick={onOpenSingleDayWorkout}
+                    className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#262F40] bg-[#0B0E14] hover:border-amber-400/60 text-slate-200 hover:text-amber-300 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                    title="Browse the 18-Workout Master Bodypart Split Library or build an off-program session"
+                  >
+                    <Zap className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span>Off-Program</span>
+                  </button>
+                )}
+
                 {/* Contextual More Menu (Adapt Program, Single-Day, Matcher, Rules, Cues) */}
                 <div ref={moreMenuRef} className="relative">
                   <button
@@ -1151,7 +1163,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           className="w-full px-3.5 py-2 text-left text-xs text-slate-200 hover:bg-[#1C2333] hover:text-white flex items-center gap-2.5 cursor-pointer"
                         >
                           <Zap className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                          <span>Single-Day Workout</span>
+                          <span>Off-Program Split Library (18)</span>
                         </button>
                       )}
                       {onOpenQuestionnaire && (
@@ -1295,15 +1307,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </p>
                   </div>
                 </div>
-                {onSelectWarmup && (
-                  <button
-                    type="button"
-                    onClick={() => onSelectWarmup(displayedTrack.recommendedWarmupId)}
-                    className="min-h-[40px] px-3.5 py-2 rounded-lg border border-[#262F40] hover:border-emerald-400/60 text-slate-200 hover:text-emerald-300 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    Optional Mobility Flow
-                  </button>
-                )}
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {onOpenSingleDayWorkout && (
+                    <button
+                      type="button"
+                      onClick={onOpenSingleDayWorkout}
+                      className="min-h-[40px] px-3.5 py-2 rounded-lg border border-amber-400/50 bg-amber-400/10 hover:bg-amber-400/20 text-amber-300 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5"
+                    >
+                      <Zap className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Off-Program Split Library (18)</span>
+                    </button>
+                  )}
+                  {onSelectWarmup && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectWarmup(displayedTrack.recommendedWarmupId)}
+                      className="min-h-[40px] px-3.5 py-2 rounded-lg border border-[#262F40] hover:border-emerald-400/60 text-slate-200 hover:text-emerald-300 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      Optional Mobility Flow
+                    </button>
+                  )}
+                </div>
               </div>
             ) : (
               <>
