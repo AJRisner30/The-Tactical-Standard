@@ -72,6 +72,11 @@ import {
   saveCoachProgramToFirestore,
   deleteCoachProgramFromFirestore
 } from './utils/firebaseSync';
+import {
+  loadLocalUserProgramState,
+  saveUserActiveProgramToFirestore
+} from './utils/trackStatePersistence';
+import { normalizeTrackId } from './data/programTrackAdapter';
 
 export default function App() {
   const { user, loading } = useFirebase();
@@ -566,6 +571,31 @@ export default function App() {
     }
   };
 
+  const handleActivateRecommendedProgram = (programKey: ProgramKey) => {
+    setActiveProgramKey(programKey);
+    saveActiveProgramKey(programKey);
+
+    if (programKey !== 'custom_ai') {
+      const effectiveUserId = user?.uid || 'local-operator';
+      const normalizedTrack = normalizeTrackId(programKey);
+      const currentTrackState = loadLocalUserProgramState(effectiveUserId, normalizedTrack);
+      const isSwitchingTrack = currentTrackState.active_track_id !== normalizedTrack;
+      saveUserActiveProgramToFirestore({
+        ...currentTrackState,
+        user_id: effectiveUserId,
+        active_track_id: normalizedTrack,
+        sequential_day_index: isSwitchingTrack ? 1 : currentTrackState.sequential_day_index,
+        updated_at: new Date().toISOString(),
+      }).catch((err) => {
+        console.warn('[Firebase] Background active program sync note:', err);
+      });
+    } else {
+      setIsAIGeneratorOpen(true);
+    }
+
+    setActiveTab('workouts');
+  };
+
   const handleSaveQuestionnaire = (answers: QuestionnaireAnswers, recommendedProgram: ProgramKey) => {
     const updatedAthlete: AthleteProfile = {
       ...currentAthlete,
@@ -580,12 +610,7 @@ export default function App() {
     };
     setCurrentAthlete(updatedAthlete);
     updateAthleteProfile(updatedAthlete.id, updatedAthlete);
-    setActiveProgramKey(recommendedProgram);
-    setActiveTab('workouts');
-
-    if (recommendedProgram === 'custom_ai') {
-      setIsAIGeneratorOpen(true);
-    }
+    handleActivateRecommendedProgram(recommendedProgram);
 
     if (user) {
       saveAthleteToFirestore(updatedAthlete, user.uid).catch((err) => {
@@ -932,7 +957,10 @@ export default function App() {
             )}
 
             {activeTab === 'calculator' && (
-              <RepLoadCalculatorTab logs={logs} />
+              <RepLoadCalculatorTab
+                logs={logs}
+                onActivateProgram={handleActivateRecommendedProgram}
+              />
             )}
 
             {activeTab === 'logs' && (

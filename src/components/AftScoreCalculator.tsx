@@ -9,6 +9,10 @@ import {
   Target,
   ShieldCheck,
   RotateCcw,
+  ArrowRight,
+  Compass,
+  Check,
+  Dumbbell,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -19,13 +23,17 @@ import {
   CartesianGrid,
   Tooltip,
 } from 'recharts';
-import { AftAgeBracket, PtTestRecord, PtTestTag } from '../types';
+import { AftAgeBracket, ProgramKey, PtTestRecord, PtTestTag } from '../types';
 import {
   AFT_AGE_BRACKETS,
   calculateAftScore,
   calculateGeneralPftScore,
   parseClockToSeconds,
 } from '../utils/aftScoringEngine';
+import {
+  recommendProgramFromAftResult,
+  recommendProgramFromGeneralPft,
+} from '../utils/aftWeaknessRecommender';
 import { getStoredPtTestLogs, saveStoredPtTestLogs } from '../utils/storage';
 import {
   subscribeToUserPtTestLogs,
@@ -43,9 +51,16 @@ const TAG_LABELS: Record<PtTestTag, string> = {
   record: 'Official Record',
 };
 
-export const AftScoreCalculator: React.FC = () => {
+export interface AftScoreCalculatorProps {
+  onActivateProgram?: (programKey: ProgramKey, programTitle?: string) => void;
+}
+
+export const AftScoreCalculator: React.FC<AftScoreCalculatorProps> = ({
+  onActivateProgram,
+}) => {
   const { user } = useFirebase();
   const currentAthlete = getCurrentAthlete();
+  const [activatedProgramNotice, setActivatedProgramNotice] = useState<string | null>(null);
 
   // Evaluation Type & Standards
   const [testType, setTestType] = useState<'aft' | 'general_pft'>('aft');
@@ -116,6 +131,25 @@ export const AftScoreCalculator: React.FC = () => {
   const activeEvents = testType === 'aft' ? aftResult.events : pftResult.events;
   const activeWeakest = testType === 'aft' ? aftResult.weakestEvent : pftResult.weakestEvent;
   const activeHeadline = testType === 'aft' ? aftResult.statusHeadline : pftResult.statusHeadline;
+
+  const aftRecommendation = useMemo(
+    () => recommendProgramFromAftResult(aftResult),
+    [aftResult]
+  );
+
+  const pftRecommendation = useMemo(
+    () => recommendProgramFromGeneralPft(pftResult),
+    [pftResult]
+  );
+
+  const handleActivateRecommended = (programKey: ProgramKey, programTitle: string) => {
+    if (onActivateProgram) {
+      onActivateProgram(programKey, programTitle);
+    }
+    soundManager.playSetLogged();
+    setActivatedProgramNotice(`Activated "${programTitle}" based on your ${testType === 'aft' ? 'AFT' : 'PFT'} weakness.`);
+    setTimeout(() => setActivatedProgramNotice(null), 4000);
+  };
 
   const filteredHistory = useMemo(() => {
     const base =
@@ -718,6 +752,253 @@ export const AftScoreCalculator: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Weakness-Based Program Recommendation Engine */}
+      {testType === 'aft' ? (
+        <div className="bg-[#0e1217] border border-amber-500/40 rounded-2xl overflow-hidden shadow-xl">
+          <div className="px-5 py-4 border-b border-zinc-800 bg-[#121720] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 text-[11px] font-mono">
+                <span className="text-amber-400 font-bold uppercase tracking-wider">
+                  Weakness-Based Program Match
+                </span>
+                <span className="text-zinc-600">·</span>
+                <span className="text-zinc-300">{aftRecommendation.weaknessArchetype}</span>
+              </div>
+              <h3 className="text-base sm:text-lg font-black uppercase tracking-wide text-white font-athletic mt-0.5 flex items-center gap-2">
+                <Compass className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>Recommended Track: {aftRecommendation.primaryProgram.title}</span>
+              </h3>
+            </div>
+
+            {onActivateProgram && (
+              <button
+                type="button"
+                onClick={() =>
+                  handleActivateRecommended(
+                    aftRecommendation.primaryProgram.programKey,
+                    aftRecommendation.primaryProgram.title
+                  )
+                }
+                className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#090b0d] font-black uppercase text-xs tracking-wider font-athletic flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0 shadow-md active:scale-[0.98]"
+              >
+                <span>Activate Recommended Program</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="p-5 space-y-5">
+            {activatedProgramNotice && (
+              <div className="flex items-center gap-2 text-xs text-emerald-300 bg-emerald-950/50 border border-emerald-500/40 rounded-xl px-3.5 py-2.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>{activatedProgramNotice}</span>
+              </div>
+            )}
+
+            {/* Ranked 5-Event Weakness Bar (Weakest -> Strongest) */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                <span className="uppercase tracking-wider text-zinc-400">
+                  5-Event Priority Order (Weakest → Strongest)
+                </span>
+                <span className="text-amber-300 font-bold">
+                  #1 Leverage: {aftRecommendation.primaryWeakness.shortCode} (+{aftRecommendation.primaryWeakness.pointsToMax} pts available)
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {aftRecommendation.rankedEvents.map((ev, idx) => {
+                  const isPrimary = idx === 0;
+                  const barPct = Math.max(4, Math.min(100, ev.points));
+                  return (
+                    <div
+                      key={ev.key}
+                      className={`p-3 rounded-xl border ${
+                        !ev.passed
+                          ? 'bg-red-950/25 border-red-500/45'
+                          : isPrimary
+                          ? 'bg-amber-500/10 border-amber-400/60'
+                          : 'bg-[#090b0d] border-zinc-800'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-mono font-black text-white">
+                          {ev.shortCode}
+                        </span>
+                        <span
+                          className={`text-[10px] font-mono font-bold uppercase ${
+                            !ev.passed
+                              ? 'text-red-400'
+                              : isPrimary
+                              ? 'text-amber-300'
+                              : 'text-zinc-500'
+                          }`}
+                        >
+                          {!ev.passed ? 'Fail' : isPrimary ? '#1 Gap' : `#${idx + 1}`}
+                        </span>
+                      </div>
+
+                      <div className="flex items-baseline justify-between mt-1">
+                        <span
+                          className={`text-lg font-black font-mono tabular-nums ${
+                            !ev.passed
+                              ? 'text-red-400'
+                              : isPrimary
+                              ? 'text-amber-300'
+                              : ev.points >= 90
+                              ? 'text-emerald-400'
+                              : 'text-white'
+                          }`}
+                        >
+                          {ev.points}
+                        </span>
+                        <span className="text-[11px] font-mono text-zinc-400 tabular-nums">
+                          {ev.rawDisplay}
+                        </span>
+                      </div>
+
+                      <div className="w-full h-1.5 rounded-full bg-zinc-800 mt-2 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${
+                            !ev.passed
+                              ? 'bg-red-500'
+                              : isPrimary
+                              ? 'bg-amber-400'
+                              : ev.points >= 90
+                              ? 'bg-emerald-400'
+                              : 'bg-zinc-400'
+                          }`}
+                          style={{ width: `${barPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Primary Program Diagnostic & Action Plan */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div className="lg:col-span-2 p-4 rounded-xl bg-[#090b0d] border border-zinc-800 space-y-3">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                  <span className="px-2.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold">
+                    {aftRecommendation.primaryProgram.badge}
+                  </span>
+                  <span className="text-zinc-400">
+                    {aftRecommendation.primaryProgram.durationLabel}
+                  </span>
+                </div>
+
+                <p className="text-xs sm:text-sm text-zinc-200 leading-relaxed">
+                  {aftRecommendation.primaryProgram.rationale}
+                </p>
+
+                <div className="space-y-1.5 pt-1">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 block">
+                    How This Program Attacks Your Weakness:
+                  </span>
+                  {aftRecommendation.primaryProgram.actionPoints.map((pt, i) => (
+                    <div key={i} className="flex items-start gap-2 text-xs text-zinc-300">
+                      <Check className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                      <span>{pt}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Secondary Alternative + Off-Program Split Suggestion */}
+              <div className="space-y-3">
+                <div className="p-4 rounded-xl bg-[#090b0d] border border-zinc-800 space-y-2">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">
+                    Alternative Track Option
+                  </span>
+                  <div className="text-sm font-bold text-white">
+                    {aftRecommendation.alternativeProgram.title}
+                  </div>
+                  <div className="text-[11px] font-mono text-amber-300">
+                    {aftRecommendation.alternativeProgram.badge}
+                  </div>
+                  <p className="text-xs text-zinc-400 leading-relaxed">
+                    {aftRecommendation.alternativeProgram.reason}
+                  </p>
+                  {onActivateProgram && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleActivateRecommended(
+                          aftRecommendation.alternativeProgram.programKey,
+                          aftRecommendation.alternativeProgram.title
+                        )
+                      }
+                      className="w-full mt-1 py-2 px-3 rounded-lg border border-zinc-700 hover:border-amber-400/60 bg-zinc-900 hover:bg-zinc-800 text-xs font-bold text-zinc-200 hover:text-amber-300 transition-colors cursor-pointer"
+                    >
+                      Use Alternative Program
+                    </button>
+                  )}
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-[#090b0d] border border-zinc-800 space-y-1">
+                  <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold">
+                    <Dumbbell className="w-3.5 h-3.5" />
+                    <span>Off-Program Weakness Split</span>
+                  </div>
+                  <div className="text-xs font-bold text-white">
+                    {aftRecommendation.supplementarySplitSuggestion.workoutTitle}
+                  </div>
+                  <p className="text-[11px] text-zinc-400 leading-snug">
+                    {aftRecommendation.supplementarySplitSuggestion.reason}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="bg-[#0e1217] border border-amber-500/35 rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-2 max-w-2xl">
+            <div className="flex items-center gap-2 text-[11px] font-mono">
+              <span className="text-amber-400 font-bold uppercase tracking-wider">
+                PFT Weakness Match
+              </span>
+              <span className="text-zinc-600">·</span>
+              <span className="text-zinc-300">
+                Weakest: {pftRecommendation.primaryWeaknessLabel} ({pftRecommendation.primaryWeaknessPoints} pts · +{pftRecommendation.pointsToMax} available)
+              </span>
+            </div>
+            <h3 className="text-base sm:text-lg font-black uppercase text-white font-athletic">
+              Recommended Track: {pftRecommendation.programTitle}
+            </h3>
+            <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+              {pftRecommendation.rationale}
+            </p>
+            <div className="space-y-1">
+              {pftRecommendation.actionPoints.map((pt, i) => (
+                <div key={i} className="flex items-start gap-2 text-xs text-zinc-300">
+                  <Check className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                  <span>{pt}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {onActivateProgram && (
+            <button
+              type="button"
+              onClick={() =>
+                handleActivateRecommended(
+                  pftRecommendation.programKey,
+                  pftRecommendation.programTitle
+                )
+              }
+              className="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#090b0d] font-black uppercase text-xs tracking-wider font-athletic flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+            >
+              <span>Activate Program</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Progression Chart & Recorded Test History */}
       <div className="bg-[#0e1217] border border-zinc-800 rounded-2xl p-5 space-y-5">

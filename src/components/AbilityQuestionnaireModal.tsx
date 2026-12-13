@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   X, ShieldCheck, Dumbbell, Activity, CheckCircle2,
   ArrowRight, ArrowLeft, Award, Zap,
-  RefreshCw, Check
+  RefreshCw, Check, Target, AlertTriangle
 } from 'lucide-react';
-import { AthleteProfile, ProgramKey, QuestionnaireAnswers } from '../types';
+import { AftAgeBracket, AthleteProfile, ProgramKey, QuestionnaireAnswers } from '../types';
 import {
   PUSH_UP_OPTIONS,
   PULL_UP_OPTIONS,
@@ -16,6 +16,14 @@ import {
   calculateProgramRecommendation,
   RecommendationResult
 } from '../utils/questionnaireEngine';
+import {
+  AFT_AGE_BRACKETS,
+  calculateAftScore,
+  formatSecondsToClock,
+  parseClockToSeconds,
+} from '../utils/aftScoringEngine';
+import { recommendProgramFromAftResult } from '../utils/aftWeaknessRecommender';
+import { getStoredPtTestLogs } from '../utils/storage';
 import { TacticalStandardCompanyEmblem } from './BrandingLogos';
 
 interface AbilityQuestionnaireModalProps {
@@ -88,7 +96,114 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
 
   const [appliedProgramMsg, setAppliedProgramMsg] = useState<string | null>(null);
 
+  // Matcher mode: Standard 3-step Ability Assessment vs Direct AFT Score Weakness Matcher
+  const [matcherMode, setMatcherMode] = useState<'questionnaire' | 'aft_weakness'>('questionnaire');
+
+  const latestSavedAft = useMemo(() => {
+    const logs = getStoredPtTestLogs().filter((r) => r.testType === 'aft');
+    if (logs.length === 0) return null;
+    return [...logs].sort((a, b) => (b.date + (b.createdAt || '')).localeCompare(a.date + (a.createdAt || '')))[0];
+  }, [isOpen]);
+
+  const [aftStandard, setAftStandard] = useState<'combat' | 'general'>(() => latestSavedAft?.standard || 'combat');
+  const [aftSex, setAftSex] = useState<'male' | 'female'>(() => latestSavedAft?.sex || 'male');
+  const [aftAgeBracket, setAftAgeBracket] = useState<AftAgeBracket>(() => latestSavedAft?.ageBracket || '22-26');
+  const [aftMdlLbs, setAftMdlLbs] = useState<number>(() => {
+    const ev = latestSavedAft?.events.find((e) => e.key === 'mdl');
+    return ev?.rawValue ?? 240;
+  });
+  const [aftHrpReps, setAftHrpReps] = useState<number>(() => {
+    const ev = latestSavedAft?.events.find((e) => e.key === 'hrp');
+    return ev?.rawValue ?? 38;
+  });
+  const [aftSdcClock, setAftSdcClock] = useState<string>(() => {
+    const ev = latestSavedAft?.events.find((e) => e.key === 'sdc');
+    return ev ? formatSecondsToClock(ev.rawValue) : '1:50';
+  });
+  const [aftPlkClock, setAftPlkClock] = useState<string>(() => {
+    const ev = latestSavedAft?.events.find((e) => e.key === 'plk');
+    return ev ? formatSecondsToClock(ev.rawValue) : '2:45';
+  });
+  const [aftTwoMileClock, setAftTwoMileClock] = useState<string>(() => {
+    const ev = latestSavedAft?.events.find((e) => e.key === '2mr');
+    return ev ? formatSecondsToClock(ev.rawValue) : '16:15';
+  });
+
+  const liveAftResult = useMemo(
+    () =>
+      calculateAftScore({
+        standard: aftStandard,
+        sex: aftSex,
+        ageBracket: aftAgeBracket,
+        mdlLbs: Math.max(0, Number(aftMdlLbs) || 0),
+        hrpReps: Math.max(0, Number(aftHrpReps) || 0),
+        sdcSeconds: parseClockToSeconds(aftSdcClock),
+        plkSeconds: parseClockToSeconds(aftPlkClock),
+        twoMileSeconds: parseClockToSeconds(aftTwoMileClock),
+      }),
+    [aftStandard, aftSex, aftAgeBracket, aftMdlLbs, aftHrpReps, aftSdcClock, aftPlkClock, aftTwoMileClock]
+  );
+
+  const liveAftRecommendation = useMemo(
+    () => recommendProgramFromAftResult(liveAftResult),
+    [liveAftResult]
+  );
+
   if (!isOpen) return null;
+
+  const handleApplyAftRecommendedProgram = (programKey: ProgramKey, programTitle: string) => {
+    const tier: QuestionnaireAnswers['fitnessTier'] =
+      liveAftResult.totalScore >= 445
+        ? 'Special Operations Tier'
+        : liveAftResult.totalScore >= 340
+        ? 'Operational Service Member'
+        : 'Recruit Foundation';
+
+    const finalAnswers: QuestionnaireAnswers = {
+      completedAt: new Date().toISOString(),
+      preparingForPat: 'yes_upcoming_pat',
+      pushUpScore: aftHrpReps >= 50 ? 'over_50' : aftHrpReps >= 30 ? '30_to_50' : aftHrpReps >= 15 ? '15_to_30' : 'under_15',
+      pullUpScore,
+      aerobicScore:
+        parseClockToSeconds(aftTwoMileClock) <= 840
+          ? 'sub_10_30'
+          : parseClockToSeconds(aftTwoMileClock) <= 1020
+          ? '10_30_to_13_min'
+          : parseClockToSeconds(aftTwoMileClock) <= 1200
+          ? '13_to_16_min'
+          : 'under_1_mile',
+      equipmentAccess,
+      liftingExperience,
+      weeklyDays,
+      primaryGoalCategory:
+        programKey === 'aft_protocol'
+          ? 'aft_specific_testing'
+          : programKey === 'tactical_hypertrophy'
+          ? 'muscle_armor_hypertrophy'
+          : programKey === 'hybrid_protocol'
+          ? 'hybrid_strength_running'
+          : programKey === 'military_prep'
+          ? 'military_prep_foundation'
+          : programKey === 'military_cut'
+          ? 'military_cut_recomp'
+          : programKey === 'universal_pat'
+          ? 'universal_pat_testing'
+          : 'complete_apex_peak',
+      ...(injuryConstraints.trim() ? { injuryConstraints: injuryConstraints.trim() } : {}),
+      recommendedProgramKey: programKey,
+      recommendedProgramTitle: programTitle,
+      recommendationReason: `AFT Score (${liveAftResult.totalScore}/500) · Primary Weakness: ${liveAftRecommendation.primaryWeakness.label} (${liveAftRecommendation.primaryWeakness.points} pts). ${liveAftRecommendation.primaryProgram.rationale}`,
+      recommendedStartingWeek: 1,
+      fitnessTier: tier,
+    };
+
+    onSaveQuestionnaire(finalAnswers, programKey);
+    setAppliedProgramMsg(`Enrolled in ${programTitle} (targeting ${liveAftRecommendation.primaryWeakness.shortCode})!`);
+    setTimeout(() => {
+      setAppliedProgramMsg(null);
+      onClose();
+    }, 800);
+  };
 
   const handleCalculateRecommendation = () => {
     const result = calculateProgramRecommendation({
@@ -150,48 +265,346 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-600 via-amber-400 to-emerald-500" />
 
         {/* Modal Top Rail */}
-        <div className="p-4 sm:p-5 border-b border-zinc-800 bg-[#0e1217] flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3">
-            <TacticalStandardCompanyEmblem size="sm" />
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-black uppercase tracking-wider text-amber-400 font-athletic">
-                  Combat Readiness Assessment
-                </span>
-                <span className="text-[10px] bg-amber-500/15 border border-amber-500/40 text-amber-300 px-2 py-0.5 rounded font-mono tabular-nums">
-                  {currentStep <= 3 ? `Step ${currentStep} of 3` : 'Diagnostic Match'}
-                </span>
+        <div className="p-4 sm:p-5 border-b border-zinc-800 bg-[#0e1217] space-y-3 shrink-0">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <TacticalStandardCompanyEmblem size="sm" />
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-black uppercase tracking-wider text-amber-400 font-athletic">
+                    Combat Readiness Assessment
+                  </span>
+                  <span className="text-[10px] bg-amber-500/15 border border-amber-500/40 text-amber-300 px-2 py-0.5 rounded font-mono tabular-nums">
+                    {matcherMode === 'aft_weakness'
+                      ? 'AFT Weakness Match'
+                      : currentStep <= 3
+                      ? `Step ${currentStep} of 3`
+                      : 'Diagnostic Match'}
+                  </span>
+                </div>
+                <h2 className="text-sm sm:text-base font-black text-white font-athletic tracking-wide uppercase">
+                  Physical Ability &amp; Program Matcher
+                </h2>
               </div>
-              <h2 className="text-sm sm:text-base font-black text-white font-athletic tracking-wide uppercase">
-                Physical Ability &amp; Program Matcher
-              </h2>
             </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-800/80 transition-colors cursor-pointer"
+              title="Close Assessment"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-800/80 transition-colors"
-            title="Close Assessment"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {/* Segmented Switcher: Standard Ability Questionnaire vs Match by AFT Score */}
+          <div className="inline-flex p-1 rounded-xl bg-[#090b0d] border border-zinc-800 gap-1">
+            <button
+              type="button"
+              onClick={() => setMatcherMode('questionnaire')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                matcherMode === 'questionnaire'
+                  ? 'bg-amber-400 text-[#090b0d]'
+                  : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              <Activity className="w-3.5 h-3.5" />
+              <span>Ability Questionnaire</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMatcherMode('aft_weakness')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                matcherMode === 'aft_weakness'
+                  ? 'bg-amber-400 text-[#090b0d]'
+                  : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              <Target className="w-3.5 h-3.5" />
+              <span>Match by AFT Score</span>
+            </button>
+          </div>
         </div>
 
         {/* Step Progress Bar */}
-        <div className="w-full bg-zinc-900 h-1 shrink-0">
-          <div
-            className="h-full bg-gradient-to-r from-amber-600 via-amber-400 to-emerald-400 transition-all duration-300"
-            style={{ width: `${(Math.min(currentStep, 3) / 3) * 100}%` }}
-          />
-        </div>
+        {matcherMode === 'questionnaire' && (
+          <div className="w-full bg-zinc-900 h-1 shrink-0">
+            <div
+              className="h-full bg-gradient-to-r from-amber-600 via-amber-400 to-emerald-400 transition-all duration-300"
+              style={{ width: `${(Math.min(currentStep, 3) / 3) * 100}%` }}
+            />
+          </div>
+        )}
 
         {/* Scrollable Body */}
         <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-6">
           {/* ============================================================ */}
+          {/* MODE B: MATCH BY AFT SCORE (WEAKNESS-TARGETED RECOMMENDER)  */}
+          {/* ============================================================ */}
+          {matcherMode === 'aft_weakness' && (
+            <div className="space-y-5 animate-tab-fade">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-3">
+                <div>
+                  <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+                    <Target className="w-4 h-4 text-amber-400" />
+                    <span>Enter Your 5-Event AFT Score</span>
+                  </h3>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    We rank all 5 events to pinpoint your #1 point bottleneck and match you to the program built to fix it.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="px-3 py-1.5 rounded-xl bg-[#0e1217] border border-zinc-800 text-right">
+                    <span className="text-[10px] font-mono uppercase text-zinc-400 block">Composite</span>
+                    <span className="text-base font-black font-mono tabular-nums text-white">
+                      {liveAftResult.totalScore}
+                      <span className="text-xs font-normal text-zinc-500">/500</span>
+                    </span>
+                  </div>
+                  <div
+                    className={`px-3 py-1.5 rounded-xl border text-xs font-mono font-bold flex items-center gap-1.5 ${
+                      liveAftResult.passed
+                        ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
+                        : 'bg-red-950/40 border-red-500/40 text-red-300'
+                    }`}
+                  >
+                    {liveAftResult.passed ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                    ) : (
+                      <AlertTriangle className="w-4 h-4 text-red-400" />
+                    )}
+                    <span>{liveAftResult.passed ? 'PASS' : 'FAIL'}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Compact Standard / Sex / Age Row */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="bg-[#0e1217] p-1 rounded-xl border border-zinc-800 grid grid-cols-2 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setAftStandard('combat')}
+                    className={`py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                      aftStandard === 'combat' ? 'bg-amber-400 text-[#090b0d]' : 'text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    Combat (≥350)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAftStandard('general')}
+                    className={`py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                      aftStandard === 'general' ? 'bg-amber-400 text-[#090b0d]' : 'text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    General (≥300)
+                  </button>
+                </div>
+
+                <div className="bg-[#0e1217] p-1 rounded-xl border border-zinc-800 grid grid-cols-2 gap-1">
+                  <button
+                    type="button"
+                    disabled={aftStandard === 'combat'}
+                    onClick={() => setAftSex('male')}
+                    className={`py-1.5 rounded-lg text-xs font-bold ${
+                      aftStandard === 'combat'
+                        ? 'bg-zinc-800 text-zinc-400 cursor-not-allowed'
+                        : aftSex === 'male'
+                        ? 'bg-amber-400 text-[#090b0d] cursor-pointer'
+                        : 'text-zinc-400 hover:text-white cursor-pointer'
+                    }`}
+                  >
+                    {aftStandard === 'combat' ? 'Sex-Neutral' : 'Male'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={aftStandard === 'combat'}
+                    onClick={() => setAftSex('female')}
+                    className={`py-1.5 rounded-lg text-xs font-bold ${
+                      aftStandard === 'combat'
+                        ? 'text-zinc-600 cursor-not-allowed'
+                        : aftSex === 'female'
+                        ? 'bg-amber-400 text-[#090b0d] cursor-pointer'
+                        : 'text-zinc-400 hover:text-white cursor-pointer'
+                    }`}
+                  >
+                    Female
+                  </button>
+                </div>
+
+                <select
+                  aria-label="AFT Age Bracket"
+                  value={aftAgeBracket}
+                  onChange={(e) => setAftAgeBracket(e.target.value as AftAgeBracket)}
+                  className="px-3 py-2 rounded-xl bg-[#0e1217] border border-zinc-800 text-xs font-mono font-bold text-white focus:outline-none focus:border-amber-400"
+                >
+                  {AFT_AGE_BRACKETS.map((b) => (
+                    <option key={b} value={b}>
+                      Age {b}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* 5 Event Compact Input Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <div className="p-3 rounded-xl bg-[#0e1217] border border-zinc-800 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-mono">
+                    <span className="font-bold text-zinc-300">MDL (lbs)</span>
+                    <span className={liveAftResult.events[0].passed ? 'text-amber-400 font-bold' : 'text-red-400 font-bold'}>
+                      {liveAftResult.events[0].points}pt
+                    </span>
+                  </div>
+                  <input
+                    type="number"
+                    min={60}
+                    max={500}
+                    step={10}
+                    value={aftMdlLbs}
+                    onChange={(e) => setAftMdlLbs(Number(e.target.value))}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#090b0d] border border-zinc-700 text-sm font-mono font-bold text-white tabular-nums focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#0e1217] border border-zinc-800 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-mono">
+                    <span className="font-bold text-zinc-300">HRP (reps)</span>
+                    <span className={liveAftResult.events[1].passed ? 'text-amber-400 font-bold' : 'text-red-400 font-bold'}>
+                      {liveAftResult.events[1].points}pt
+                    </span>
+                  </div>
+                  <input
+                    type="number"
+                    min={0}
+                    max={120}
+                    value={aftHrpReps}
+                    onChange={(e) => setAftHrpReps(Number(e.target.value))}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#090b0d] border border-zinc-700 text-sm font-mono font-bold text-white tabular-nums focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#0e1217] border border-zinc-800 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-mono">
+                    <span className="font-bold text-zinc-300">SDC (m:ss)</span>
+                    <span className={liveAftResult.events[2].passed ? 'text-amber-400 font-bold' : 'text-red-400 font-bold'}>
+                      {liveAftResult.events[2].points}pt
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    value={aftSdcClock}
+                    onChange={(e) => setAftSdcClock(e.target.value)}
+                    placeholder="1:50"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#090b0d] border border-zinc-700 text-sm font-mono font-bold text-white tabular-nums focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#0e1217] border border-zinc-800 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-mono">
+                    <span className="font-bold text-zinc-300">PLK (m:ss)</span>
+                    <span className={liveAftResult.events[3].passed ? 'text-amber-400 font-bold' : 'text-red-400 font-bold'}>
+                      {liveAftResult.events[3].points}pt
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    value={aftPlkClock}
+                    onChange={(e) => setAftPlkClock(e.target.value)}
+                    placeholder="2:45"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#090b0d] border border-zinc-700 text-sm font-mono font-bold text-white tabular-nums focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#0e1217] border border-zinc-800 space-y-1.5 col-span-2 sm:col-span-1">
+                  <div className="flex items-center justify-between text-[11px] font-mono">
+                    <span className="font-bold text-zinc-300">2MR (m:ss)</span>
+                    <span className={liveAftResult.events[4].passed ? 'text-amber-400 font-bold' : 'text-red-400 font-bold'}>
+                      {liveAftResult.events[4].points}pt
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    value={aftTwoMileClock}
+                    onChange={(e) => setAftTwoMileClock(e.target.value)}
+                    placeholder="16:15"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#090b0d] border border-zinc-700 text-sm font-mono font-bold text-white tabular-nums focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+              </div>
+
+              {/* Weakness-Matched Recommendation Card */}
+              <div className="p-5 rounded-2xl bg-[#0e1217] border-2 border-amber-400 shadow-2xl space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-amber-400 block">
+                      #1 Weakness: {liveAftRecommendation.primaryWeakness.label} ({liveAftRecommendation.primaryWeakness.points} pts · +{liveAftRecommendation.primaryWeakness.pointsToMax} pts available)
+                    </span>
+                    <h4 className="text-lg sm:text-xl font-black text-white font-athletic uppercase tracking-wide mt-0.5">
+                      {liveAftRecommendation.primaryProgram.title}
+                    </h4>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-mono font-bold">
+                    {liveAftRecommendation.primaryProgram.durationLabel}
+                  </span>
+                </div>
+
+                <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed border-t border-zinc-800 pt-3">
+                  {liveAftRecommendation.primaryProgram.rationale}
+                </p>
+
+                <div className="space-y-1.5">
+                  {liveAftRecommendation.primaryProgram.actionPoints.map((pt, idx) => (
+                    <div key={idx} className="flex items-start gap-2 text-xs text-zinc-300">
+                      <Check className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                      <span>{pt}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="pt-3 border-t border-zinc-800 flex flex-col sm:flex-row items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleApplyAftRecommendedProgram(
+                        liveAftRecommendation.primaryProgram.programKey,
+                        liveAftRecommendation.primaryProgram.title
+                      )
+                    }
+                    className="w-full sm:flex-1 py-3 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#090b0d] font-athletic font-black uppercase text-xs sm:text-sm tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>Activate {liveAftRecommendation.primaryProgram.title}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleApplyAftRecommendedProgram(
+                        liveAftRecommendation.alternativeProgram.programKey,
+                        liveAftRecommendation.alternativeProgram.title
+                      )
+                    }
+                    className="w-full sm:w-auto py-3 px-4 rounded-xl border border-zinc-700 bg-zinc-900 hover:border-amber-400/60 text-zinc-200 hover:text-amber-300 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    Alt: {liveAftRecommendation.alternativeProgram.title.split('(')[0].trim()}
+                  </button>
+                </div>
+
+                {appliedProgramMsg && (
+                  <div className="p-2.5 rounded-xl bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 text-xs font-bold text-center flex items-center justify-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                    <span>{appliedProgramMsg}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================ */}
           {/* STEP 1: PHYSICAL ABILITY BENCHMARKS                         */}
           {/* ============================================================ */}
-          {currentStep === 1 && (
+          {matcherMode === 'questionnaire' && currentStep === 1 && (
             <div className="space-y-6 animate-tab-fade">
               <div className="border-b border-zinc-800/80 pb-3">
                 <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
@@ -369,7 +782,7 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
           {/* ============================================================ */}
           {/* STEP 2: EQUIPMENT ACCESS & SCHEDULE                         */}
           {/* ============================================================ */}
-          {currentStep === 2 && (
+          {matcherMode === 'questionnaire' && currentStep === 2 && (
             <div className="space-y-6 animate-tab-fade">
               <div className="border-b border-zinc-800/80 pb-3">
                 <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
@@ -490,7 +903,7 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
           {/* ============================================================ */}
           {/* STEP 3: MISSION GOALS                                       */}
           {/* ============================================================ */}
-          {currentStep === 3 && (
+          {matcherMode === 'questionnaire' && currentStep === 3 && (
             <div className="space-y-6 animate-tab-fade">
               <div className="border-b border-zinc-800/80 pb-3">
                 <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
@@ -540,7 +953,7 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
           {/* ============================================================ */}
           {/* STEP 4: RECOMMENDATION & DIAGNOSTIC REPORT                   */}
           {/* ============================================================ */}
-          {currentStep === 4 && recommendation && (
+          {matcherMode === 'questionnaire' && currentStep === 4 && recommendation && (
             <div className="space-y-6 animate-tab-fade">
               {/* Tactical Tier Banner */}
               <div className="p-4 rounded-2xl bg-gradient-to-r from-[#141a21] via-[#0e1217] to-[#141a21] border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
@@ -675,7 +1088,7 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
         </div>
 
         {/* Modal Bottom Action Rail (Steps 1 to 3) */}
-        {currentStep <= 3 && (
+        {matcherMode === 'questionnaire' && currentStep <= 3 && (
           <div className="p-4 border-t border-zinc-800 bg-[#0e1217] flex items-center justify-between gap-3 shrink-0">
             {currentStep > 1 ? (
               <button

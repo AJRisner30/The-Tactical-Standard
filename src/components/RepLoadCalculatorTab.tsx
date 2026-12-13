@@ -6,7 +6,7 @@ import {
   ChevronUp, Target, Award, ShieldCheck, Flame, BarChart3,
   Timer, Compass
 } from 'lucide-react';
-import { WorkoutSessionLog } from '../types';
+import { ProgramKey, WorkoutSessionLog } from '../types';
 import { calculate1RM, extractPersonalRecords } from '../utils/storage';
 import { soundManager } from '../utils/audio';
 import { RunPaceHrCalculator } from './RunPaceHrCalculator';
@@ -40,9 +40,13 @@ const LEGACY_STORAGE_SAVED_LIFTS_KEY = 'rpa_saved_1rm_lifts_v1';
 
 interface RepLoadCalculatorTabProps {
   logs?: WorkoutSessionLog[];
+  onActivateProgram?: (programKey: ProgramKey, programTitle?: string) => void;
 }
 
-export const RepLoadCalculatorTab: React.FC<RepLoadCalculatorTabProps> = ({ logs = [] }) => {
+export const RepLoadCalculatorTab: React.FC<RepLoadCalculatorTabProps> = ({
+  logs = [],
+  onActivateProgram,
+}) => {
   // Calculator mode: Strength, Run Pace & HR, AFT & Military PFT Scorer, or 12-Mile Ruck Pacer
   const [activeCalculator, setActiveCalculator] = useState<'strength' | 'cardio' | 'aft_pt' | 'ruck_pacer'>('strength');
 
@@ -503,7 +507,7 @@ export const RepLoadCalculatorTab: React.FC<RepLoadCalculatorTabProps> = ({ logs
       {activeCalculator === 'cardio' ? (
         <RunPaceHrCalculator />
       ) : activeCalculator === 'aft_pt' ? (
-        <AftScoreCalculator />
+        <AftScoreCalculator onActivateProgram={onActivateProgram} />
       ) : activeCalculator === 'ruck_pacer' ? (
         <RuckPacerCalculator />
       ) : (
