@@ -1,115 +1,43 @@
 import fs from 'fs';
+import path from 'path';
 import { Resvg } from '@resvg/resvg-js';
 
-function createBadgeSvg({ scale = 1.05, rx = 0, yOffset = 250 } = {}) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+const LOGO_SOURCE_PATH = path.resolve(
+  'public/assets/aistudio/Gemini_Generated_Image_cc4d6aa13841777c_9bb6981d.png'
+);
+
+/**
+ * Wraps the official Tactical Standard hexagonal crest PNG inside a 512x512
+ * dark obsidian square icon canvas suitable for App Store, Google Play,
+ * iOS Home Screen (apple-touch-icon), Android adaptive maskable icons, and favicons.
+ *
+ * The source 2048x2048 PNG has ~10% transparent padding around the crest
+ * (content bounding box ~1384x1649), so:
+ * - Standard / App Store icons use scale ~1.10 (crest fills ~88% height)
+ * - Android maskable icons use scale ~0.86 (crest fits cleanly inside the 75-80% safe zone)
+ */
+function createAppIconSvg(logoDataUri, { scale = 1.1, yOffset = 0 } = {}) {
+  const size = 512 * scale;
+  const x = (512 - size) / 2;
+  const y = (512 - size) / 2 + yOffset;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="brassBevelFav" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FEF3C7" />
-      <stop offset="25%" stop-color="#F59E0B" />
-      <stop offset="50%" stop-color="#B45309" />
-      <stop offset="75%" stop-color="#FBBF24" />
-      <stop offset="100%" stop-color="#78350F" />
-    </linearGradient>
-
-    <linearGradient id="obsidianShieldFav" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#1E242B" />
-      <stop offset="35%" stop-color="#11161C" />
-      <stop offset="70%" stop-color="#090B0D" />
-      <stop offset="100%" stop-color="#040506" />
-    </linearGradient>
-
-    <linearGradient id="brassGoldFav" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#FEF3C7" />
-      <stop offset="45%" stop-color="#FBBF24" />
-      <stop offset="75%" stop-color="#D97706" />
-      <stop offset="100%" stop-color="#92400E" />
-    </linearGradient>
-
-    <linearGradient id="goldStarGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FEF3C7" />
-      <stop offset="50%" stop-color="#FACC15" />
-      <stop offset="100%" stop-color="#B45309" />
-    </linearGradient>
-
-    <linearGradient id="amberGlowGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.28" />
-      <stop offset="100%" stop-color="#92400E" stop-opacity="0.0" />
-    </linearGradient>
-
-    <filter id="iconShadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="8" stdDeviation="14" flood-color="#D97706" flood-opacity="0.45" />
-      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.9" />
-    </filter>
+    <radialGradient id="tacticalBgGlow" cx="50%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#272013" />
+      <stop offset="48%" stop-color="#12151B" />
+      <stop offset="100%" stop-color="#090B0D" />
+    </radialGradient>
   </defs>
-
-  <!-- Background Canvas -->
-  <rect width="512" height="512" ${rx > 0 ? `rx="${rx}"` : ''} fill="#090B0D"/>
-
-  <!-- Subtle Radial Background Glow -->
-  <radialGradient id="centerAura" cx="50%" cy="45%" r="60%">
-    <stop offset="0%" stop-color="#D97706" stop-opacity="0.22" />
-    <stop offset="70%" stop-color="#090B0D" stop-opacity="0.0" />
-  </radialGradient>
-  <rect width="512" height="512" fill="url(#centerAura)" />
-
-  <!-- Military Tactical Shield Crest (Centered) -->
-  <g filter="url(#iconShadow)" transform="translate(256, ${yOffset}) scale(${scale}) translate(-400, -235)">
-    <!-- Outer Shield Brass Metallic Layer -->
-    <path d="M 400 32 L 485 52 L 565 82 L 565 240 C 565 315, 490 380, 400 425 C 310 380, 235 315, 235 240 L 235 82 L 315 52 Z"
-          fill="url(#brassBevelFav)" stroke="#040506" stroke-width="4" />
-
-    <!-- Inset Gunmetal Layer -->
-    <path d="M 400 44 L 478 62 L 550 90 L 550 236 C 550 304, 480 366, 400 408 C 320 366, 250 304, 250 236 L 250 90 L 322 62 Z"
-          fill="#090B0D" stroke="#D97706" stroke-width="2" />
-
-    <!-- Main Obsidian Field -->
-    <path d="M 400 50 L 474 68 L 542 94 L 542 233 C 542 298, 474 358, 400 398 C 326 358, 258 298, 258 233 L 258 94 L 326 68 Z"
-          fill="url(#obsidianShieldFav)" />
-
-    <!-- Amber Ambient Aura Inside Shield -->
-    <path d="M 400 50 L 474 68 L 542 94 L 542 233 C 542 298, 474 358, 400 398 C 326 358, 258 298, 258 233 L 258 94 L 326 68 Z"
-          fill="url(#amberGlowGrad)" />
-
-    <!-- Tactical Gold Rim -->
-    <path d="M 400 60 L 466 76 L 532 100 L 532 230 C 532 290, 468 346, 400 386 C 332 346, 268 290, 268 230 L 268 100 L 334 76 Z"
-          fill="none" stroke="#F59E0B" stroke-width="2.5" />
-
-    <!-- 5-Point Command Gold Star -->
-    <g transform="translate(400, 86)">
-      <polygon points="0,-18 5,-5 18,-5 8,4 12,17 0,9 -12,17 -8,4 -18,-5 -5,-5" fill="url(#goldStarGrad)" stroke="#78350F" stroke-width="0.8" />
-    </g>
-
-    <!-- Chevrons -->
-    <path d="M 370 126 L 400 110 L 430 126 L 424 134 L 400 120 L 376 134 Z" fill="url(#brassGoldFav)" />
-    <path d="M 374 139 L 400 124 L 426 139 L 420 147 L 400 135 L 380 147 Z" fill="url(#brassGoldFav)" />
-
-    <!-- Warfighter Silhouette -->
-    <g transform="translate(400, 240)">
-      <path d="M -12,48 L -24,80 L -38,105 L -52,118 L -32,118 L -22,100 L -6,62 Z" fill="#1E242B" />
-      <path d="M 10,48 L 26,72 L 32,95 L 16,114 L 35,116 L 44,112 L 42,95 L 32,70 L 18,45 Z" fill="#2B333C" />
-      <path d="M -20,4 L 20,-2 L 18,44 L -16,46 Z" fill="#262F38" stroke="#D97706" stroke-width="1.2" />
-      <rect x="-14" y="6" width="28" height="8" rx="1.5" fill="#090B0D" />
-      <text x="0" y="12.5" font-family="'Impact', 'Arial Black', sans-serif" font-weight="900" font-size="6.5" fill="#FBBF24" text-anchor="middle">TACSTD</text>
-      <circle cx="43" cy="-7" r="5" fill="#CBD5E1" />
-      <circle cx="-42" cy="2" r="4.5" fill="#64748B" />
-      <path d="M 4,-12 L 14,-14 L 16,-20 L 14,-26 L 8,-28 L 0,-26 L -2,-18 L 2,-12 Z" fill="#E2E8F0" />
-      <path d="M -3,-22 Q 4,-33 16,-28 L 17,-21 L 4,-20 L -2,-17 Z" fill="#334155" />
-    </g>
-
-    <!-- ★ MILITARY ★ Banner -->
-    <path d="M 300 342 C 345 334, 455 334, 500 342 L 492 372 C 455 364, 345 364, 308 372 Z" 
-          fill="url(#brassGoldFav)" stroke="#090B0D" stroke-width="2" />
-    <text x="400" y="361" font-family="'Impact', 'Arial Black', sans-serif" font-size="17" font-weight="900" fill="#090B0D" text-anchor="middle" letter-spacing="3">&#9733; MILITARY &#9733;</text>
-    <text x="400" y="394" font-family="'Impact', 'Arial Black', sans-serif" font-size="14" font-weight="900" fill="#FBBF24" text-anchor="middle" letter-spacing="3">TTS</text>
-  </g>
+  <rect width="512" height="512" fill="#090B0D" />
+  <rect width="512" height="512" fill="url(#tacticalBgGlow)" />
+  <image href="${logoDataUri}" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${size.toFixed(2)}" height="${size.toFixed(2)}" preserveAspectRatio="xMidYMid meet" />
 </svg>`;
 }
 
 function renderPng(svg, size) {
   const resvg = new Resvg(svg, {
     fitTo: { mode: 'width', value: size },
-    font: { loadSystemFonts: true }
   });
   return resvg.render().asPng();
 }
@@ -117,12 +45,16 @@ function renderPng(svg, size) {
 async function main() {
   console.log('Building high-resolution The Tactical Standard PWA and App Store icons...');
 
-  const standardSvg = createBadgeSvg({ scale: 1.02, rx: 0, yOffset: 252 });
-  const maskableSvg = createBadgeSvg({ scale: 0.82, rx: 0, yOffset: 256 });
-  const appleSvg = createBadgeSvg({ scale: 1.0, rx: 0, yOffset: 252 });
+  if (!fs.existsSync(LOGO_SOURCE_PATH)) {
+    throw new Error(`Official logo asset not found at ${LOGO_SOURCE_PATH}`);
+  }
 
-  fs.writeFileSync('public/favicon.svg', standardSvg);
-  console.log('✓ public/favicon.svg');
+  const logoBuffer = fs.readFileSync(LOGO_SOURCE_PATH);
+  const logoDataUri = `data:image/png;base64,${logoBuffer.toString('base64')}`;
+
+  const standardSvg = createAppIconSvg(logoDataUri, { scale: 1.1, yOffset: 0 });
+  const maskableSvg = createAppIconSvg(logoDataUri, { scale: 0.86, yOffset: 0 });
+  const appleSvg = createAppIconSvg(logoDataUri, { scale: 1.08, yOffset: 0 });
 
   const pwa192 = renderPng(standardSvg, 192);
   fs.writeFileSync('public/pwa-192x192.png', pwa192);
@@ -140,12 +72,24 @@ async function main() {
   fs.writeFileSync('public/apple-touch-icon.png', appleTouch);
   console.log('✓ public/apple-touch-icon.png (180x180)');
 
+  const appStore1024 = renderPng(standardSvg, 1024);
+  fs.writeFileSync('public/app-store-icon-1024x1024.png', appStore1024);
+  console.log('✓ public/app-store-icon-1024x1024.png (1024x1024 App Store / Play Store icon)');
+
+  // Compact favicon SVG referencing the 192px rendered PNG so browser tabs load fast
+  const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <image href="data:image/png;base64,${Buffer.from(pwa192).toString('base64')}" x="0" y="0" width="192" height="192" />
+</svg>`;
+  fs.writeFileSync('public/favicon.svg', faviconSvg);
+  console.log('✓ public/favicon.svg');
+
   if (fs.existsSync('dist')) {
-    fs.writeFileSync('dist/favicon.svg', standardSvg);
+    fs.writeFileSync('dist/favicon.svg', faviconSvg);
     fs.writeFileSync('dist/pwa-192x192.png', pwa192);
     fs.writeFileSync('dist/pwa-512x512.png', pwa512);
     fs.writeFileSync('dist/pwa-maskable-512x512.png', maskable512);
     fs.writeFileSync('dist/apple-touch-icon.png', appleTouch);
+    fs.writeFileSync('dist/app-store-icon-1024x1024.png', appStore1024);
     console.log('✓ Synced to dist/');
   }
 

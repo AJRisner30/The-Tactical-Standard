@@ -1,31 +1,28 @@
 import React, { useState, useEffect } from 'react';
 import { Award, ShieldCheck, X, Mail, Instagram, ExternalLink } from 'lucide-react';
 
+export const OFFICIAL_LOGO_SRC =
+  '/assets/aistudio/Gemini_Generated_Image_cc4d6aa13841777c_9bb6981d.png';
+
 /**
  * Official The Tactical Standard Emblem Logo Component
- * Loads the official vectorized military tactical crest emblem:
- * - Gunmetal obsidian & brushed tactical brass beveled borders
- * - Five-point star and military rank chevrons at apex
- * - Athletic tactical operator silhouette and crossed chevron crest
- * - Tactical brass laurel wreath branches
- * - Lower ribbon banner reading 'TACTICAL' and crest point 'TTS'
  */
 export const TacticalStandardCompanyEmblem: React.FC<{
   className?: string;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'hero';
 }> = ({ className = '', size = 'md' }) => {
   const sizeClasses = {
-    xs: 'h-6 w-auto',
-    sm: 'h-8 sm:h-9 w-auto',
-    md: 'h-11 sm:h-12 w-auto',
-    lg: 'h-16 sm:h-20 w-auto',
-    xl: 'h-24 sm:h-28 w-auto',
-    hero: 'h-36 sm:h-44 w-auto',
+    xs: 'h-8 w-auto',
+    sm: 'h-10 sm:h-11 w-auto',
+    md: 'h-12 sm:h-14 w-auto',
+    lg: 'h-20 sm:h-24 w-auto',
+    xl: 'h-28 sm:h-32 w-auto',
+    hero: 'h-40 sm:h-48 w-auto',
   }[size];
 
   return (
     <img
-      src="/tactical-standard-logo.svg"
+      src={OFFICIAL_LOGO_SRC}
       alt="The Tactical Standard Logo — Tactical Readiness for the Modern Warfighter."
       className={`${sizeClasses} ${className} object-contain select-none drop-shadow-md shrink-0`}
       loading="eager"

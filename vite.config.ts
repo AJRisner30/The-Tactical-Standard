@@ -15,12 +15,12 @@ export default defineConfig(() => {
         manifestFilename: 'manifest.json',
         includeAssets: [
           'favicon.svg',
-          'tactical-standard-logo.svg',
-          'patrol-ready-logo.svg',
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
+          'app-store-icon-1024x1024.png',
+          'assets/aistudio/Gemini_Generated_Image_cc4d6aa13841777c_9bb6981d.png',
         ],
         manifest: {
           id: '/?android_app=1',
@@ -49,6 +49,12 @@ export default defineConfig(() => {
             {
               src: '/pwa-512x512.png',
               sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/app-store-icon-1024x1024.png',
+              sizes: '1024x1024',
               type: 'image/png',
               purpose: 'any',
             },

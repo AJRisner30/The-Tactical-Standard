@@ -125,9 +125,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         <button
           type="button"
           onClick={() => onSelectTab('workouts')}
-          className="flex items-center gap-2.5 shrink-0 select-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg"
+          className="flex items-center gap-2 shrink-0 select-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg"
         >
-          <TacticalStandardCompanyEmblem size="xs" className="h-7 w-auto" />
+          <TacticalStandardCompanyEmblem size="xs" className="h-9 sm:h-11 w-auto" />
           <span className="font-athletic font-bold tracking-wide text-white text-base sm:text-lg leading-none whitespace-nowrap">
             The Tactical <span className="text-amber-400">Standard</span>
           </span>
