@@ -234,6 +234,23 @@
         "updated_at": { "type": "string", "maxLength": 100, "description": "Last update ISO timestamp" }
       },
       "required": ["id", "user_id", "movement_id", "movement_name", "metric_type", "last_logged_date"]
+    },
+    "ExerciseOrderOverride": {
+      "title": "ExerciseOrderOverride",
+      "description": "Coach-authored exercise ordering override for a specific program week/day or off-program single-day split workout. Writable strictly by Coach Aryan Risner and readable by all signed-in athletes.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$", "description": "Deterministic override document ID" },
+        "scope": { "type": "string", "enum": ["program_day", "split_workout"], "description": "Whether override targets a multi-week program day or a single-day split workout" },
+        "trackId": { "type": "string", "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$", "description": "Program track identifier or split_library" },
+        "weekNumber": { "type": "number", "description": "1-based week number for program_day or 0 for split_workout" },
+        "dayInWeek": { "type": "number", "description": "1-based day in week for program_day or 0 for split_workout" },
+        "workoutId": { "type": "string", "maxLength": 128, "description": "Optional single-day workout identifier" },
+        "exerciseOrder": { "type": "array", "description": "Bounded ordered list of canonical exercise keys (max 60)" },
+        "isActive": { "type": "boolean", "description": "True when the ordering override is published and active for athletes" },
+        "updatedAt": { "type": "string", "maxLength": 100, "description": "Last update ISO timestamp" }
+      },
+      "required": ["id", "scope", "trackId", "weekNumber", "dayInWeek", "exerciseOrder", "isActive", "updatedAt"]
     }
   },
   "firestore": {
@@ -272,6 +289,10 @@
     "/user_benchmarks_and_logs/{docId}": {
       "schema": "GlobalBenchmarkLog",
       "description": "Decoupled global movement PRs, erg splits, run times, and RPE history keyed strictly to user_id and movement_id."
+    },
+    "/exerciseOrderOverrides/{overrideId}": {
+      "schema": "ExerciseOrderOverride",
+      "description": "Coach-managed exercise sequence overrides for built-in program days and single-day split workouts, readable by signed-in athletes and writable exclusively by Coach Aryan Risner."
     }
   }
 }

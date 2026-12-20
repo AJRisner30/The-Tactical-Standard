@@ -4,7 +4,8 @@ import {
   Target, Clock, Calendar, CheckCircle2, AlertCircle, 
   ArrowRight, RotateCcw, Copy, Check, Play, Pause, Save, 
   Zap, Heart, Award, SlidersHorizontal, ChevronRight,
-  Info, Loader2, RefreshCw, Activity, Compass, CheckSquare, Square, Timer, Lock
+  Info, Loader2, RefreshCw, Activity, Compass, CheckSquare, Square, Timer, Lock,
+  ArrowUpDown, ArrowUp, ArrowDown, GripVertical
 } from 'lucide-react';
 import {
   WorkoutProgram,
@@ -42,6 +43,18 @@ import {
 } from '../data/bodypartSplitLibrary';
 import { isCompoundMovement } from '../utils/compoundWarmup';
 import { CompoundWarmupInlinePanel } from './CompoundWarmupInlinePanel';
+import { isMasterExemptAccount } from '../utils/athleteAuth';
+import { auth } from '../firebase';
+import {
+  ExerciseOrderOverride,
+  buildSplitWorkoutOverrideId,
+  buildExerciseOrderEntries,
+  applyExerciseOrderOverride,
+  applyOrderKeySequence,
+  subscribeToExerciseOrderOverrides,
+  saveExerciseOrderOverrides,
+  deleteExerciseOrderOverride,
+} from '../utils/exerciseOrderOverrides';
 
 interface AISingleDayWorkoutModalProps {
   isOpen: boolean;
@@ -113,6 +126,35 @@ export const AISingleDayWorkoutModal: React.FC<AISingleDayWorkoutModalProps> = (
   const [showOverviewMatrix, setShowOverviewMatrix] = useState<boolean>(false);
   const [expandedSplitWarmupKey, setExpandedSplitWarmupKey] = useState<string | null>(null);
   const [splitSavedId, setSplitSavedId] = useState<string | null>(null);
+
+  // Coach-only exercise ordering overrides for the 18-Workout Bodypart Split Library
+  const isCoachAdmin = Boolean(
+    isMasterExemptAccount(userEmail) ||
+      isMasterExemptAccount(currentAthlete?.email) ||
+      isMasterExemptAccount(auth.currentUser?.email)
+  );
+  const [orderOverrides, setOrderOverrides] = useState<Record<string, ExerciseOrderOverride>>({});
+  const [isReorderingSplit, setIsReorderingSplit] = useState<boolean>(false);
+  const [draftSplitOrderKeys, setDraftSplitOrderKeys] = useState<string[]>([]);
+  const [draggedSplitKey, setDraggedSplitKey] = useState<string | null>(null);
+  const [dragOverSplitKey, setDragOverSplitKey] = useState<string | null>(null);
+  const [isSavingSplitOrder, setIsSavingSplitOrder] = useState<boolean>(false);
+  const [splitOrderNotice, setSplitOrderNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const unsub = subscribeToExerciseOrderOverrides((overrides) => {
+      setOrderOverrides(overrides);
+    });
+    return () => unsub();
+  }, [isOpen]);
+
+  useEffect(() => {
+    setIsReorderingSplit(false);
+    setDraftSplitOrderKeys([]);
+    setDraggedSplitKey(null);
+    setDragOverSplitKey(null);
+  }, [selectedBodypart, selectedVariation, activeMode, isOpen]);
 
   // Dedicated, wall-clock synchronized rest timer for previewing / testing rest periods in single-day workout
   const {
@@ -433,10 +475,93 @@ export const AISingleDayWorkoutModal: React.FC<AISingleDayWorkoutModalProps> = (
   const selectedSplitWorkoutsForSection = MASTER_BODYPART_SPLIT_LIBRARY.filter(
     (w) => w.section === selectedBodypart
   );
-  const activeSplitWorkout =
+  const rawActiveSplitWorkout =
     selectedSplitWorkoutsForSection.find((w) => w.variationNumber === selectedVariation) ||
     selectedSplitWorkoutsForSection[0] ||
     MASTER_BODYPART_SPLIT_LIBRARY[0];
+
+  const activeSplitOverrideId = buildSplitWorkoutOverrideId(rawActiveSplitWorkout.id);
+  const activeSplitOverride = orderOverrides[activeSplitOverrideId];
+  const orderedSplitExercises = applyExerciseOrderOverride(
+    rawActiveSplitWorkout.exercises,
+    activeSplitOverride,
+    (ex) => ex.name
+  );
+  const activeSplitWorkout = {
+    ...rawActiveSplitWorkout,
+    exercises: orderedSplitExercises,
+  };
+
+  const splitDisplayEntries =
+    isCoachAdmin && isReorderingSplit && draftSplitOrderKeys.length > 0
+      ? applyOrderKeySequence(orderedSplitExercises, draftSplitOrderKeys, (ex) => ex.name)
+      : buildExerciseOrderEntries(orderedSplitExercises, (ex) => ex.name);
+
+  const handleEnterSplitReorder = () => {
+    if (!isCoachAdmin || orderedSplitExercises.length <= 1) return;
+    setDraftSplitOrderKeys(
+      buildExerciseOrderEntries(orderedSplitExercises, (ex) => ex.name).map((e) => e.orderKey)
+    );
+    setIsReorderingSplit(true);
+    setExpandedSplitWarmupKey(null);
+  };
+
+  const handleMoveDraftSplitExercise = (fromIdx: number, toIdx: number) => {
+    if (!isCoachAdmin) return;
+    setDraftSplitOrderKeys((prev) => {
+      if (fromIdx < 0 || toIdx < 0 || fromIdx >= prev.length || toIdx >= prev.length || fromIdx === toIdx) {
+        return prev;
+      }
+      const next = [...prev];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      return next;
+    });
+  };
+
+  const handleSaveSplitOrder = async () => {
+    if (!isCoachAdmin || draftSplitOrderKeys.length === 0) return;
+    setIsSavingSplitOrder(true);
+    try {
+      await saveExerciseOrderOverrides([
+        {
+          id: activeSplitOverrideId,
+          scope: 'split_workout',
+          trackId: 'split_library',
+          weekNumber: 0,
+          dayInWeek: 0,
+          workoutId: rawActiveSplitWorkout.id,
+          exerciseOrder: [...draftSplitOrderKeys],
+          isActive: true,
+          updatedAt: new Date().toISOString(),
+        },
+      ]);
+      setIsReorderingSplit(false);
+      setDraftSplitOrderKeys([]);
+      setSplitOrderNotice('Saved exercise order for this workout.');
+      setTimeout(() => setSplitOrderNotice(null), 3500);
+    } catch (err) {
+      console.warn('[AISingleDayWorkout] Failed to save split exercise order:', err);
+    } finally {
+      setIsSavingSplitOrder(false);
+    }
+  };
+
+  const handleResetSplitOrder = async () => {
+    if (!isCoachAdmin) return;
+    setIsSavingSplitOrder(true);
+    try {
+      await deleteExerciseOrderOverride(activeSplitOverrideId);
+      setIsReorderingSplit(false);
+      setDraftSplitOrderKeys([]);
+      setSplitOrderNotice('Restored default PDF order.');
+      setTimeout(() => setSplitOrderNotice(null), 3500);
+    } catch (err) {
+      console.warn('[AISingleDayWorkout] Failed to reset split exercise order:', err);
+    } finally {
+      setIsSavingSplitOrder(false);
+    }
+  };
 
   const handleStartSplitWorkoutNow = () => {
     const program = buildWorkoutProgramFromBodypartSplit(activeSplitWorkout, includeSplitConditioning);
@@ -723,15 +848,90 @@ export const AISingleDayWorkoutModal: React.FC<AISingleDayWorkoutModalProps> = (
                     </h3>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleStartSplitWorkoutNow}
-                    className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#090b0d] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shrink-0 shadow-md"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>Start Session</span>
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {isCoachAdmin && activeSplitWorkout.exercises.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          isReorderingSplit
+                            ? setIsReorderingSplit(false)
+                            : handleEnterSplitReorder()
+                        }
+                        className={`px-3 py-2.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                          isReorderingSplit
+                            ? 'bg-amber-400/20 border-amber-400 text-amber-200'
+                            : 'bg-[#090b0d] border-amber-500/40 hover:border-amber-400 text-amber-300'
+                        }`}
+                        title="Coach-only: Reorder exercises to match the PDF"
+                      >
+                        <ArrowUpDown className="w-3.5 h-3.5" />
+                        <span>{isReorderingSplit ? 'Done' : 'Reorder'}</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleStartSplitWorkoutNow}
+                      className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#090b0d] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shrink-0 shadow-md"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                      <span>Start Session</span>
+                    </button>
+                  </div>
                 </div>
+
+                {splitOrderNotice && (
+                  <div className="px-4 sm:px-5 py-2 bg-emerald-950/60 border-b border-emerald-500/30 text-xs text-emerald-300 flex items-center gap-2">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>{splitOrderNotice}</span>
+                  </div>
+                )}
+
+                {isCoachAdmin && isReorderingSplit && (
+                  <div className="px-4 sm:px-5 py-2.5 bg-amber-500/10 border-b border-amber-500/30 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                      <ArrowUpDown className="w-3.5 h-3.5" />
+                      <span>Coach Exercise Order Editor · Drag rows or tap ↑ / ↓</span>
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {activeSplitOverride && (
+                        <button
+                          type="button"
+                          onClick={handleResetSplitOrder}
+                          disabled={isSavingSplitOrder}
+                          className="px-2.5 py-1 rounded-lg border border-zinc-600 hover:border-zinc-400 text-zinc-300 hover:text-white text-xs font-medium flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Reset</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsReorderingSplit(false);
+                          setDraftSplitOrderKeys([]);
+                        }}
+                        disabled={isSavingSplitOrder}
+                        className="px-2.5 py-1 rounded-lg border border-zinc-700 bg-[#090b0d] text-zinc-300 hover:text-white text-xs font-medium cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSaveSplitOrder}
+                        disabled={isSavingSplitOrder}
+                        className="px-3.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#090b0d] text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      >
+                        {isSavingSplitOrder ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Check className="w-3 h-3" />
+                        )}
+                        <span>Save Order</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Mandatory DIME Warm-Up (With Skip Option) */}
                 <DimeWarmupBlock
@@ -781,13 +981,90 @@ export const AISingleDayWorkoutModal: React.FC<AISingleDayWorkoutModalProps> = (
                     <div className="col-span-2 text-right">Rest</div>
                   </div>
 
-                  {activeSplitWorkout.exercises.map((ex, idx) => {
-                    const warmupKey = `${activeSplitWorkout.id}-ex-${idx}`;
+                  {splitDisplayEntries.map(({ item: ex, orderKey }, idx) => {
+                    const warmupKey = `${activeSplitWorkout.id}-ex-${orderKey}`;
                     const showCompoundWarmup = isCompoundMovement(ex.name);
                     const isWarmupExpanded = expandedSplitWarmupKey === warmupKey;
+                    const canReorderRow = isCoachAdmin && isReorderingSplit;
+                    const isDraggingRow = draggedSplitKey === orderKey;
+                    const isDragTargetRow =
+                      dragOverSplitKey === orderKey && draggedSplitKey !== orderKey;
 
                     return (
-                      <div key={warmupKey} className="px-4 sm:px-5 py-3.5 hover:bg-zinc-900/30 transition-colors">
+                      <div
+                        key={warmupKey}
+                        draggable={canReorderRow}
+                        onDragStart={(e) => {
+                          if (!canReorderRow) return;
+                          setDraggedSplitKey(orderKey);
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/plain', orderKey);
+                        }}
+                        onDragOver={(e) => {
+                          if (!canReorderRow) return;
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          if (dragOverSplitKey !== orderKey) {
+                            setDragOverSplitKey(orderKey);
+                          }
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverSplitKey === orderKey) {
+                            setDragOverSplitKey(null);
+                          }
+                        }}
+                        onDrop={(e) => {
+                          if (!canReorderRow) return;
+                          e.preventDefault();
+                          const sourceKey = draggedSplitKey || e.dataTransfer.getData('text/plain');
+                          const fromIdx = draftSplitOrderKeys.indexOf(sourceKey);
+                          const toIdx = draftSplitOrderKeys.indexOf(orderKey);
+                          if (fromIdx !== -1 && toIdx !== -1 && fromIdx !== toIdx) {
+                            handleMoveDraftSplitExercise(fromIdx, toIdx);
+                          }
+                          setDraggedSplitKey(null);
+                          setDragOverSplitKey(null);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedSplitKey(null);
+                          setDragOverSplitKey(null);
+                        }}
+                        className={`px-4 sm:px-5 py-3.5 transition-colors ${
+                          canReorderRow ? 'cursor-grab active:cursor-grabbing' : 'hover:bg-zinc-900/30'
+                        } ${isDraggingRow ? 'opacity-50 bg-amber-400/10' : ''} ${
+                          isDragTargetRow ? 'border-t-2 border-t-amber-400 bg-amber-400/5' : ''
+                        }`}
+                      >
+                        {canReorderRow && (
+                          <div className="mb-2 flex items-center justify-between gap-2 pb-1.5 border-b border-zinc-800/60">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-amber-300">
+                              <GripVertical className="w-3.5 h-3.5 text-amber-400" />
+                              <span>Position {idx + 1}</span>
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleMoveDraftSplitExercise(idx, idx - 1)}
+                                disabled={idx === 0}
+                                aria-label={`Move ${ex.name} up`}
+                                className="px-2 py-1 rounded bg-[#090b0d] border border-amber-500/40 hover:bg-amber-400 hover:text-[#090b0d] text-amber-300 disabled:opacity-25 disabled:cursor-not-allowed flex items-center gap-1 text-[11px] font-semibold cursor-pointer"
+                              >
+                                <ArrowUp className="w-3 h-3" />
+                                <span>Up</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleMoveDraftSplitExercise(idx, idx + 1)}
+                                disabled={idx === splitDisplayEntries.length - 1}
+                                aria-label={`Move ${ex.name} down`}
+                                className="px-2 py-1 rounded bg-[#090b0d] border border-amber-500/40 hover:bg-amber-400 hover:text-[#090b0d] text-amber-300 disabled:opacity-25 disabled:cursor-not-allowed flex items-center gap-1 text-[11px] font-semibold cursor-pointer"
+                              >
+                                <ArrowDown className="w-3 h-3" />
+                                <span>Down</span>
+                              </button>
+                            </div>
+                          </div>
+                        )}
                         {ex.format === 'superset' && ex.supersetMovements ? (
                           <div className="space-y-2.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -855,7 +1132,7 @@ export const AISingleDayWorkoutModal: React.FC<AISingleDayWorkoutModalProps> = (
                             <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                               <div className="sm:col-span-6 flex items-start gap-2">
                                 <span className="font-mono font-bold text-amber-400 text-xs mt-0.5 shrink-0">
-                                  {ex.numberLabel}
+                                  {idx + 1}.
                                 </span>
                                 <div className="min-w-0">
                                   <div className="flex flex-wrap items-center gap-2">

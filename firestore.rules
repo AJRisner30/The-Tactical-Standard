@@ -407,6 +407,43 @@ service cloud.firestore {
     }
 
     // ----------------------------------------------------
+    // Coach-Only Exercise Order Overrides (`exerciseOrderOverrides`)
+    // Reads: Any signed-in athlete can read active overrides (no PII stored).
+    // Writes: Strictly Coach Aryan Risner (isAdmin()) only.
+    // ----------------------------------------------------
+    function isValidExerciseOrderOverride(data) {
+      return data.keys().hasAll(['id', 'scope', 'trackId', 'weekNumber', 'dayInWeek', 'exerciseOrder', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'scope', 'trackId', 'weekNumber', 'dayInWeek', 'workoutId', 'exerciseOrder', 'isActive', 'updatedAt']) &&
+        data.id is string && isValidId(data.id) &&
+        data.scope in ['program_day', 'split_workout'] &&
+        data.trackId is string && data.trackId.size() > 0 && data.trackId.size() <= 100 &&
+        data.trackId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.weekNumber is number && data.weekNumber >= 0 && data.weekNumber <= 104 &&
+        data.dayInWeek is number && data.dayInWeek >= 0 && data.dayInWeek <= 7 &&
+        (!('workoutId' in data) || data.workoutId == null || (data.workoutId is string && data.workoutId.size() <= 128 && data.workoutId.matches('^[a-zA-Z0-9_\\-]+$'))) &&
+        data.exerciseOrder is list && data.exerciseOrder.size() > 0 && data.exerciseOrder.size() <= 60 &&
+        data.exerciseOrder[0] is string && data.exerciseOrder[0].size() > 0 && data.exerciseOrder[0].size() <= 120 &&
+        data.isActive is bool &&
+        data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 100;
+    }
+
+    match /exerciseOrderOverrides/{overrideId} {
+      allow get, list: if isSignedIn() && (resource.data.isActive == true || isAdmin());
+      allow create: if isAdmin() && isValidId(overrideId) &&
+        isValidExerciseOrderOverride(incoming()) &&
+        incoming().id == overrideId;
+      allow update: if isAdmin() && isValidId(overrideId) &&
+        isValidExerciseOrderOverride(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().scope == existing().scope &&
+        incoming().trackId == existing().trackId &&
+        incoming().weekNumber == existing().weekNumber &&
+        incoming().dayInWeek == existing().dayInWeek &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['exerciseOrder', 'isActive', 'updatedAt', 'workoutId']);
+      allow delete: if isAdmin() && isValidId(overrideId);
+    }
+
+    // ----------------------------------------------------
     // Admin Directory
     // ----------------------------------------------------
     match /admins/{adminId} {

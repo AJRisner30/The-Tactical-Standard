@@ -21,6 +21,10 @@ import {
   Pencil,
   X,
   Share2,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  GripVertical,
 } from 'lucide-react';
 import {
   TrackId,
@@ -70,6 +74,16 @@ import {
 } from './DimeWarmupBlock';
 import { WorkoutShareModal } from './WorkoutShareModal';
 import { ShareableWorkout, plannedSessionToShareable } from '../utils/workoutSocialShare';
+import {
+  ExerciseOrderOverride,
+  buildProgramDayOverrideId,
+  buildExerciseOrderEntries,
+  applyExerciseOrderOverride,
+  applyOrderKeySequence,
+  subscribeToExerciseOrderOverrides,
+  saveExerciseOrderOverrides,
+  deleteExerciseOrderOverride,
+} from '../utils/exerciseOrderOverrides';
 
 export interface DashboardViewProps {
   userId?: string;
@@ -222,6 +236,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [flexError, setFlexError] = useState<string | null>(null);
   const [activeFlexAdaptation, setActiveFlexAdaptation] = useState<FlexBlockAdaptationResult | null>(null);
 
+  // Coach-only exercise order overrides (synced live from Firestore for all athletes; editable strictly by Coach AJ)
+  const [orderOverrides, setOrderOverrides] = useState<Record<string, ExerciseOrderOverride>>({});
+  const [isReorderingExercises, setIsReorderingExercises] = useState<boolean>(false);
+  const [draftOrderKeys, setDraftOrderKeys] = useState<string[]>([]);
+  const [applyToMatchingWeeks, setApplyToMatchingWeeks] = useState<boolean>(true);
+  const [draggedOrderKey, setDraggedOrderKey] = useState<string | null>(null);
+  const [dragOverOrderKey, setDragOverOrderKey] = useState<string | null>(null);
+  const [isSavingOrder, setIsSavingOrder] = useState<boolean>(false);
+
+  useEffect(() => {
+    const unsub = subscribeToExerciseOrderOverrides((overrides) => {
+      setOrderOverrides(overrides);
+    });
+    return () => unsub();
+  }, [effectiveUserId]);
+
   // Close overflow menu on outside click or Escape
   useEffect(() => {
     if (!isMoreMenuOpen) return;
@@ -320,7 +350,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     programState.sequential_day_index,
   ]);
 
-  const transformed = useMemo(
+  const rawTransformed = useMemo(
     () =>
       transformRealProgramDay(
         displayedTrack,
@@ -340,7 +370,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     ]
   );
 
-  const weekSessions = useMemo(
+  const currentDayOverrideId = buildProgramDayOverrideId(
+    displayedTrack.id,
+    currentWeekNumber,
+    currentDayInWeek
+  );
+  const activeDayOverride = orderOverrides[currentDayOverrideId];
+
+  const transformed = useMemo<TransformedWorkoutSession>(() => {
+    const orderedExercises = applyExerciseOrderOverride<TransformedExercise>(
+      rawTransformed.exercises,
+      activeDayOverride,
+      (ex: TransformedExercise) => ex.originalName || ex.name
+    );
+    return {
+      ...rawTransformed,
+      exercises: orderedExercises,
+    };
+  }, [rawTransformed, activeDayOverride]);
+
+  const rawWeekSessions = useMemo(
     () =>
       transformRealProgramWeek(
         displayedTrack,
@@ -351,6 +400,173 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       ),
     [displayedTrack, currentWeekNumber, programState, globalBenchmarks, operationalCondition]
   );
+
+  const weekSessions = useMemo<TransformedWorkoutSession[]>(
+    () =>
+      rawWeekSessions.map((daySess) => {
+        const dayOverride =
+          orderOverrides[
+            buildProgramDayOverrideId(displayedTrack.id, daySess.weekNumber, daySess.dayInWeek)
+          ];
+        if (!dayOverride) return daySess;
+        return {
+          ...daySess,
+          exercises: applyExerciseOrderOverride<TransformedExercise>(
+            daySess.exercises,
+            dayOverride,
+            (ex: TransformedExercise) => ex.originalName || ex.name
+          ),
+        };
+      }),
+    [rawWeekSessions, orderOverrides, displayedTrack.id]
+  );
+
+  // Exit reorder mode cleanly if track, week, day, or view mode changes
+  useEffect(() => {
+    setIsReorderingExercises(false);
+    setDraftOrderKeys([]);
+    setDraggedOrderKey(null);
+    setDragOverOrderKey(null);
+  }, [displayedTrack.id, currentWeekNumber, currentDayInWeek, viewMode]);
+
+  // Identify other weeks in this track whose same day has the exact same set of canonical exercises
+  const matchingDayWeeks = useMemo(() => {
+    if (!isMasterExempt || !isReorderingExercises || displayedTrack.totalWeeks <= 1) {
+      return [currentWeekNumber];
+    }
+    const baseKeySet = new Set(
+      buildExerciseOrderEntries<TransformedExercise>(
+        transformed.exercises,
+        (ex: TransformedExercise) => ex.originalName || ex.name
+      ).map((e) => e.orderKey)
+    );
+    if (baseKeySet.size <= 1) return [currentWeekNumber];
+
+    const matched: number[] = [];
+    for (let wk = 1; wk <= displayedTrack.totalWeeks; wk++) {
+      if (wk === currentWeekNumber) {
+        matched.push(wk);
+        continue;
+      }
+      const candidate = transformRealProgramDay(
+        displayedTrack,
+        wk,
+        currentDayInWeek,
+        programState,
+        globalBenchmarks,
+        operationalCondition
+      );
+      if (candidate.isRestDay || candidate.exercises.length !== baseKeySet.size) continue;
+      const candKeys = buildExerciseOrderEntries<TransformedExercise>(
+        candidate.exercises,
+        (ex: TransformedExercise) => ex.originalName || ex.name
+      ).map((e) => e.orderKey);
+      if (candKeys.every((k) => baseKeySet.has(k))) {
+        matched.push(wk);
+      }
+    }
+    return matched;
+  }, [
+    isMasterExempt,
+    isReorderingExercises,
+    displayedTrack,
+    currentWeekNumber,
+    currentDayInWeek,
+    transformed.exercises,
+    programState,
+    globalBenchmarks,
+    operationalCondition,
+  ]);
+
+  const orderedDisplayEntries = useMemo(() => {
+    if (isMasterExempt && isReorderingExercises && draftOrderKeys.length > 0) {
+      return applyOrderKeySequence<TransformedExercise>(
+        transformed.exercises,
+        draftOrderKeys,
+        (ex: TransformedExercise) => ex.originalName || ex.name
+      );
+    }
+    return buildExerciseOrderEntries<TransformedExercise>(
+      transformed.exercises,
+      (ex: TransformedExercise) => ex.originalName || ex.name
+    );
+  }, [isMasterExempt, isReorderingExercises, draftOrderKeys, transformed.exercises]);
+
+  const handleEnterReorderMode = () => {
+    if (!isMasterExempt || transformed.isRestDay || transformed.exercises.length <= 1) return;
+    const keys = buildExerciseOrderEntries<TransformedExercise>(
+      transformed.exercises,
+      (ex: TransformedExercise) => ex.originalName || ex.name
+    ).map((e) => e.orderKey);
+    setDraftOrderKeys(keys);
+    setApplyToMatchingWeeks(true);
+    setIsReorderingExercises(true);
+    setExpandedWarmupId(null);
+    setEditingBenchmarkMovementId(null);
+  };
+
+  const handleMoveDraftExercise = (fromIdx: number, toIdx: number) => {
+    if (!isMasterExempt) return;
+    setDraftOrderKeys((prev) => {
+      if (fromIdx < 0 || toIdx < 0 || fromIdx >= prev.length || toIdx >= prev.length || fromIdx === toIdx) {
+        return prev;
+      }
+      const next = [...prev];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      return next;
+    });
+  };
+
+  const handleSaveReorderedExercises = async () => {
+    if (!isMasterExempt || draftOrderKeys.length === 0) return;
+    setIsSavingOrder(true);
+    try {
+      const targetWeeks =
+        applyToMatchingWeeks && matchingDayWeeks.length > 1
+          ? matchingDayWeeks
+          : [currentWeekNumber];
+      const nowIso = new Date().toISOString();
+      const payloads: ExerciseOrderOverride[] = targetWeeks.map((wk) => ({
+        id: buildProgramDayOverrideId(displayedTrack.id, wk, currentDayInWeek),
+        scope: 'program_day',
+        trackId: displayedTrack.id,
+        weekNumber: wk,
+        dayInWeek: currentDayInWeek,
+        exerciseOrder: [...draftOrderKeys],
+        isActive: true,
+        updatedAt: nowIso,
+      }));
+      await saveExerciseOrderOverrides(payloads);
+      setIsReorderingExercises(false);
+      setDraftOrderKeys([]);
+      showTransientNotice(
+        targetWeeks.length > 1
+          ? `Saved exercise order for Day ${currentDayInWeek} across ${targetWeeks.length} matching weeks.`
+          : `Saved exercise order for Week ${currentWeekNumber} Day ${currentDayInWeek}.`
+      );
+    } catch (err) {
+      console.warn('[DashboardView] Failed to save exercise order:', err);
+      showTransientNotice('Could not save exercise order to cloud. Please verify Coach sign-in.');
+    } finally {
+      setIsSavingOrder(false);
+    }
+  };
+
+  const handleResetDayExerciseOrder = async () => {
+    if (!isMasterExempt) return;
+    setIsSavingOrder(true);
+    try {
+      await deleteExerciseOrderOverride(currentDayOverrideId);
+      setIsReorderingExercises(false);
+      setDraftOrderKeys([]);
+      showTransientNotice(`Restored default exercise order for Week ${currentWeekNumber} Day ${currentDayInWeek}.`);
+    } catch (err) {
+      console.warn('[DashboardView] Failed to reset exercise order:', err);
+    } finally {
+      setIsSavingOrder(false);
+    }
+  };
 
   const weekOptions = useMemo(() => {
     const items: Array<{ week: number; label: string }> = [];
@@ -1121,6 +1337,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </button>
                 )}
 
+                {isMasterExempt &&
+                  !transformed.isRestDay &&
+                  !activeFlexAdaptation &&
+                  transformed.exercises.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        isReorderingExercises
+                          ? setIsReorderingExercises(false)
+                          : handleEnterReorderMode()
+                      }
+                      className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                        isReorderingExercises
+                          ? 'border-amber-400 bg-amber-400/20 text-amber-200'
+                          : 'border-amber-500/40 bg-[#0B0E14] hover:border-amber-400 text-amber-300'
+                      }`}
+                      title="Coach-only: Reorder exercises to match the PDF"
+                    >
+                      <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
+                      <span>{isReorderingExercises ? 'Done Reordering' : 'Reorder'}</span>
+                    </button>
+                  )}
+
                 {/* Contextual More Menu (Adapt Program, Single-Day, Matcher, Rules, Cues) */}
                 <div ref={moreMenuRef} className="relative">
                   <button
@@ -1422,6 +1661,68 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     />
                   );
                 })()}
+                {isMasterExempt && isReorderingExercises && !activeFlexAdaptation && (
+                  <div className="px-4 sm:px-6 py-3 bg-amber-500/10 border-b border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
+                        <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
+                        <span>Coach Exercise Order Editor · Drag rows or tap ↑ / ↓</span>
+                      </div>
+                      {matchingDayWeeks.length > 1 && (
+                        <label className="inline-flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={applyToMatchingWeeks}
+                            onChange={(e) => setApplyToMatchingWeeks(e.target.checked)}
+                            className="rounded border-amber-400/60 bg-[#0B0E14] text-amber-400 focus:ring-amber-400"
+                          />
+                          <span>
+                            Apply this order to all {matchingDayWeeks.length} matching Day {currentDayInWeek} weeks (Wks {matchingDayWeeks[0]}–{matchingDayWeeks[matchingDayWeeks.length - 1]})
+                          </span>
+                        </label>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {activeDayOverride && (
+                        <button
+                          type="button"
+                          onClick={handleResetDayExerciseOrder}
+                          disabled={isSavingOrder}
+                          className="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-600 hover:border-slate-400 text-slate-300 hover:text-white text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Reset Default</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsReorderingExercises(false);
+                          setDraftOrderKeys([]);
+                        }}
+                        disabled={isSavingOrder}
+                        className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[#262F40] bg-[#0B0E14] hover:border-slate-500 text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSaveReorderedExercises}
+                        disabled={isSavingOrder}
+                        className="min-h-[36px] px-4 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#0B0E14] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        {isSavingOrder ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Check className="w-3.5 h-3.5" />
+                        )}
+                        <span>Save Order</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div className="divide-y divide-[#1E2635]">
                   {activeFlexAdaptation
                     ? activeFlexAdaptation.exercises.map((fx, idx) => {
@@ -1515,7 +1816,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           </div>
                         );
                       })
-                    : transformed.exercises.map((ex, idx) => {
+                    : orderedDisplayEntries.map(({ item: ex, orderKey }, idx) => {
                         const isEditing = editingBenchmarkMovementId === ex.movement_id;
                         const isSuperset =
                           ex.format === 'superset' &&
@@ -1523,6 +1824,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           ex.supersetExercises.length > 0;
                         const supersetLetter = String.fromCharCode(65 + idx);
                         const isNoteExpanded = Boolean(expandedNotes[ex.id]);
+                        const canReorderRow = isMasterExempt && isReorderingExercises;
+                        const isDraggingRow = draggedOrderKey === orderKey;
+                        const isDragTargetRow =
+                          dragOverOrderKey === orderKey && draggedOrderKey !== orderKey;
 
                         const metaParts = [
                           ex.muscleGroup,
@@ -1534,12 +1839,87 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
                         return (
                           <div
-                            key={ex.id}
-                            className="px-4 sm:px-6 py-4 flex flex-col gap-3 hover:bg-[#151B26]/60 transition-colors"
+                            key={`${ex.id}-${orderKey}`}
+                            draggable={canReorderRow}
+                            onDragStart={(e) => {
+                              if (!canReorderRow) return;
+                              setDraggedOrderKey(orderKey);
+                              e.dataTransfer.effectAllowed = 'move';
+                              e.dataTransfer.setData('text/plain', orderKey);
+                            }}
+                            onDragOver={(e) => {
+                              if (!canReorderRow) return;
+                              e.preventDefault();
+                              e.dataTransfer.dropEffect = 'move';
+                              if (dragOverOrderKey !== orderKey) {
+                                setDragOverOrderKey(orderKey);
+                              }
+                            }}
+                            onDragLeave={() => {
+                              if (dragOverOrderKey === orderKey) {
+                                setDragOverOrderKey(null);
+                              }
+                            }}
+                            onDrop={(e) => {
+                              if (!canReorderRow) return;
+                              e.preventDefault();
+                              const sourceKey = draggedOrderKey || e.dataTransfer.getData('text/plain');
+                              const fromIdx = draftOrderKeys.indexOf(sourceKey);
+                              const toIdx = draftOrderKeys.indexOf(orderKey);
+                              if (fromIdx !== -1 && toIdx !== -1 && fromIdx !== toIdx) {
+                                handleMoveDraftExercise(fromIdx, toIdx);
+                              }
+                              setDraggedOrderKey(null);
+                              setDragOverOrderKey(null);
+                            }}
+                            onDragEnd={() => {
+                              setDraggedOrderKey(null);
+                              setDragOverOrderKey(null);
+                            }}
+                            className={`px-4 sm:px-6 py-4 flex flex-col gap-3 transition-colors ${
+                              canReorderRow ? 'cursor-grab active:cursor-grabbing' : 'hover:bg-[#151B26]/60'
+                            } ${isDraggingRow ? 'opacity-50 bg-amber-400/10' : ''} ${
+                              isDragTargetRow ? 'border-t-2 border-t-amber-400 bg-amber-400/5' : ''
+                            }`}
                           >
                             <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
-                              {/* Left: Index, Movement Title/Superset, Clean 1-line Meta & Expandable Note */}
-                              <div className="min-w-0 flex-1 space-y-1">
+                              {/* Left: Optional Coach Reorder Controls + Index, Movement Title/Superset, Clean 1-line Meta & Expandable Note */}
+                              <div className="min-w-0 flex-1 flex items-start gap-3">
+                                {canReorderRow && (
+                                  <div className="flex items-center gap-1 pt-0.5 shrink-0">
+                                    <span
+                                      className="text-amber-400/70 p-1 cursor-grab"
+                                      title="Drag to reorder"
+                                      aria-hidden="true"
+                                    >
+                                      <GripVertical className="w-4 h-4" />
+                                    </span>
+                                    <div className="flex flex-col gap-1">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleMoveDraftExercise(idx, idx - 1)}
+                                        disabled={idx === 0}
+                                        aria-label={`Move ${ex.name} up`}
+                                        title="Move up"
+                                        className="w-7 h-6 rounded-md bg-[#0B0E14] border border-amber-500/40 hover:bg-amber-400 hover:text-[#0B0E14] text-amber-300 disabled:opacity-25 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+                                      >
+                                        <ArrowUp className="w-3.5 h-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleMoveDraftExercise(idx, idx + 1)}
+                                        disabled={idx === orderedDisplayEntries.length - 1}
+                                        aria-label={`Move ${ex.name} down`}
+                                        title="Move down"
+                                        className="w-7 h-6 rounded-md bg-[#0B0E14] border border-amber-500/40 hover:bg-amber-400 hover:text-[#0B0E14] text-amber-300 disabled:opacity-25 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+                                      >
+                                        <ArrowDown className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+
+                                <div className="min-w-0 flex-1 space-y-1">
                                 {isSuperset && ex.supersetExercises ? (
                                   <div className="space-y-1">
                                     <div className="flex items-center gap-2 text-xs text-amber-400 font-mono">
@@ -1607,6 +1987,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                     </button>
                                   </div>
                                 )}
+                                </div>
                               </div>
 
                               {/* Right: Tabular Prescription + Target Load + PR */}
