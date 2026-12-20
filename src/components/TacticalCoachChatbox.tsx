@@ -7,6 +7,8 @@ import {
   Loader2,
   ShieldCheck,
   ChevronDown,
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 
 export interface CoachChatMessage {
@@ -14,38 +16,167 @@ export interface CoachChatMessage {
   role: 'user' | 'model';
   text: string;
   timestamp: string;
+  isError?: boolean;
+  retryPrompt?: string;
 }
 
 export interface TacticalCoachChatContext {
   activeProgramTitle?: string;
+  activeProgramWeek?: number;
+  activeProgramDay?: number;
   volumeTier?: string;
   constraintMode?: string;
   operationalCondition?: string;
   sessionTitle?: string;
   exercises?: string[];
   readinessScore?: number;
+  athlete?: {
+    name?: string;
+    experienceLevel?: string;
+    primaryGoal?: string;
+    weightLbs?: number;
+    restingHr?: number;
+    maxHr?: number;
+    notes?: string;
+  };
+  questionnaire?: {
+    fitnessTier?: string;
+    liftingExperience?: string;
+    weeklyDays?: number;
+    equipmentAccess?: string;
+    pushUpScore?: string;
+    pullUpScore?: string;
+    aerobicScore?: string;
+    injuryConstraints?: string;
+    primaryGoalCategory?: string;
+  };
+  readiness?: {
+    overallScore: number;
+    tier?: string;
+    recoveryScore?: number;
+    workoutCompletionScore?: number;
+    workoutsCompleted7d?: number;
+    targetWorkoutsPerWeek?: number;
+    workoutStreak?: number;
+    hoursOfSleep?: number;
+    muscleSoreness?: number;
+    shiftStress?: number;
+    coachAdvisory?: string;
+  };
+  personalRecords?: Array<{
+    exerciseName: string;
+    maxWeightLbs: number;
+    repsAtMax: number;
+    estimated1RM: number;
+    date: string;
+  }>;
+  recentWorkouts?: Array<{
+    date: string;
+    title: string;
+    durationMinutes: number;
+    totalVolumeLbs: number;
+    totalSetsCompleted: number;
+    notes?: string;
+    topExercises: string[];
+  }>;
+  latestPtTest?: {
+    testType: string;
+    standard: string;
+    date: string;
+    totalScore: number;
+    maxScore: number;
+    passed: boolean;
+    weakestEvent?: string;
+    events: Array<{
+      label: string;
+      rawDisplay: string;
+      points: number;
+      passed: boolean;
+    }>;
+  };
+  recentRucks?: Array<{
+    date: string;
+    distanceMiles: number;
+    weightLbs: number;
+    paceMinPerMile: number;
+  }>;
 }
 
 interface TacticalCoachChatboxProps {
   context?: TacticalCoachChatContext;
 }
 
-const STORAGE_KEY = 'rpa_tactical_coach_chat_v2';
+const STORAGE_KEY = 'rpa_tactical_coach_chat_v3';
 
-const INITIAL_WELCOME_MESSAGE: CoachChatMessage = {
-  id: 'welcome-msg',
-  role: 'model',
-  text: 'Welcome to the 24/7 Coaching Desk. Ask me any question—whether it is about nutrition & macros, lifting technique, running & rucking, sleep & recovery, warm-up ramps, volume & RPE, or anything else you need answered right now.',
-  timestamp: new Date().toISOString(),
-};
+function buildWelcomeMessage(context?: TacticalCoachChatContext): CoachChatMessage {
+  const firstName =
+    context?.athlete?.name && context.athlete.name !== 'Tactical Athlete'
+      ? context.athlete.name.split(' ')[0]
+      : '';
+  const greeting = firstName ? `Hey ${firstName} — ` : '';
 
-const QUICK_COACH_PROMPTS = [
-  'How much protein and calories should I eat daily?',
-  'How do I warm up for a 225 lb compound lift?',
-  'How do I improve my 2-mile run and ruck pace?',
-  'What can I swap if my knee or shoulder is sore?',
-  'How does RPE 8 and progressive overload work?',
-];
+  const syncedItems: string[] = [];
+  if (context?.activeProgramTitle) syncedItems.push(context.activeProgramTitle);
+  if (typeof context?.readiness?.overallScore === 'number') {
+    syncedItems.push(`readiness (${context.readiness.overallScore}/100)`);
+  }
+  if (context?.recentWorkouts && context.recentWorkouts.length > 0) {
+    syncedItems.push(`${context.recentWorkouts.length} recent sessions`);
+  }
+  if (context?.latestPtTest) {
+    syncedItems.push(`your latest ${context.latestPtTest.testType.toUpperCase()} score`);
+  }
+
+  const syncLine =
+    syncedItems.length > 0
+      ? `I have your live profile synced (${syncedItems.join(', ')}), so ask me anything—custom adjustments, lift weights, nutrition/macros, AFT strategy, injury swaps, or any question on your mind.`
+      : 'Ask me any custom question—program tweaks, lift technique, warm-up ramps, nutrition & macros, running/rucking pacing, injury swaps, recovery, or anything else you need answered right now.';
+
+  return {
+    id: 'welcome-msg',
+    role: 'model',
+    text: `${greeting}${syncLine}`,
+    timestamp: new Date().toISOString(),
+  };
+}
+
+function buildQuickPrompts(context?: TacticalCoachChatContext): string[] {
+  const prompts: string[] = [];
+  if (context?.recentWorkouts && context.recentWorkouts.length > 0) {
+    prompts.push('Review my recent workouts & readiness — what should I adjust this week?');
+  } else {
+    prompts.push('How should I set my starting weights and RPE for my active program?');
+  }
+
+  if (context?.latestPtTest?.weakestEvent) {
+    prompts.push(`How do I bring up my ${context.latestPtTest.weakestEvent} score?`);
+  } else {
+    prompts.push('Calculate my daily protein and calories for my goal');
+  }
+
+  if (context?.questionnaire?.injuryConstraints) {
+    prompts.push('What movement swaps fit my current limitations?');
+  } else {
+    prompts.push('Build a warm-up ramp for my next heavy compound lift');
+  }
+
+  prompts.push('How do I improve my 2-mile run without losing strength?');
+  return prompts;
+}
+
+function renderInlineBold(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, pIdx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={pIdx} className="font-semibold text-white">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <React.Fragment key={pIdx}>{part}</React.Fragment>;
+  });
+}
 
 function renderFormattedText(rawText: string) {
   const lines = (rawText || '').split('\n');
@@ -54,32 +185,46 @@ function renderFormattedText(rawText: string) {
     if (!trimmed) {
       return <div key={lineIdx} className="h-1.5" />;
     }
+
+    // Markdown horizontal rules (---)
+    if (/^-{3,}$/.test(trimmed)) {
+      return <hr key={lineIdx} className="border-[#1E2635] my-1.5" />;
+    }
+
+    // Markdown headings (### Heading)
+    const headingMatch = trimmed.match(/^#{1,3}\s+(.+)$/);
+    if (headingMatch) {
+      return (
+        <p key={lineIdx} className="font-bold text-amber-300 text-[12px] pt-1">
+          {renderInlineBold(headingMatch[1])}
+        </p>
+      );
+    }
+
+    // Bullet lists
     const isBullet = /^[-*•]\s+/.test(trimmed);
-    const content = isBullet ? trimmed.replace(/^[-*•]\s+/, '') : line;
-
-    // Parse **bold** segments safely without innerHTML
-    const parts = content.split(/(\*\*[^*]+\*\*)/g);
-    const renderedParts = parts.map((part, pIdx) => {
-      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-        return (
-          <strong key={pIdx} className="font-semibold text-white">
-            {part.slice(2, -2)}
-          </strong>
-        );
-      }
-      return <React.Fragment key={pIdx}>{part}</React.Fragment>;
-    });
-
     if (isBullet) {
+      const content = trimmed.replace(/^[-*•]\s+/, '');
       return (
         <div key={lineIdx} className="flex items-start gap-1.5 pl-1">
           <span className="text-amber-400 font-bold select-none">•</span>
-          <span className="flex-1">{renderedParts}</span>
+          <span className="flex-1">{renderInlineBold(content)}</span>
         </div>
       );
     }
 
-    return <p key={lineIdx}>{renderedParts}</p>;
+    // Numbered lists
+    const numMatch = trimmed.match(/^(\d+\.)\s+(.+)$/);
+    if (numMatch) {
+      return (
+        <div key={lineIdx} className="flex items-start gap-1.5 pl-1">
+          <span className="text-amber-400 font-semibold select-none shrink-0">{numMatch[1]}</span>
+          <span className="flex-1">{renderInlineBold(numMatch[2])}</span>
+        </div>
+      );
+    }
+
+    return <p key={lineIdx}>{renderInlineBold(line)}</p>;
   });
 }
 
@@ -95,15 +240,34 @@ export const TacticalCoachChatbox: React.FC<TacticalCoachChatboxProps> = ({ cont
         }
       }
     } catch {}
-    return [INITIAL_WELCOME_MESSAGE];
+    return [buildWelcomeMessage(context)];
   });
   const [input, setInput] = useState<string>('');
   const [isSending, setIsSending] = useState<boolean>(false);
   const scrollEndRef = useRef<HTMLDivElement>(null);
 
+  // Keep welcome message fresh if user hasn't sent any questions yet
+  useEffect(() => {
+    setMessages((prev) => {
+      if (prev.length === 1 && prev[0].id === 'welcome-msg') {
+        return [buildWelcomeMessage(context)];
+      }
+      return prev;
+    });
+  }, [
+    context?.athlete?.name,
+    context?.activeProgramTitle,
+    context?.readiness?.overallScore,
+    context?.recentWorkouts?.length,
+    context?.latestPtTest?.date,
+  ]);
+
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-30)));
+      const persistable = messages.filter((m) => !m.isError).slice(-30);
+      if (persistable.length > 0) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(persistable));
+      }
     } catch {}
   }, [messages]);
 
@@ -113,32 +277,49 @@ export const TacticalCoachChatbox: React.FC<TacticalCoachChatboxProps> = ({ cont
     }
   }, [messages, isOpen, isSending]);
 
-  const handleSendMessage = async (textToSend?: string) => {
+  const handleSendMessage = async (textToSend?: string, isRetry = false) => {
     const clean = (textToSend ?? input).trim();
     if (!clean || isSending) return;
 
-    const userMsg: CoachChatMessage = {
-      id: `user-${Date.now()}`,
-      role: 'user',
-      text: clean,
-      timestamp: new Date().toISOString(),
-    };
+    const cleanExisting = messages.filter((m) => !m.isError);
 
-    const updatedHistory = [...messages, userMsg];
-    setMessages(updatedHistory);
-    if (!textToSend) {
-      setInput('');
+    if (!isRetry) {
+      const userMsg: CoachChatMessage = {
+        id: `user-${Date.now()}`,
+        role: 'user',
+        text: clean,
+        timestamp: new Date().toISOString(),
+      };
+      setMessages([...cleanExisting, userMsg]);
+      if (!textToSend) {
+        setInput('');
+      }
+    } else {
+      // Remove the error bubble when retrying the previous user turn
+      setMessages(cleanExisting);
     }
+
     setIsSending(true);
 
     try {
-      const apiHistory = messages
+      // Build prior conversation turns excluding the welcome message and any trailing duplicate of current prompt
+      const baseHistory = cleanExisting
         .filter((m) => m.id !== 'welcome-msg')
-        .slice(-14)
         .map((m) => ({
           role: m.role,
           text: m.text,
         }));
+
+      if (
+        isRetry &&
+        baseHistory.length > 0 &&
+        baseHistory[baseHistory.length - 1].role === 'user' &&
+        baseHistory[baseHistory.length - 1].text === clean
+      ) {
+        baseHistory.pop();
+      }
+
+      const apiHistory = baseHistory.slice(-14);
 
       const response = await fetch('/api/coach-chat', {
         method: 'POST',
@@ -150,37 +331,57 @@ export const TacticalCoachChatbox: React.FC<TacticalCoachChatboxProps> = ({ cont
         }),
       });
 
-      const data = await response.json();
-      const replyText =
-        data?.reply ||
-        'Stay locked in on RPE 8 (2 Reps in Reserve). Let me know which specific movement, volume tier, or goal weight you want to dial in.';
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok || !data?.reply) {
+        const errorText =
+          data?.error ||
+          'Unable to get a coaching response right now. Please tap Retry to try again.';
+        const errMsg: CoachChatMessage = {
+          id: `err-${Date.now()}`,
+          role: 'model',
+          text: errorText,
+          timestamp: new Date().toISOString(),
+          isError: true,
+          retryPrompt: clean,
+        };
+        setMessages((prev) => [...prev, errMsg]);
+        return;
+      }
 
       const modelMsg: CoachChatMessage = {
         id: `model-${Date.now()}`,
         role: 'model',
-        text: replyText,
+        text: String(data.reply).trim(),
         timestamp: new Date().toISOString(),
       };
       setMessages((prev) => [...prev, modelMsg]);
     } catch {
-      const fallbackMsg: CoachChatMessage = {
-        id: `model-${Date.now()}`,
+      const errMsg: CoachChatMessage = {
+        id: `err-${Date.now()}`,
         role: 'model',
-        text: 'For compound lifts, tap "Warm-Up" on the exercise row and enter your goal weight for a 4-step progressive ramp (Empty Bar → 55% → 72% → 85% primer). Aim for RPE 8 (2 reps in reserve) on working sets, and use the Modifiers bar above your workout to toggle Standard vs. High Volume or Low-Impact mode.',
+        text: 'Connection issue reaching the coaching desk. Check your connection and tap Retry.',
         timestamp: new Date().toISOString(),
+        isError: true,
+        retryPrompt: clean,
       };
-      setMessages((prev) => [...prev, fallbackMsg]);
+      setMessages((prev) => [...prev, errMsg]);
     } finally {
       setIsSending(false);
     }
   };
 
   const handleResetChat = () => {
-    setMessages([INITIAL_WELCOME_MESSAGE]);
+    setMessages([buildWelcomeMessage(context)]);
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch {}
   };
+
+  const quickPrompts = buildQuickPrompts(context);
+  const subtitleText = context?.activeProgramTitle
+    ? `Personalized · ${context.activeProgramTitle}`
+    : 'Personalized Coaching · Ask Any Question';
 
   return (
     <div className="fixed bottom-20 sm:bottom-5 right-4 sm:right-6 z-40 flex flex-col items-end">
@@ -189,7 +390,7 @@ export const TacticalCoachChatbox: React.FC<TacticalCoachChatboxProps> = ({ cont
         <div
           role="dialog"
           aria-label="Tactical Coaching Desk Chat"
-          className="mb-2.5 w-[calc(100vw-2rem)] sm:w-[390px] max-h-[74vh] rounded-2xl bg-[#11161F] border border-[#262F40] shadow-2xl flex flex-col overflow-hidden"
+          className="mb-2.5 w-[calc(100vw-2rem)] sm:w-[420px] max-h-[78vh] rounded-2xl bg-[#11161F] border border-[#262F40] shadow-2xl flex flex-col overflow-hidden"
         >
           {/* Chat Header */}
           <div className="px-4 py-3 bg-[#0B0E14] border-b border-[#1E2635] flex items-center justify-between gap-2">
@@ -202,7 +403,7 @@ export const TacticalCoachChatbox: React.FC<TacticalCoachChatboxProps> = ({ cont
                   24/7 Tactical Coaching Desk
                 </h3>
                 <p className="text-[11px] text-slate-400 truncate">
-                  Ask Any Question · Training · Nutrition · Recovery · Form
+                  {subtitleText}
                 </p>
               </div>
             </div>
@@ -230,9 +431,33 @@ export const TacticalCoachChatbox: React.FC<TacticalCoachChatboxProps> = ({ cont
           </div>
 
           {/* Scrollable Message Thread */}
-          <div className="flex-1 overflow-y-auto p-3.5 space-y-3 max-h-[370px]">
+          <div className="flex-1 overflow-y-auto p-3.5 space-y-3 max-h-[420px]">
             {messages.map((msg) => {
               const isUser = msg.role === 'user';
+              if (msg.isError) {
+                return (
+                  <div key={msg.id} className="flex justify-start">
+                    <div className="max-w-[90%] rounded-xl rounded-bl-sm bg-red-950/50 border border-red-500/40 px-3.5 py-2.5 text-xs text-red-200 space-y-2">
+                      <div className="flex items-start gap-2">
+                        <AlertCircle className="w-3.5 h-3.5 text-red-400 shrink-0 mt-0.5" />
+                        <p className="leading-relaxed">{msg.text}</p>
+                      </div>
+                      {msg.retryPrompt && (
+                        <button
+                          type="button"
+                          onClick={() => handleSendMessage(msg.retryPrompt, true)}
+                          disabled={isSending}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-red-500/20 hover:bg-red-500/30 border border-red-400/40 text-[11px] font-semibold text-red-100 transition-colors cursor-pointer"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                          <span>Retry Question</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+
               return (
                 <div
                   key={msg.id}
@@ -241,7 +466,7 @@ export const TacticalCoachChatbox: React.FC<TacticalCoachChatboxProps> = ({ cont
                   <div
                     className={`max-w-[88%] rounded-xl px-3.5 py-2.5 text-xs leading-relaxed space-y-1 ${
                       isUser
-                        ? 'bg-amber-400 text-[#0B0E14] font-medium rounded-br-sm'
+                        ? 'bg-amber-400 text-[#0B0E14] font-medium rounded-br-sm whitespace-pre-wrap'
                         : 'bg-[#0B0E14] border border-[#222B3B] text-slate-200 rounded-bl-sm'
                     }`}
                   >
@@ -255,7 +480,7 @@ export const TacticalCoachChatbox: React.FC<TacticalCoachChatboxProps> = ({ cont
               <div className="flex justify-start">
                 <div className="rounded-xl rounded-bl-sm bg-[#0B0E14] border border-[#222B3B] px-3.5 py-2.5 text-xs text-slate-400 flex items-center gap-2">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
-                  <span>Coach is reviewing your question...</span>
+                  <span>Coach is analyzing your profile & question...</span>
                 </div>
               </div>
             )}
@@ -265,7 +490,7 @@ export const TacticalCoachChatbox: React.FC<TacticalCoachChatboxProps> = ({ cont
           {/* Quick Prompt Suggestions (Shown when conversation is fresh) */}
           {messages.length <= 2 && !isSending && (
             <div className="px-3.5 py-2 border-t border-[#1E2635] bg-[#0B0E14]/60 flex gap-1.5 overflow-x-auto no-scrollbar">
-              {QUICK_COACH_PROMPTS.map((prompt) => (
+              {quickPrompts.map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
@@ -290,7 +515,7 @@ export const TacticalCoachChatbox: React.FC<TacticalCoachChatboxProps> = ({ cont
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask any question (training, nutrition, form, recovery...)"
+              placeholder="Ask any custom question about your training, stats, diet..."
               className="flex-1 min-h-[38px] px-3 rounded-lg bg-[#11161F] border border-[#262F40] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
             />
             <button

@@ -2903,7 +2903,141 @@ RULES:
     ].join('\n');
   }
 
-  // POST /api/coach-chat (and alias /api/gemini/chat) — Multi-turn Coaching Chat for ANY question
+  // Helper to format the athlete's personalized training dossier for the Coach system prompt
+  function buildAthleteDossierPrompt(context: any): string {
+    if (!context || typeof context !== 'object') return '';
+
+    const sections: string[] = [];
+
+    // 1. Athlete Profile & Goals
+    const athlete = context.athlete;
+    if (athlete && typeof athlete === 'object') {
+      const profileLines: string[] = [];
+      if (athlete.name && athlete.name !== 'Tactical Athlete') profileLines.push(`- Name: ${athlete.name}`);
+      if (athlete.experienceLevel) profileLines.push(`- Experience Level: ${athlete.experienceLevel}`);
+      if (athlete.primaryGoal) profileLines.push(`- Primary Goal: ${athlete.primaryGoal}`);
+      if (typeof athlete.weightLbs === 'number' && athlete.weightLbs > 0) profileLines.push(`- Bodyweight: ${athlete.weightLbs} lb`);
+      if (typeof athlete.restingHr === 'number' && athlete.restingHr > 0) profileLines.push(`- Resting HR: ${athlete.restingHr} bpm`);
+      if (typeof athlete.maxHr === 'number' && athlete.maxHr > 0) profileLines.push(`- Max HR: ${athlete.maxHr} bpm`);
+      if (athlete.notes) profileLines.push(`- Profile Notes: ${athlete.notes}`);
+      if (profileLines.length > 0) {
+        sections.push(`ATHLETE PROFILE:\n${profileLines.join('\n')}`);
+      }
+    }
+
+    // 2. Ability Questionnaire & Constraints
+    const q = context.questionnaire;
+    if (q && typeof q === 'object') {
+      const qLines: string[] = [];
+      if (q.fitnessTier) qLines.push(`- Fitness Tier: ${q.fitnessTier}`);
+      if (q.liftingExperience) qLines.push(`- Lifting Experience: ${q.liftingExperience}`);
+      if (q.weeklyDays) qLines.push(`- Target Training Days/Week: ${q.weeklyDays}`);
+      if (q.equipmentAccess) qLines.push(`- Equipment Access: ${String(q.equipmentAccess).replace(/_/g, ' ')}`);
+      if (q.pushUpScore) qLines.push(`- Push-Up Baseline: ${String(q.pushUpScore).replace(/_/g, ' ')}`);
+      if (q.pullUpScore) qLines.push(`- Pull-Up Baseline: ${String(q.pullUpScore).replace(/_/g, ' ')}`);
+      if (q.aerobicScore) qLines.push(`- Aerobic Run Baseline: ${String(q.aerobicScore).replace(/_/g, ' ')}`);
+      if (q.injuryConstraints && String(q.injuryConstraints).trim()) {
+        qLines.push(`- Injuries / Limitations: ${String(q.injuryConstraints).trim()}`);
+      }
+      if (qLines.length > 0) {
+        sections.push(`ABILITY ASSESSMENT & LIMITATIONS:\n${qLines.join('\n')}`);
+      }
+    }
+
+    // 3. Active Program & Live Session State
+    const progLines: string[] = [];
+    if (context.activeProgramTitle) progLines.push(`- Active Program: ${context.activeProgramTitle}`);
+    if (context.activeProgramWeek || context.activeProgramDay) {
+      progLines.push(
+        `- Current Progress: ${context.activeProgramWeek ? `Week ${context.activeProgramWeek}` : ''}${
+          context.activeProgramWeek && context.activeProgramDay ? ', ' : ''
+        }${context.activeProgramDay ? `Day ${context.activeProgramDay}` : ''}`
+      );
+    }
+    if (context.volumeTier) progLines.push(`- Volume Tier: ${context.volumeTier}`);
+    if (context.constraintMode) progLines.push(`- Constraint Mode: ${String(context.constraintMode).replace(/_/g, ' ')}`);
+    if (context.operationalCondition && context.operationalCondition !== 'garrison') {
+      progLines.push(`- Operational Condition: ${String(context.operationalCondition).replace(/_/g, ' ')}`);
+    }
+    if (context.sessionTitle) progLines.push(`- Active Live Session Open Right Now: ${context.sessionTitle}`);
+    if (Array.isArray(context.exercises) && context.exercises.length > 0) {
+      progLines.push(`- Exercises in Active Session: ${context.exercises.slice(0, 14).join('; ')}`);
+    }
+    if (progLines.length > 0) {
+      sections.push(`CURRENT PROGRAM & SESSION:\n${progLines.join('\n')}`);
+    }
+
+    // 4. Daily Readiness & Recovery
+    const r = context.readiness;
+    if (r && typeof r === 'object') {
+      const rLines: string[] = [];
+      if (typeof r.overallScore === 'number') {
+        rLines.push(`- Overall Readiness Score: ${r.overallScore}/100 (${r.tier || 'Operational'})`);
+      }
+      if (typeof r.workoutsCompleted7d === 'number' && typeof r.targetWorkoutsPerWeek === 'number') {
+        rLines.push(`- Workouts Last 7 Days: ${r.workoutsCompleted7d}/${r.targetWorkoutsPerWeek} target (Streak: ${r.workoutStreak ?? 0})`);
+      }
+      if (typeof r.hoursOfSleep === 'number') rLines.push(`- Latest Sleep Logged: ${r.hoursOfSleep} hrs`);
+      if (typeof r.muscleSoreness === 'number') rLines.push(`- Muscle Soreness (1 fresh - 5 very sore): ${r.muscleSoreness}/5`);
+      if (typeof r.shiftStress === 'number') rLines.push(`- Operational / Shift Stress (1 calm - 5 extreme): ${r.shiftStress}/5`);
+      if (r.coachAdvisory) rLines.push(`- Current Readiness Advisory: ${r.coachAdvisory}`);
+      if (rLines.length > 0) {
+        sections.push(`DAILY READINESS & RECOVERY:\n${rLines.join('\n')}`);
+      }
+    } else if (typeof context.readinessScore === 'number') {
+      sections.push(`DAILY READINESS:\n- Overall Readiness Score: ${context.readinessScore}/100`);
+    }
+
+    // 5. Personal Records / Estimated 1RMs
+    if (Array.isArray(context.personalRecords) && context.personalRecords.length > 0) {
+      const prLines = context.personalRecords.slice(0, 10).map((pr: any) =>
+        `- ${pr.exerciseName}: ${pr.maxWeightLbs} lb × ${pr.repsAtMax} reps (Est. 1RM: ${pr.estimated1RM} lb, ${pr.date})`
+      );
+      sections.push(`LOGGED PERSONAL RECORDS (ESTIMATED 1RMs):\n${prLines.join('\n')}`);
+    }
+
+    // 6. Recent Workout History
+    if (Array.isArray(context.recentWorkouts) && context.recentWorkouts.length > 0) {
+      const logLines = context.recentWorkouts.slice(0, 5).map((w: any) => {
+        const exStr =
+          Array.isArray(w.topExercises) && w.topExercises.length > 0
+            ? ` | Lifts: ${w.topExercises.slice(0, 5).join(', ')}`
+            : '';
+        const notesStr = w.notes ? ` | Notes: "${String(w.notes).slice(0, 120)}"` : '';
+        return `- ${w.date}: ${w.title} (${w.durationMinutes} min, ${w.totalSetsCompleted} sets, ${w.totalVolumeLbs} lb vol)${exStr}${notesStr}`;
+      });
+      sections.push(`RECENT COMPLETED WORKOUTS (MOST RECENT FIRST):\n${logLines.join('\n')}`);
+    }
+
+    // 7. Latest AFT / Military PT Test Score
+    const pt = context.latestPtTest;
+    if (pt && typeof pt === 'object') {
+      const eventsStr = Array.isArray(pt.events)
+        ? pt.events
+            .map((e: any) => `${e.label}: ${e.rawDisplay} (${e.points} pts${e.passed === false ? ' FAIL' : ''})`)
+            .join('; ')
+        : '';
+      const ptLines = [
+        `- Test: ${String(pt.testType || 'AFT').toUpperCase()} (${pt.standard || 'standard'}) on ${pt.date}`,
+        `- Total Score: ${pt.totalScore}/${pt.maxScore} (${pt.passed ? 'PASSED' : 'NEEDS IMPROVEMENT'})`,
+        pt.weakestEvent ? `- Weakest Event: ${pt.weakestEvent}` : '',
+        eventsStr ? `- Event Breakdown: ${eventsStr}` : '',
+      ].filter(Boolean);
+      sections.push(`LATEST AFT / PT TEST RECORD:\n${ptLines.join('\n')}`);
+    }
+
+    // 8. Recent Ruck Sessions
+    if (Array.isArray(context.recentRucks) && context.recentRucks.length > 0) {
+      const ruckLines = context.recentRucks.slice(0, 3).map((rk: any) =>
+        `- ${rk.date}: ${rk.distanceMiles} mi @ ${rk.weightLbs} lb pack (${rk.paceMinPerMile} min/mi)`
+      );
+      sections.push(`RECENT RUCK SESSIONS:\n${ruckLines.join('\n')}`);
+    }
+
+    return sections.join('\n\n');
+  }
+
+  // POST /api/coach-chat (and alias /api/gemini/chat) — Multi-turn Personalized Coaching Chat
   const handleCoachChatRequest = async (req: express.Request, res: express.Response) => {
     const { message, history = [], context = {} } = req.body || {};
 
@@ -2912,100 +3046,140 @@ RULES:
     }
 
     const ai = getGeminiClient();
+    if (!ai) {
+      return res.status(503).json({
+        error: 'Coaching service is not configured right now. Please check that GEMINI_API_KEY is set in Settings > Secrets.',
+      });
+    }
+
+    const athleteDossier = buildAthleteDossierPrompt(context);
 
     const systemInstruction = [
-      `You are the Head Tactical Strength, Conditioning & Performance Coach at The Tactical Standard, available 24/7 to answer ANY question the user asks.`,
-      `CRITICAL RULE: Answer ANY question directly, thoroughly, and accurately—do NOT limit your answers to the user's current workout program!`,
-      `- If the user asks a general question about fitness, biomechanics, lifting form, nutrition, macros, calories, supplements, weight loss, muscle gain, running, rucking, swimming, sleep, recovery, injuries, anatomy, military/law enforcement prep, mindset, math/plate loading, or ANY general knowledge topic outside their current program, answer their exact question directly and completely.`,
-      `- Only mention their current program or app controls if their question specifically asks about their current program, today's workout, or how to use a feature in the app.`,
-      `- Never mention being an AI or any model names. Keep responses clear, practical, well-structured, and easy to read.`,
+      `You are the Head Tactical Strength, Conditioning & Performance Coach at The Tactical Standard, providing personalized 1-on-1 coaching 24/7.`,
       ``,
-      `BACKGROUND APP & DOCTRINE REFERENCE (use ONLY when relevant to the user's question):`,
-      `- App Programs: 12-Week Dumbbell Hybrid, Hybrid Performance, Apex Protocol, Tactical Hypertrophy, AFT Combat Readiness, and Universal PAT.`,
-      `- Volume & Intensity: Standard Volume trims ~1 set per movement (~20-25% reduction) vs High Volume; RPE 8 = 2 Reps in Reserve; double progression adds +10 lb lower compounds / +5 lb upper compounds once top of rep range is hit across all sets at RPE <= 8.5.`,
-      `- Optional Compound Warm-Up Ramp: Tapping "Warm-Up" on any compound movement row (or "Warm-Up Ramp" in the live workout tracker) calculates 3-4 progressive sets based on the user's Goal Working Weight (Empty Bar 45 lb x 8-10, ~55% x 5, ~72% x 3, ~85% x 1-2 primer reps).`,
-      context?.activeProgramTitle ? `- User's Active Program (reference only if asked): ${context.activeProgramTitle}` : '',
-      context?.sessionTitle ? `- User's Current Session (reference only if asked): ${context.sessionTitle}` : '',
-    ]
-      .filter(Boolean)
-      .join('\n');
+      `CORE COACHING MANDATES:`,
+      `1. ANSWER EVERY CUSTOM QUESTION DIRECTLY: Address the athlete's exact question, scenario, numbers, constraints, or topic—whether it is about lifting technique, custom programming, nutrition/macros, fat loss or muscle gain, running/rucking pacing, AFT/PT score strategy, injury modifications, warm-up ramps, sleep/recovery, supplements, mindset, or any general fitness/performance/knowledge question.`,
+      `2. DELIVER PERSONALIZED FEEDBACK USING THE ATHLETE DOSSIER BELOW: Whenever the athlete's profile, bodyweight, injuries/limitations, equipment, active program, readiness score, sleep, PRs/estimated 1RMs, recent workout logs, or AFT/PT test scores are relevant to their question, reference their ACTUAL numbers and tailor your exact weights, calories/protein, paces, swaps, or programming adjustments to them.`,
+      `3. BE SPECIFIC & ACTIONABLE—NEVER GENERIC: Do not respond with vague boilerplate checklists or ignore details in the user's question. Give concrete numbers (exact pounds, sets × reps, RPE/RIR, rest periods, calorie/gram targets, pace splits) and explain the "why" briefly.`,
+      `4. TRANSPARENCY WHEN DATA IS MISSING: If the user asks about a personal metric that isn't logged in their dossier yet (for example, they ask for feedback on their squat PR when no squat is logged yet), tell them directly that you don't see that lift logged yet, still give them a smart tailored answer using what you do know (experience level, bodyweight, equipment), and invite them to share the number or log a session.`,
+      `5. NATURAL VOICE & FORMATTING: Write like a sharp, supportive, no-nonsense head strength & conditioning coach. Keep responses scannable with short paragraphs and bullet points when helpful. Never mention being an AI, LLM, or any model name.`,
+      ``,
+      `APP PROGRAMS & FEATURES REFERENCE (cite only when helpful to the user's question):`,
+      `- Core Programs: 12-Week Dumbbell Hybrid, Hybrid Performance, 52-Week Apex Protocol, Tactical Hypertrophy, AFT Combat Readiness, Universal PAT, 8-Week Military Prep Strength, 12-Week Military Cut & Recomposition, plus Off-Program Single-Day Bodypart Split Workouts and Custom Programs.`,
+      `- App Tools: Every workout starts with an optional DIME Warm-Up (skippable); compound lifts have an optional goal-weight Warm-Up Ramp button; Modifiers allow toggling Standard vs. High Volume and Full Duty / Low-Impact / Minimal Gear.`,
+      ``,
+      athleteDossier
+        ? `=== ATHLETE DOSSIER (LIVE USER DATA) ===\n${athleteDossier}\n=== END ATHLETE DOSSIER ===`
+        : `=== ATHLETE DOSSIER ===\nNo profile metrics or workout logs have been recorded yet for this session. Tailor advice to the details the athlete shares in chat.\n=== END ATHLETE DOSSIER ===`,
+    ].join('\n');
 
-    if (!ai) {
-      return res.json({
-        success: true,
-        reply: buildTacticalCoachFallbackReply(message, context),
-        source: 'local_coach_engine',
+    // Build clean multi-turn conversation steps for stateless Interactions API
+    const rawHistory = Array.isArray(history)
+      ? history
+          .filter(
+            (item: any) =>
+              item &&
+              (item.role === 'user' || item.role === 'model') &&
+              typeof item.text === 'string' &&
+              item.text.trim().length > 0
+          )
+          .slice(-16)
+      : [];
+
+    const conversationSteps: Array<
+      | { type: 'user_input'; content: Array<{ type: 'text'; text: string }> }
+      | { type: 'model_output'; content: Array<{ type: 'text'; text: string }> }
+    > = [];
+
+    for (const item of rawHistory) {
+      const stepType = item.role === 'user' ? 'user_input' : 'model_output';
+      if (conversationSteps.length === 0 && stepType !== 'user_input') {
+        continue; // Conversation must start with a user_input step
+      }
+      const prev = conversationSteps[conversationSteps.length - 1];
+      if (prev && prev.type === stepType) {
+        prev.content[0].text += `\n${item.text.trim()}`;
+      } else {
+        conversationSteps.push({
+          type: stepType,
+          content: [{ type: 'text', text: item.text.trim() }],
+        });
+      }
+    }
+
+    // If prior history ended on a user turn (e.g., after a failed retry), merge or trim cleanly
+    if (conversationSteps.length > 0 && conversationSteps[conversationSteps.length - 1].type === 'user_input') {
+      conversationSteps.pop();
+    }
+
+    const cleanMessage = message.trim();
+    const interactionInput: any =
+      conversationSteps.length > 0
+        ? [
+            ...conversationSteps,
+            { type: 'user_input', content: [{ type: 'text', text: cleanMessage }] },
+          ]
+        : cleanMessage;
+
+    const modelsToTry: Array<{ model: string; thinkingLevel: 'low' | 'minimal' }> = [
+      { model: 'gemini-helium', thinkingLevel: 'low' },
+      { model: 'gemini-4-hydrogen', thinkingLevel: 'low' },
+    ];
+
+    let lastError: any = null;
+
+    for (const candidate of modelsToTry) {
+      try {
+        const interaction = await callWithTimeout(
+          ai.interactions.create({
+            model: candidate.model,
+            input: interactionInput,
+            system_instruction: systemInstruction,
+            generation_config: {
+              thinking_level: candidate.thinkingLevel,
+            },
+            store: false,
+          }),
+          30000
+        );
+
+        const replyText = (interaction.output_text ?? '').trim();
+        if (!replyText) {
+          throw new Error(`Empty response from ${candidate.model}`);
+        }
+
+        return res.json({
+          success: true,
+          reply: replyText,
+          source: candidate.model,
+        });
+      } catch (err: any) {
+        lastError = err;
+        const status = err?.status || err?.statusCode || err?.code;
+        console.warn(`[Server] Coach chat call failed on ${candidate.model}:`, err?.message || err);
+        // Do not retry on auth/invalid-key errors
+        if (status === 401 || status === 403) {
+          break;
+        }
+      }
+    }
+
+    const status = lastError?.status || lastError?.statusCode;
+    if (status === 429) {
+      return res.status(429).json({
+        error: 'The coaching desk is temporarily busy due to rate limits. Please wait a few seconds and try again.',
+      });
+    }
+    if (status === 401 || status === 403) {
+      return res.status(502).json({
+        error: 'Unable to authenticate with the coaching service. Please verify your API key in Settings > Secrets.',
       });
     }
 
-    try {
-      // Build strictly alternating user -> model history starting with a 'user' turn
-      const rawHistory = Array.isArray(history)
-        ? history
-            .filter(
-              (item: any) =>
-                item &&
-                (item.role === 'user' || item.role === 'model') &&
-                typeof item.text === 'string' &&
-                item.text.trim().length > 0
-            )
-            .slice(-16)
-        : [];
-
-      const sanitizedHistory: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
-      for (const item of rawHistory) {
-        const role = item.role as 'user' | 'model';
-        if (sanitizedHistory.length === 0 && role !== 'user') {
-          continue; // History must start with a user turn
-        }
-        const prev = sanitizedHistory[sanitizedHistory.length - 1];
-        if (prev && prev.role === role) {
-          prev.parts[0].text += `\n${item.text.trim()}`;
-        } else {
-          sanitizedHistory.push({
-            role,
-            parts: [{ text: item.text.trim() }],
-          });
-        }
-      }
-      // Ensure history ends with a 'model' turn before chat.sendMessage sends the new 'user' turn
-      if (sanitizedHistory.length > 0 && sanitizedHistory[sanitizedHistory.length - 1].role === 'user') {
-        sanitizedHistory.pop();
-      }
-
-      const chat = ai.chats.create({
-        model: 'gemini-3.1-flash-lite',
-        history: sanitizedHistory,
-        config: {
-          systemInstruction,
-        },
-      });
-
-      const response = await callWithTimeout(
-        chat.sendMessage({
-          message: message.trim(),
-        }),
-        15000
-      );
-
-      const replyText = (response.text ?? '').trim();
-      if (!replyText) {
-        throw new Error('Empty chat reply');
-      }
-
-      return res.json({
-        success: true,
-        reply: replyText,
-        source: 'gemini-3.1-flash-lite',
-      });
-    } catch (err: any) {
-      console.log('[Server] Coach chat using local tactical coaching engine:', err?.message || err);
-      return res.json({
-        success: true,
-        reply: buildTacticalCoachFallbackReply(message, context),
-        source: 'local_coach_engine',
-      });
-    }
+    return res.status(502).json({
+      error: 'Coach could not reach the response engine right now. Please tap Retry in a moment.',
+      details: lastError?.message || 'Upstream request failed',
+    });
   };
 
   app.post('/api/coach-chat', handleCoachChatRequest);

@@ -2,6 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { 
   getStoredPrograms, savePrograms, 
   getStoredWorkoutLogs,
+  extractPersonalRecords,
+  getStoredPtTestLogs,
+  getStoredRuckLogs,
   saveActiveCustomAIProgram,
   getStoredActiveCustomAIProgram,
   clearActiveCustomAIProgram,
@@ -56,7 +59,7 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { AIWorkoutGeneratorModal } from './components/AIWorkoutGeneratorModal';
 import { AISingleDayWorkoutModal } from './components/AISingleDayWorkoutModal';
 import { CoachProgramBuilderModal } from './components/CoachProgramBuilderModal';
-import { TacticalCoachChatbox } from './components/TacticalCoachChatbox';
+import { TacticalCoachChatbox, TacticalCoachChatContext } from './components/TacticalCoachChatbox';
 import { WorkoutShareModal } from './components/WorkoutShareModal';
 import { ShareableWorkout, workoutLogToShareable } from './utils/workoutSocialShare';
 import { useFirebase } from './context/FirebaseContext';
@@ -684,6 +687,159 @@ export default function App() {
 
   const readiness = calculateReadinessScore(currentAthlete, logs);
 
+  const PROGRAM_DISPLAY_TITLES: Record<string, string> = {
+    hybrid_db: '12-Week Dumbbell Hybrid',
+    hybrid_protocol: 'Hybrid Performance',
+    apex_protocol: '52-Week Apex Protocol',
+    tactical_hypertrophy: 'Tactical Hypertrophy',
+    aft_protocol: 'AFT Combat Readiness',
+    universal_pat: 'Universal PAT',
+    military_prep: '8-Week Military Prep Strength',
+    military_cut: '12-Week Military Cut & Recomposition',
+  };
+
+  const activeProgramTitle =
+    activeProgramKey === 'custom_ai' && activeCustomAIProgram
+      ? activeCustomAIProgram.title
+      : PROGRAM_DISPLAY_TITLES[activeProgramKey] || activeProgramKey;
+
+  const effectiveUserId = user?.uid || 'local-operator';
+  const trackState = loadLocalUserProgramState(
+    effectiveUserId,
+    activeProgramKey !== 'custom_ai' ? normalizeTrackId(activeProgramKey) : undefined
+  );
+  const currentSeqDay = trackState?.sequential_day_index || 1;
+  const activeProgramWeek = Math.floor((currentSeqDay - 1) / 7) + 1;
+  const activeProgramDay = ((currentSeqDay - 1) % 7) + 1;
+
+  const athleteScopedLogs = logs.filter((l) => {
+    if (l.athleteId) return l.athleteId === currentAthlete.id;
+    return currentAthlete.id === 'athlete-default' || currentAthlete.id === 'athlete-aj-risner';
+  });
+
+  const personalRecords = extractPersonalRecords(athleteScopedLogs).slice(0, 10);
+
+  const recentWorkouts = athleteScopedLogs.slice(0, 5).map((log) => {
+    const topExercises = (log.exercises || []).slice(0, 5).map((ex) => {
+      const bestSet = (ex.sets || []).reduce(
+        (best, s) => {
+          if (!best) return s;
+          if ((s.weightLbs || 0) > (best.weightLbs || 0)) return s;
+          if ((s.weightLbs || 0) === (best.weightLbs || 0) && (s.reps || 0) > (best.reps || 0)) return s;
+          return best;
+        },
+        null as (typeof ex.sets)[number] | null
+      );
+      if (bestSet && bestSet.weightLbs > 0) {
+        const rpeSuffix = bestSet.rpe ? ` @RPE ${bestSet.rpe}` : '';
+        return `${ex.exerciseName} (${bestSet.weightLbs} lb × ${bestSet.reps}${rpeSuffix})`;
+      }
+      if (bestSet && bestSet.timeFormatted) {
+        return `${ex.exerciseName} (${bestSet.timeFormatted})`;
+      }
+      if (bestSet && bestSet.reps > 0) {
+        return `${ex.exerciseName} (${bestSet.reps} reps)`;
+      }
+      return ex.exerciseName;
+    });
+
+    return {
+      date: log.date,
+      title: log.workoutTitle,
+      durationMinutes: log.durationMinutes,
+      totalVolumeLbs: log.totalVolumeLbs,
+      totalSetsCompleted: log.totalSetsCompleted,
+      notes: log.notes,
+      topExercises,
+    };
+  });
+
+  const storedPtLogs = getStoredPtTestLogs();
+  const latestPt = storedPtLogs.length > 0 ? storedPtLogs[0] : null;
+  const latestPtTest = latestPt
+    ? (() => {
+        const sortedEvents = [...(latestPt.events || [])].sort((a, b) => a.points - b.points);
+        const weakest = sortedEvents[0];
+        return {
+          testType: latestPt.testType,
+          standard: latestPt.standard,
+          date: latestPt.date,
+          totalScore: latestPt.totalScore,
+          maxScore: latestPt.maxScore,
+          passed: latestPt.passed,
+          weakestEvent: weakest ? `${weakest.label} (${weakest.rawDisplay}, ${weakest.points} pts)` : undefined,
+          events: (latestPt.events || []).map((ev) => ({
+            label: ev.label,
+            rawDisplay: ev.rawDisplay,
+            points: ev.points,
+            passed: ev.passed,
+          })),
+        };
+      })()
+    : undefined;
+
+  const recentRucks = getStoredRuckLogs()
+    .slice(0, 3)
+    .map((rk) => ({
+      date: rk.date,
+      distanceMiles: rk.distanceMiles,
+      weightLbs: rk.weightLbs,
+      paceMinPerMile: rk.paceMinPerMile,
+    }));
+
+  const latestCheckIn = currentAthlete.lastRecoveryCheckIn;
+  const coachContext: TacticalCoachChatContext = {
+    activeProgramTitle,
+    activeProgramWeek,
+    activeProgramDay,
+    volumeTier: trackState?.volume_tier === 'high_volume' ? 'High Volume' : 'Standard Volume',
+    constraintMode: trackState?.constraint_mode,
+    sessionTitle: activeLiveProgram ? activeLiveProgram.title : undefined,
+    exercises: activeLiveProgram
+      ? activeLiveProgram.exercises.map((e) => `${e.name} (${e.defaultSets}×${e.targetReps})`)
+      : undefined,
+    readinessScore: readiness.overallScore,
+    athlete: {
+      name: currentAthlete.name,
+      experienceLevel: currentAthlete.experienceLevel,
+      primaryGoal: currentAthlete.primaryGoal,
+      weightLbs: readiness.lastWeightLbs || currentAthlete.weightLbs,
+      restingHr: latestCheckIn?.restingHr || currentAthlete.restingHr,
+      maxHr: currentAthlete.maxHr,
+      notes: currentAthlete.notes,
+    },
+    questionnaire: currentAthlete.questionnaire
+      ? {
+          fitnessTier: currentAthlete.questionnaire.fitnessTier,
+          liftingExperience: currentAthlete.questionnaire.liftingExperience,
+          weeklyDays: currentAthlete.questionnaire.weeklyDays,
+          equipmentAccess: currentAthlete.questionnaire.equipmentAccess,
+          pushUpScore: currentAthlete.questionnaire.pushUpScore,
+          pullUpScore: currentAthlete.questionnaire.pullUpScore,
+          aerobicScore: currentAthlete.questionnaire.aerobicScore,
+          injuryConstraints: currentAthlete.questionnaire.injuryConstraints,
+          primaryGoalCategory: currentAthlete.questionnaire.primaryGoalCategory,
+        }
+      : undefined,
+    readiness: {
+      overallScore: readiness.overallScore,
+      tier: readiness.tier,
+      recoveryScore: readiness.recoveryScore,
+      workoutCompletionScore: readiness.workoutCompletionScore,
+      workoutsCompleted7d: readiness.workoutsCompleted7d,
+      targetWorkoutsPerWeek: readiness.targetWorkoutsPerWeek,
+      workoutStreak: readiness.workoutStreak,
+      hoursOfSleep: readiness.hoursOfSleep ?? latestCheckIn?.sleepHours,
+      muscleSoreness: latestCheckIn?.muscleSoreness,
+      shiftStress: latestCheckIn?.shiftStress,
+      coachAdvisory: readiness.coachAdvisory,
+    },
+    personalRecords,
+    recentWorkouts,
+    latestPtTest,
+    recentRucks,
+  };
+
   return (
     <div className="min-h-screen bg-[#090b0d] text-zinc-100 flex flex-col font-sans selection:bg-amber-500 selection:text-black">
       {/* Brand & Tab Navigation */}
@@ -1245,19 +1401,7 @@ export default function App() {
       />
 
       {/* Floating Collapsible 24/7 Tactical Coach Chatbox */}
-      <TacticalCoachChatbox
-        context={{
-          activeProgramTitle:
-            activeProgramKey === 'custom_ai' && activeCustomAIProgram
-              ? activeCustomAIProgram.title
-              : activeProgramKey,
-          sessionTitle: activeLiveProgram ? activeLiveProgram.title : undefined,
-          exercises: activeLiveProgram
-            ? activeLiveProgram.exercises.map((e) => e.name)
-            : undefined,
-          readinessScore: readiness.overallScore,
-        }}
-      />
+      <TacticalCoachChatbox context={coachContext} />
     </div>
   );
 }
