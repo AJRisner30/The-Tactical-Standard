@@ -20,6 +20,7 @@ import {
   MoreHorizontal,
   Pencil,
   X,
+  Share2,
 } from 'lucide-react';
 import {
   TrackId,
@@ -67,6 +68,8 @@ import {
   DIME_WARMUP_ROUTINE,
   DimeWarmupStatus,
 } from './DimeWarmupBlock';
+import { WorkoutShareModal } from './WorkoutShareModal';
+import { ShareableWorkout, plannedSessionToShareable } from '../utils/workoutSocialShare';
 
 export interface DashboardViewProps {
   userId?: string;
@@ -195,6 +198,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [expandedWarmupId, setExpandedWarmupId] = useState<string | null>(null);
   const [dimeStatusBySession, setDimeStatusBySession] = useState<Record<string, DimeWarmupStatus>>({});
   const [dimeStepsBySession, setDimeStepsBySession] = useState<Record<string, string[]>>({});
+  const [sharingPlannedWorkout, setSharingPlannedWorkout] = useState<ShareableWorkout | null>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
   const [rawBenchmarks, setRawBenchmarks] = useState<GlobalBenchmarkLog[]>(() =>
@@ -1181,6 +1185,52 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         </button>
                       )}
 
+                      {!transformed.isRestDay && (
+                        <>
+                          <div className="my-1 border-t border-[#262F40]" />
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setIsMoreMenuOpen(false);
+                              const sourceExercises = activeFlexAdaptation
+                                ? activeFlexAdaptation.exercises.map((ex) => ({
+                                    name: ex.name,
+                                    muscleGroup: ex.muscleGroup,
+                                    sets: ex.sets,
+                                    reps: ex.reps,
+                                    restSeconds: ex.restSeconds,
+                                  }))
+                                : transformed.exercises.map((ex) => ({
+                                    name:
+                                      ex.format === 'superset' && ex.supersetExercises?.length
+                                        ? ex.supersetExercises.map((s) => `${s.name} (${s.targetReps})`).join(' + ')
+                                        : ex.name,
+                                    muscleGroup: ex.muscleGroup,
+                                    sets: ex.sets,
+                                    reps: ex.reps,
+                                    restSeconds: ex.restSeconds,
+                                  }));
+
+                              setSharingPlannedWorkout(
+                                plannedSessionToShareable({
+                                  id: `${displayedTrack.id}-day-${programState.sequential_day_index}`,
+                                  title: activeFlexAdaptation
+                                    ? activeFlexAdaptation.title
+                                    : transformed.session.title,
+                                  subtitle: `${displayedTrack.title} · Week ${currentWeekNumber} Day ${currentDayInWeek}`,
+                                  exercises: sourceExercises,
+                                })
+                              );
+                            }}
+                            className="w-full px-3.5 py-2 text-left text-xs text-slate-200 hover:bg-[#1C2333] hover:text-amber-300 flex items-center gap-2.5 cursor-pointer"
+                          >
+                            <Share2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                            <span>Share Today&apos;s Workout</span>
+                          </button>
+                        </>
+                      )}
+
                       <div className="my-1 border-t border-[#262F40]" />
 
                       <button
@@ -1929,6 +1979,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </ul>
         </div>
       )}
+
+      <WorkoutShareModal
+        workout={sharingPlannedWorkout}
+        onClose={() => setSharingPlannedWorkout(null)}
+      />
     </div>
   );
 };

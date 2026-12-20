@@ -4,9 +4,11 @@ import {
   ChevronUp, Search, Download, Plus, Award, CheckCircle2, 
   Flame, TrendingUp, Pause, Play, Timer, X,
   AlertTriangle, RotateCcw, Filter, Check, ShieldAlert,
-  ShieldCheck, Eye, Zap, ArrowRight, User
+  ShieldCheck, Eye, Zap, ArrowRight, User, Share2
 } from 'lucide-react';
 import { WorkoutSessionLog, MuscleGroup, WorkoutProgram, isBodyweightExercise, isExerciseTimed, isCarryDistanceExercise, isIntervalRunExercise } from '../types';
+import { WorkoutShareModal } from './WorkoutShareModal';
+import { ShareableWorkout, workoutLogToShareable } from '../utils/workoutSocialShare';
 import { 
   deleteWorkoutLog, 
   calculate1RM, 
@@ -77,6 +79,7 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
   // Search & Accordion view
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedLogId, setExpandedLogId] = useState<string | null>(logs[0]?.id || null);
+  const [sharingWorkout, setSharingWorkout] = useState<ShareableWorkout | null>(null);
 
   // Dedicated inline rest timer state (synchronized with wall clock via useRestTimer)
   const {
@@ -1052,6 +1055,25 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
+                      {/* Share on Social CTA button */}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const athleteLabel = isCoachItem
+                            ? COACH_AJ_NAME
+                            : athletes.find((a) => a.id === log.athleteId)?.name ||
+                              log.athleteName ||
+                              currentAthlete.name;
+                          setSharingWorkout(workoutLogToShareable(log, athleteLabel));
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer active:scale-95 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 hover:text-amber-300 border border-zinc-700/80 hover:border-amber-500/40 whitespace-nowrap shrink-0"
+                        title="Share workout sets, reps, and exercises on social media"
+                      >
+                        <Share2 className="w-3.5 h-3.5 text-amber-400" />
+                        <span className="hidden sm:inline">Share</span>
+                      </button>
+
                       {/* Adopt / Run Session CTA button */}
                       <button
                         type="button"
@@ -1197,14 +1219,32 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
                           )}
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => handleAdoptCoachSession(log)}
-                          className="px-4 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black font-black uppercase text-xs tracking-wider rounded-xl transition flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-amber-950/40 active:scale-95"
-                        >
-                          <Zap className="w-3.5 h-3.5 fill-black" />
-                          <span>Run This Workout Live</span>
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const athleteLabel = isCoachItem
+                                ? COACH_AJ_NAME
+                                : athletes.find((a) => a.id === log.athleteId)?.name ||
+                                  log.athleteName ||
+                                  currentAthlete.name;
+                              setSharingWorkout(workoutLogToShareable(log, athleteLabel));
+                            }}
+                            className="px-4 py-2 bg-[#141a21] hover:bg-[#1b2330] text-zinc-100 hover:text-amber-300 font-bold text-xs rounded-xl border border-zinc-700 hover:border-amber-500/50 transition flex items-center justify-center gap-2 cursor-pointer active:scale-95 whitespace-nowrap"
+                          >
+                            <Share2 className="w-3.5 h-3.5 text-amber-400" />
+                            <span>Share Workout</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleAdoptCoachSession(log)}
+                            className="px-4 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black font-black uppercase text-xs tracking-wider rounded-xl transition flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-amber-950/40 active:scale-95 whitespace-nowrap"
+                          >
+                            <Zap className="w-3.5 h-3.5 fill-black" />
+                            <span>Run This Workout Live</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -1357,6 +1397,11 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
           </div>
         </div>
       )}
+      {/* Social Media Workout Share Modal */}
+      <WorkoutShareModal
+        workout={sharingWorkout}
+        onClose={() => setSharingWorkout(null)}
+      />
     </div>
   );
 };

@@ -57,6 +57,8 @@ import { AIWorkoutGeneratorModal } from './components/AIWorkoutGeneratorModal';
 import { AISingleDayWorkoutModal } from './components/AISingleDayWorkoutModal';
 import { CoachProgramBuilderModal } from './components/CoachProgramBuilderModal';
 import { TacticalCoachChatbox } from './components/TacticalCoachChatbox';
+import { WorkoutShareModal } from './components/WorkoutShareModal';
+import { ShareableWorkout, workoutLogToShareable } from './utils/workoutSocialShare';
 import { useFirebase } from './context/FirebaseContext';
 import { 
   subscribeToUserWorkoutLogs, 
@@ -99,6 +101,7 @@ export default function App() {
   const [isAndroidModalOpen, setIsAndroidModalOpen] = useState<boolean>(false);
   const [isSquareSuccessModalOpen, setIsSquareSuccessModalOpen] = useState<boolean>(false);
   const [isCodeModalOpen, setIsCodeModalOpen] = useState<boolean>(false);
+  const [shareableWorkout, setShareableWorkout] = useState<ShareableWorkout | null>(null);
   const [confirmedSquareTier, setConfirmedSquareTier] = useState<'standard' | 'pro' | 'enterprise'>('pro');
   const [squareSubRecord, setSquareSubRecord] = useState<SubscriptionRecord | null>(null);
 
@@ -544,7 +547,7 @@ export default function App() {
     setActiveTab('warmups');
   };
 
-  const handleWorkoutCompleted = (newLog: WorkoutSessionLog) => {
+  const handleWorkoutCompleted = (newLog: WorkoutSessionLog, openShareAfterSave = false) => {
     const isCoachUser = Boolean(
       (user?.email && user.email.trim().toLowerCase() === 'risneraryan@gmail.com') ||
       isCoach
@@ -563,6 +566,10 @@ export default function App() {
     }
     setActiveLiveProgram(null);
     setActiveTab('logs');
+
+    if (openShareAfterSave) {
+      setShareableWorkout(workoutLogToShareable(stampedLog, stampedLog.athleteName));
+    }
 
     if (user) {
       saveWorkoutLogToFirestore(stampedLog, user.uid, user.email).catch((err) => {
@@ -999,6 +1006,12 @@ export default function App() {
           onWorkoutCompleted={handleWorkoutCompleted}
         />
       )}
+
+      {/* Post-Workout Social Media Share Modal */}
+      <WorkoutShareModal
+        workout={shareableWorkout}
+        onClose={() => setShareableWorkout(null)}
+      />
 
       {/* Athlete Login & Profile Modal */}
       <AthleteLoginModal

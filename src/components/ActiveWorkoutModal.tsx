@@ -3,7 +3,7 @@ import {
   X, Check, Plus, Trash2, Clock, Dumbbell, Flame, Award, 
   ChevronRight, ChevronLeft, MessageSquare, AlertCircle, RefreshCw,
   HelpCircle, Activity, Gauge, Pause, Play, Timer, TrendingUp, Zap, RotateCcw,
-  LogOut, ShieldCheck, ArrowLeftRight, BookOpen, AlertTriangle, CheckCircle2
+  LogOut, ShieldCheck, ArrowLeftRight, BookOpen, AlertTriangle, CheckCircle2, Share2
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import {
@@ -57,7 +57,7 @@ import {
 interface ActiveWorkoutModalProps {
   program: WorkoutProgram;
   onClose: () => void;
-  onWorkoutCompleted: (log: WorkoutSessionLog) => void;
+  onWorkoutCompleted: (log: WorkoutSessionLog, openShareAfterSave?: boolean) => void;
 }
 
 export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
@@ -1294,7 +1294,7 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
     return exported;
   };
 
-  const handleFinishWorkout = () => {
+  const handleFinishWorkout = (openShareAfterSave = false) => {
     const endTime = new Date();
     const durationMinutes = Math.max(1, Math.round(elapsedSeconds / 60));
 
@@ -1330,7 +1330,7 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
       // confetti fallback
     }
 
-    onWorkoutCompleted(sessionLog);
+    onWorkoutCompleted(sessionLog, openShareAfterSave);
   };
 
   const handleExitRequest = () => {
@@ -3683,22 +3683,31 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
               </div>
             </div>
 
-            <div className="mt-5 pt-3 border-t border-zinc-800 flex gap-2">
+            <div className="mt-5 pt-3 border-t border-zinc-800 flex flex-col sm:flex-row gap-2">
               <button
                 type="button"
                 onClick={() => setIsFinishing(false)}
-                className="flex-1 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold rounded-xl transition-colors"
+                className="sm:w-auto px-4 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
               >
-                Return to Live Workout
+                Return
               </button>
 
               <button
                 type="button"
-                onClick={handleFinishWorkout}
-                className="flex-1 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs rounded-xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                onClick={() => handleFinishWorkout(true)}
+                className="flex-1 py-2.5 px-3 bg-amber-400 hover:bg-amber-300 text-black font-black text-xs rounded-xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+              >
+                <Share2 className="w-4 h-4" />
+                Save &amp; Share
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleFinishWorkout(false)}
+                className="flex-1 py-2.5 px-3 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs rounded-xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
                 <Check className="w-4 h-4" />
-                Save & Complete Session
+                Save &amp; Complete
               </button>
             </div>
           </div>
