@@ -764,10 +764,10 @@ export const SignInGate: React.FC<SignInGateProps> = ({
               target="_blank"
               rel="noopener noreferrer"
               className="text-amber-400 hover:text-amber-300 transition-colors font-bold inline-flex items-center gap-1"
-              title="Official Supplement Partner: 50 Cal Labz (Code: TACTICALSTANDARD)"
+              title="Official Supplement Partner: 50 Cal Labz (Code: PATROLREADY)"
             >
               <Zap className="w-3 h-3 fill-amber-400 text-amber-400" />
-              <span>50 Cal Labz Partner (Code: TACTICALSTANDARD)</span>
+              <span>50 Cal Labz Partner (Code: PATROLREADY)</span>
             </a>
             <span className="text-zinc-700 hidden sm:inline">·</span>
             <a

@@ -1263,7 +1263,7 @@ export default function App() {
               rel="noopener noreferrer"
               className="text-amber-400 hover:text-amber-300 transition-colors"
             >
-              50 Cal Labz (Code: TACTICALSTANDARD)
+              50 Cal Labz (Code: PATROLREADY)
             </a>
           </div>
         </div>

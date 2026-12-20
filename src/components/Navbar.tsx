@@ -319,7 +319,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <Zap className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">50 Cal Labz · TACTICALSTANDARD</span>
+                    <span className="truncate">50 Cal Labz · PATROLREADY</span>
                   </span>
                   <ExternalLink className="w-3 h-3 text-slate-500 shrink-0" />
                 </a>
