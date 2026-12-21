@@ -70,32 +70,68 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
     setError(null);
     setSuggestion(null);
 
-    try {
-      const response = await fetch('/api/exercise-swap', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          track: profile.track,
-          level: profile.level,
-          militaryBranch: profile.track === 'military' ? profile.militaryBranch : undefined,
-          originalExercise: {
-            name: originalExercise.name,
-            movementPattern: originalExercise.movementPattern,
-            targetType: originalExercise.targetType,
-            targetValue: originalExercise.targetValue,
-            restSeconds: originalExercise.restSeconds,
-          },
-          reason,
-          optionalNote: optionalNote.trim() || undefined,
-        }),
-      });
+    const payload = JSON.stringify({
+      track: profile.track,
+      level: profile.level,
+      militaryBranch: profile.track === 'military' ? profile.militaryBranch : undefined,
+      originalExercise: {
+        name: originalExercise.name,
+        movementPattern: originalExercise.movementPattern,
+        targetType: originalExercise.targetType,
+        targetValue: originalExercise.targetValue,
+        restSeconds: originalExercise.restSeconds,
+      },
+      reason,
+      optionalNote: optionalNote.trim() || undefined,
+    });
 
-      const data = await response.json();
-      if (!response.ok || !data?.replacement) {
-        throw new Error(data?.error || 'Failed to fetch an exercise swap.');
+    const endpoints = ['/api/exercise-swap', '/api/gemini/exercise-swap'];
+
+    try {
+      let lastErrorMessage = 'Failed to fetch an exercise swap.';
+
+      for (const endpoint of endpoints) {
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: payload,
+        });
+
+        const rawText = await response.text();
+        let data: any = null;
+        try {
+          data = rawText ? JSON.parse(rawText) : null;
+        } catch {
+          data = null;
+        }
+
+        if (response.ok && data?.replacement) {
+          setSuggestion(data.replacement as SwappedExerciseSuggestion);
+          return;
+        }
+
+        if (data?.error) {
+          lastErrorMessage = data.error;
+          break;
+        }
+
+        const isHtmlFallback =
+          rawText.trim().startsWith('<') ||
+          (response.headers.get('content-type') || '').includes('text/html');
+        if (isHtmlFallback) {
+          lastErrorMessage =
+            'The exercise swap API is temporarily unavailable on this host. Refresh the page and try again.';
+          continue;
+        }
+
+        lastErrorMessage = `Swap request failed (HTTP ${response.status}). Please try again.`;
+        break;
       }
 
-      setSuggestion(data.replacement as SwappedExerciseSuggestion);
+      throw new Error(lastErrorMessage);
     } catch (err: any) {
       setError(err?.message || 'Unable to reach the swap service right now.');
     } finally {

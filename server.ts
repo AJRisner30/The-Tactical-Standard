@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { type Request, type Response, type NextFunction } from 'express';
 import http from 'http';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI, Type, Modality, LiveServerMessage, ThinkingLevel } from '@google/genai';
@@ -3186,193 +3186,228 @@ RULES:
   app.post('/api/gemini/chat', handleCoachChatRequest);
 
   // On-demand In-Workout Single-Exercise Swap (Opt-in AI, session-only — never mutates static programs)
-  app.post('/api/exercise-swap', async (req: Request, res: Response) => {
-    const body = req.body || {};
-    const track = typeof body.track === 'string' ? body.track.trim().slice(0, 40) : 'general';
-    const level = typeof body.level === 'string' ? body.level.trim().slice(0, 40) : 'intermediate';
-    const militaryBranch =
-      typeof body.militaryBranch === 'string' ? body.militaryBranch.trim().slice(0, 40) : undefined;
-    const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 120) : '';
-    const optionalNote =
-      typeof body.optionalNote === 'string' ? body.optionalNote.trim().slice(0, 400) : '';
-    const original = body.originalExercise;
+  const handleExerciseSwapRequest = async (req: Request, res: Response) => {
+    try {
+      const body = req.body || {};
+      const track = typeof body.track === 'string' ? body.track.trim().slice(0, 40) : 'general';
+      const level = typeof body.level === 'string' ? body.level.trim().slice(0, 40) : 'intermediate';
+      const militaryBranch =
+        typeof body.militaryBranch === 'string' ? body.militaryBranch.trim().slice(0, 40) : undefined;
+      const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 120) : '';
+      const optionalNote =
+        typeof body.optionalNote === 'string' ? body.optionalNote.trim().slice(0, 400) : '';
+      const original = body.originalExercise;
 
-    if (
-      !original ||
-      typeof original !== 'object' ||
-      typeof original.name !== 'string' ||
-      !original.name.trim()
-    ) {
-      return res.status(400).json({ error: 'originalExercise.name is required.' });
-    }
-    if (!reason) {
-      return res.status(400).json({ error: 'Swap reason is required.' });
-    }
-
-    const ai = getGeminiClient();
-    if (!ai) {
-      return res.status(503).json({
-        error: 'Gemini API is not configured on this server. Add GEMINI_API_KEY in Settings > Secrets.',
-      });
-    }
-
-    const origName = String(original.name).trim().slice(0, 140);
-    const origPattern =
-      typeof original.movementPattern === 'string' && original.movementPattern.trim()
-        ? original.movementPattern.trim().slice(0, 40)
-        : 'compound';
-    const origTargetType = original.targetType === 'time' ? 'time' : 'reps';
-    const origTargetValue =
-      typeof original.targetValue === 'string' && original.targetValue.trim()
-        ? original.targetValue.trim().slice(0, 40)
-        : origTargetType === 'time'
-        ? '45s'
-        : '8-10';
-    const origRestSeconds =
-      typeof original.restSeconds === 'number' && Number.isFinite(original.restSeconds)
-        ? Math.max(15, Math.min(300, Math.round(original.restSeconds)))
-        : 60;
-
-    const systemInstruction = [
-      'You are an expert tactical and general strength & conditioning coach.',
-      'Your task is to recommend ONE practical, safe, immediately actionable replacement exercise for an athlete mid-workout.',
-      'Rules:',
-      '1. Match the training intent and movementPattern whenever safe, UNLESS the reason is discomfort/injury (then choose a joint-friendly variation that avoids aggravating the area).',
-      '2. If original targetType is "time" (e.g., carries, sleds, planks, timed holds), prefer preserving targetType: "time" and an appropriate timed targetValue (e.g., "45s", "60s").',
-      '3. If reason is "Shorter on time", pick a faster-setup or slightly tighter-rest alternative that maintains stimulus.',
-      '4. If reason is "Equipment unavailable", pick a minimal-equipment or bodyweight/dumbbell alternative that delivers the same stimulus.',
-      '5. Tailor difficulty to the athlete level (beginner, intermediate, advanced) and context (track & militaryBranch if military).',
-      '6. Never recommend the exact same exercise name.',
-    ].join('\n');
-
-    const prompt = [
-      `Athlete Profile:`,
-      `- Track: ${track}`,
-      `- Experience Level: ${level}`,
-      track === 'military' && militaryBranch ? `- Military Branch: ${militaryBranch}` : null,
-      ``,
-      `Original Exercise:`,
-      `- Name: ${origName}`,
-      `- Movement Pattern: ${origPattern}`,
-      `- Target Type: ${origTargetType}`,
-      `- Target Value: ${origTargetValue}`,
-      `- Current Rest: ${origRestSeconds}s`,
-      ``,
-      `Swap Reason: ${reason}`,
-      optionalNote ? `Additional Athlete Note: ${optionalNote}` : null,
-      ``,
-      `Return ONE optimal replacement exercise in JSON format.`,
-    ]
-      .filter(Boolean)
-      .join('\n');
-
-    const swapSchema = {
-      type: 'object',
-      properties: {
-        name: { type: 'string', description: 'Replacement exercise name' },
-        movementPattern: {
-          type: 'string',
-          description: 'Primary movement pattern such as hinge, squat, push, pull, carry, core, lunge, conditioning',
-        },
-        targetType: {
-          type: 'string',
-          enum: ['reps', 'time'],
-          description: 'Whether the exercise is measured in reps or time',
-        },
-        targetValue: {
-          type: 'string',
-          description: 'Rep range (e.g. "8-10" or "10/leg") or timed duration (e.g. "45s" or "60s")',
-        },
-        restSeconds: {
-          type: 'integer',
-          description: 'Recommended rest in seconds between sets (30 to 180)',
-        },
-        rationale: {
-          type: 'string',
-          description: '1-2 concise sentences explaining why this swap fits the reason and athlete profile',
-        },
-        coachingCue: {
-          type: 'string',
-          description: 'One short actionable form or pacing cue',
-        },
-      },
-      required: ['name', 'movementPattern', 'targetType', 'targetValue', 'restSeconds', 'rationale', 'coachingCue'],
-    };
-
-    const modelsToTry = ['gemini-helium', 'gemini-4-hydrogen'];
-    let lastError: any = null;
-
-    for (const modelName of modelsToTry) {
-      try {
-        const interaction = await callWithTimeout(
-          ai.interactions.create({
-            model: modelName,
-            input: prompt,
-            system_instruction: systemInstruction,
-            generation_config: {
-              thinking_level: 'low',
-            },
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: swapSchema,
-            },
-            store: false,
-          }),
-          25000
-        );
-
-        const rawText = (interaction.output_text ?? '').trim();
-        if (!rawText) {
-          throw new Error(`Empty response from ${modelName}`);
-        }
-        const parsed = JSON.parse(rawText);
-        if (!parsed || typeof parsed.name !== 'string' || !parsed.name.trim()) {
-          throw new Error('Malformed replacement exercise payload');
-        }
-
-        return res.json({
-          success: true,
-          source: modelName,
-          replacement: {
-            name: parsed.name.trim(),
-            movementPattern:
-              typeof parsed.movementPattern === 'string' && parsed.movementPattern.trim()
-                ? parsed.movementPattern.trim().toLowerCase()
-                : origPattern,
-            targetType: parsed.targetType === 'time' ? 'time' : 'reps',
-            targetValue:
-              typeof parsed.targetValue === 'string' && parsed.targetValue.trim()
-                ? parsed.targetValue.trim()
-                : origTargetValue,
-            restSeconds:
-              typeof parsed.restSeconds === 'number' && Number.isFinite(parsed.restSeconds)
-                ? Math.max(20, Math.min(240, Math.round(parsed.restSeconds)))
-                : origRestSeconds,
-            rationale:
-              typeof parsed.rationale === 'string' ? parsed.rationale.trim() : '',
-            coachingCue:
-              typeof parsed.coachingCue === 'string' ? parsed.coachingCue.trim() : '',
-          },
-        });
-      } catch (err: any) {
-        lastError = err;
-        const status = err?.status || err?.statusCode || err?.code;
-        console.warn(`[Server] /api/exercise-swap failed on ${modelName}:`, err?.message || err);
-        if (status === 401 || status === 403) break;
+      if (
+        !original ||
+        typeof original !== 'object' ||
+        typeof original.name !== 'string' ||
+        !original.name.trim()
+      ) {
+        return res.status(400).json({ error: 'originalExercise.name is required.' });
       }
-    }
+      if (!reason) {
+        return res.status(400).json({ error: 'Swap reason is required.' });
+      }
 
-    const status = lastError?.status || lastError?.statusCode;
-    if (status === 429) {
-      return res.status(429).json({
-        error: 'Swap service is temporarily busy. Wait a few seconds and try again.',
+      const ai = getGeminiClient();
+      if (!ai) {
+        return res.status(503).json({
+          error: 'Gemini API is not configured on this server. Add GEMINI_API_KEY in Settings > Secrets.',
+        });
+      }
+
+      const origName = String(original.name).trim().slice(0, 140);
+      const origPattern =
+        typeof original.movementPattern === 'string' && original.movementPattern.trim()
+          ? original.movementPattern.trim().slice(0, 40)
+          : 'compound';
+      const origTargetType = original.targetType === 'time' ? 'time' : 'reps';
+      const origTargetValue =
+        typeof original.targetValue === 'string' && original.targetValue.trim()
+          ? original.targetValue.trim().slice(0, 40)
+          : origTargetType === 'time'
+          ? '45s'
+          : '8-10';
+      const origRestSeconds =
+        typeof original.restSeconds === 'number' && Number.isFinite(original.restSeconds)
+          ? Math.max(15, Math.min(300, Math.round(original.restSeconds)))
+          : 60;
+
+      const systemInstruction = [
+        'You are an expert tactical and general strength & conditioning coach.',
+        'Your task is to recommend ONE practical, safe, immediately actionable replacement exercise for an athlete mid-workout.',
+        'Rules:',
+        '1. Match the training intent and movementPattern whenever safe, UNLESS the reason is discomfort/injury (then choose a joint-friendly variation that avoids aggravating the area).',
+        '2. If original targetType is "time" (e.g., carries, sleds, planks, timed holds), prefer preserving targetType: "time" and an appropriate timed targetValue (e.g., "45s", "60s").',
+        '3. If reason is "Shorter on time", pick a faster-setup or slightly tighter-rest alternative that maintains stimulus.',
+        '4. If reason is "Equipment unavailable", pick a minimal-equipment or bodyweight/dumbbell alternative that delivers the same stimulus.',
+        '5. Tailor difficulty to the athlete level (beginner, intermediate, advanced) and context (track & militaryBranch if military).',
+        '6. Never recommend the exact same exercise name.',
+      ].join('\n');
+
+      const prompt = [
+        `Athlete Profile:`,
+        `- Track: ${track}`,
+        `- Experience Level: ${level}`,
+        track === 'military' && militaryBranch ? `- Military Branch: ${militaryBranch}` : null,
+        ``,
+        `Original Exercise:`,
+        `- Name: ${origName}`,
+        `- Movement Pattern: ${origPattern}`,
+        `- Target Type: ${origTargetType}`,
+        `- Target Value: ${origTargetValue}`,
+        `- Current Rest: ${origRestSeconds}s`,
+        ``,
+        `Swap Reason: ${reason}`,
+        optionalNote ? `Additional Athlete Note: ${optionalNote}` : null,
+        ``,
+        `Return ONE optimal replacement exercise in JSON format.`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const swapSchema = {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: 'Replacement exercise name' },
+          movementPattern: {
+            type: 'string',
+            description: 'Primary movement pattern such as hinge, squat, push, pull, carry, core, lunge, conditioning',
+          },
+          targetType: {
+            type: 'string',
+            enum: ['reps', 'time'],
+            description: 'Whether the exercise is measured in reps or time',
+          },
+          targetValue: {
+            type: 'string',
+            description: 'Rep range (e.g. "8-10" or "10/leg") or timed duration (e.g. "45s" or "60s")',
+          },
+          restSeconds: {
+            type: 'integer',
+            description: 'Recommended rest in seconds between sets (30 to 180)',
+          },
+          rationale: {
+            type: 'string',
+            description: '1-2 concise sentences explaining why this swap fits the reason and athlete profile',
+          },
+          coachingCue: {
+            type: 'string',
+            description: 'One short actionable form or pacing cue',
+          },
+        },
+        required: ['name', 'movementPattern', 'targetType', 'targetValue', 'restSeconds', 'rationale', 'coachingCue'],
+      };
+
+      const modelsToTry = ['gemini-helium', 'gemini-4-hydrogen'];
+      let lastError: any = null;
+
+      for (const modelName of modelsToTry) {
+        try {
+          const interaction = await callWithTimeout(
+            ai.interactions.create({
+              model: modelName,
+              input: prompt,
+              system_instruction: systemInstruction,
+              generation_config: {
+                thinking_level: 'low',
+              },
+              response_format: {
+                type: 'text',
+                mime_type: 'application/json',
+                schema: swapSchema,
+              },
+              store: false,
+            }),
+            25000
+          );
+
+          const rawText = (interaction.output_text ?? '')
+            .trim()
+            .replace(/^```(?:json)?\s*/i, '')
+            .replace(/\s*```$/i, '')
+            .trim();
+          if (!rawText) {
+            throw new Error(`Empty response from ${modelName}`);
+          }
+          const parsed = JSON.parse(rawText);
+          if (!parsed || typeof parsed.name !== 'string' || !parsed.name.trim()) {
+            throw new Error('Malformed replacement exercise payload');
+          }
+
+          return res.json({
+            success: true,
+            source: modelName,
+            replacement: {
+              name: parsed.name.trim(),
+              movementPattern:
+                typeof parsed.movementPattern === 'string' && parsed.movementPattern.trim()
+                  ? parsed.movementPattern.trim().toLowerCase()
+                  : origPattern,
+              targetType: parsed.targetType === 'time' ? 'time' : 'reps',
+              targetValue:
+                typeof parsed.targetValue === 'string' && parsed.targetValue.trim()
+                  ? parsed.targetValue.trim()
+                  : origTargetValue,
+              restSeconds:
+                typeof parsed.restSeconds === 'number' && Number.isFinite(parsed.restSeconds)
+                  ? Math.max(20, Math.min(240, Math.round(parsed.restSeconds)))
+                  : origRestSeconds,
+              rationale:
+                typeof parsed.rationale === 'string' ? parsed.rationale.trim() : '',
+              coachingCue:
+                typeof parsed.coachingCue === 'string' ? parsed.coachingCue.trim() : '',
+            },
+          });
+        } catch (err: any) {
+          lastError = err;
+          const status = err?.status || err?.statusCode || err?.code;
+          console.warn(`[Server] /api/exercise-swap failed on ${modelName}:`, err?.message || err);
+          if (status === 401 || status === 403) break;
+        }
+      }
+
+      const status = lastError?.status || lastError?.statusCode;
+      if (status === 429) {
+        return res.status(429).json({
+          error: 'Swap service is temporarily busy. Wait a few seconds and try again.',
+        });
+      }
+      if (status === 401 || status === 403) {
+        return res.status(status).json({
+          error: 'Gemini API key was rejected. Please verify GEMINI_API_KEY in Settings > Secrets.',
+        });
+      }
+      return res.status(502).json({
+        error: 'Unable to generate an exercise swap right now. Please try again shortly.',
+        details: lastError?.message || 'Upstream request failed',
+      });
+    } catch (unexpectedErr: any) {
+      console.error('[Server] Unexpected /api/exercise-swap error:', unexpectedErr);
+      return res.status(500).json({
+        error: 'Unexpected error while processing exercise swap. Please try again.',
       });
     }
-    return res.status(502).json({
-      error: 'Unable to generate an exercise swap right now. Please try again shortly.',
-      details: lastError?.message || 'Upstream request failed',
-    });
+  };
+
+  app.post('/api/exercise-swap', handleExerciseSwapRequest);
+  app.post('/api/gemini/exercise-swap', handleExerciseSwapRequest);
+
+  // Never let unmatched /api/* requests fall through to Vite/SPA HTML fallback
+  app.use('/api', (_req, res) => {
+    return res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  // Always return JSON for Express errors on /api/* (e.g. malformed JSON body) instead of default HTML error pages
+  app.use((err: any, req: Request, res: Response, next: NextFunction) => {
+    if (req.path.startsWith('/api')) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({
+        error: err?.message || 'Server error processing API request.',
+      });
+    }
+    return next(err);
   });
 
   const server = http.createServer(app);
