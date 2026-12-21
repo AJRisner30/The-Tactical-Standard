@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeftRight,
@@ -9,6 +9,10 @@ import {
 } from 'lucide-react';
 import { useMasterProfile } from '../context/MasterProfileContext';
 import { ExerciseSwapReason, ExerciseTargetType } from '../types/programFamilies';
+import {
+  ExerciseSwapOption,
+  getLiveExerciseSwapOptions,
+} from '../utils/inWorkoutStandardsAndSwaps';
 
 export interface OriginalExerciseForSwap {
   name: string;
@@ -50,6 +54,12 @@ const SWAP_REASONS: Array<{ value: ExerciseSwapReason; description: string }> = 
   },
 ];
 
+function preferredTierForReason(reason: ExerciseSwapReason): ExerciseSwapOption['tier'] {
+  if (reason === 'Discomfort / injury') return 'Joint Safe';
+  if (reason === 'Shorter on time') return 'Field / Bodyweight';
+  return 'Equipment Busy';
+}
+
 export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
   isOpen,
   originalExercise,
@@ -62,6 +72,17 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<SwappedExerciseSuggestion | null>(null);
+
+  const offlineSwapOptions = useMemo(() => {
+    if (!originalExercise) return [];
+    const options = getLiveExerciseSwapOptions(originalExercise.name);
+    const preferredTier = preferredTierForReason(reason);
+    return [...options].sort((a, b) => {
+      if (a.tier === preferredTier && b.tier !== preferredTier) return -1;
+      if (b.tier === preferredTier && a.tier !== preferredTier) return 1;
+      return 0;
+    });
+  }, [originalExercise, reason]);
 
   if (!isOpen || !originalExercise) return null;
 
@@ -111,7 +132,9 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
       }
 
       if (response.status === 502 || response.status === 503 || response.status === 504) {
-        throw new Error('The AI swap service timed out. Please tap Find Replacement to try again.');
+        throw new Error(
+          'Live AI swap timed out. Tap Find Replacement to retry, or pick an instant offline swap below.'
+        );
       }
 
       const isHtmlFallback =
@@ -119,16 +142,45 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
         (response.headers.get('content-type') || '').includes('text/html');
       if (isHtmlFallback) {
         throw new Error(
-          `Received HTML instead of JSON (HTTP ${response.status}). Make sure you are running on the full-stack app URL with the backend server active.`
+          `Live AI swap endpoint is not active on this host (HTTP ${response.status}). You can pick an instant offline swap below, or redeploy with GEMINI_API_KEY configured on the server/Netlify.`
         );
       }
 
-      throw new Error(`Swap request failed (HTTP ${response.status}). Please try again.`);
+      throw new Error(
+        `Live AI swap failed (HTTP ${response.status}). You can retry or pick an instant offline swap below.`
+      );
     } catch (err: any) {
-      setError(err?.message || 'Unable to reach the swap service right now.');
+      setError(
+        err?.message ||
+          'Unable to reach the live AI swap service right now. Pick an instant offline swap below.'
+      );
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleApplyOfflineOption = (opt: ExerciseSwapOption) => {
+    const adjustedRest =
+      reason === 'Shorter on time'
+        ? Math.max(30, originalExercise.restSeconds - 15)
+        : originalExercise.restSeconds;
+
+    onApplySwap({
+      name: opt.name,
+      movementPattern: originalExercise.movementPattern,
+      targetType: originalExercise.targetType,
+      targetValue: originalExercise.targetValue,
+      restSeconds: adjustedRest,
+      rationale: opt.reason,
+      coachingCue:
+        reason === 'Discomfort / injury'
+          ? 'Keep reps controlled within a pain-free range of motion.'
+          : 'Maintain crisp form and match your prescribed RPE.',
+    });
+    setSuggestion(null);
+    setOptionalNote('');
+    setError(null);
+    onClose();
   };
 
   const handleConfirmApply = () => {
@@ -237,20 +289,51 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
             />
           </div>
 
-          {/* Error Banner */}
+          {/* Error Banner + Instant Offline Swap Library */}
           {error && (
-            <div className="p-3 rounded-xl bg-red-950/50 border border-red-500/40 text-red-200 text-xs flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-              <span>{error}</span>
+            <div className="space-y-3">
+              <div className="p-3 rounded-xl bg-red-950/50 border border-red-500/40 text-red-200 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+
+              {offlineSwapOptions.length > 0 && (
+                <div className="p-3.5 rounded-xl bg-zinc-900/90 border border-zinc-800 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
+                      Offline Swap Library (Instant)
+                    </span>
+                    <span className="text-[10px] text-zinc-500">Tap any option to apply</span>
+                  </div>
+                  <div className="space-y-2">
+                    {offlineSwapOptions.map((opt, idx) => (
+                      <button
+                        key={`${opt.tier}-${opt.name}`}
+                        type="button"
+                        onClick={() => handleApplyOfflineOption(opt)}
+                        className="w-full text-left p-3 rounded-xl bg-zinc-950 hover:bg-zinc-800/80 border border-zinc-800 hover:border-amber-500/50 transition-all cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="text-xs font-bold text-white">{opt.name}</span>
+                          <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-amber-300 shrink-0">
+                            {idx === 0 ? `${opt.tier} · Match` : opt.tier}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-zinc-400 leading-snug">{opt.reason}</p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
-          {/* Suggested Replacement Preview */}
+          {/* Suggested Replacement Preview (AI Response) */}
           {suggestion && (
             <div className="p-4 rounded-xl bg-emerald-950/30 border border-emerald-500/40 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">
-                  Recommended Replacement
+                  AI Recommended Replacement
                 </span>
                 <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-zinc-300">
                   {suggestion.movementPattern}

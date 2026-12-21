@@ -1,6 +1,10 @@
 [build]
   publish = "dist"
   command = "npm run build"
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
 
 [build.environment]
   # The Firebase web config in firebase-applet-config.json (apiKey, OAuth client ID,
@@ -8,6 +12,18 @@
   # Netlify's smart detection flags the "AIza..." key pattern, so it is disabled here.
   # Standard secrets scanning (for values of env vars) remains enabled.
   SECRETS_SCAN_SMART_DETECTION_ENABLED = "false"
+
+[[redirects]]
+  from = "/api/exercise-swap"
+  to = "/.netlify/functions/exercise-swap"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/gemini/exercise-swap"
+  to = "/.netlify/functions/exercise-swap"
+  status = 200
+  force = true
 
 [[redirects]]
   from = "/*"
