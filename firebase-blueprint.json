@@ -251,6 +251,32 @@
         "updatedAt": { "type": "string", "maxLength": 100, "description": "Last update ISO timestamp" }
       },
       "required": ["id", "scope", "trackId", "weekNumber", "dayInWeek", "exerciseOrder", "isActive", "updatedAt"]
+    },
+    "UserMasterProfile": {
+      "title": "UserMasterProfile",
+      "description": "Master user profile storing selected training track (general, law_enforcement, military), experience level (beginner, intermediate, advanced), and military branch when on the military track.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "description": "Firebase Auth user ID of the profile owner" },
+        "track": {
+          "type": "string",
+          "enum": ["general", "law_enforcement", "military"],
+          "description": "Active training track"
+        },
+        "level": {
+          "type": "string",
+          "enum": ["beginner", "intermediate", "advanced"],
+          "description": "Experience level for client-side workout scaling"
+        },
+        "militaryBranch": {
+          "type": "string",
+          "enum": ["army", "air_force", "navy", "marine_corps", "space_force", "coast_guard"],
+          "description": "Selected U.S. military branch (used when track is military)"
+        },
+        "onboardingCompleted": { "type": "boolean", "description": "Whether the user has confirmed their initial master profile selection" },
+        "updatedAt": { "type": "string", "maxLength": 100, "description": "Last update ISO timestamp" }
+      },
+      "required": ["userId", "track", "level", "militaryBranch", "onboardingCompleted", "updatedAt"]
     }
   },
   "firestore": {
@@ -293,6 +319,10 @@
     "/exerciseOrderOverrides/{overrideId}": {
       "schema": "ExerciseOrderOverride",
       "description": "Coach-managed exercise sequence overrides for built-in program days and single-day split workouts, readable by signed-in athletes and writable exclusively by Coach Aryan Risner."
+    },
+    "/user_master_profiles/{userId}": {
+      "schema": "UserMasterProfile",
+      "description": "Per-user master profile storing training track, experience level, and military branch, scoped strictly to the owning user."
     }
   }
 }

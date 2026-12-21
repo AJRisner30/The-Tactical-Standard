@@ -75,6 +75,9 @@ export interface ExerciseTemplate {
   originalExerciseName?: string;
   adaptationReason?: string;
   scalingNote?: string;
+  movementPattern?: string;
+  targetType?: 'reps' | 'time';
+  isPrimary?: boolean;
 }
 
 export interface WorkoutProgram {
@@ -194,6 +197,9 @@ export interface LiveExerciseSession {
   distanceMiles?: number;
   distance_miles?: number;
   autoOverload?: AutoOverloadRecommendation;
+  movementPattern?: string;
+  targetType?: 'reps' | 'time';
+  isPrimary?: boolean;
   sets: LiveSet[];
 }
 

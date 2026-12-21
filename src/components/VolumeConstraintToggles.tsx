@@ -3,6 +3,7 @@ import { SlidersHorizontal, ChevronDown, RotateCcw } from 'lucide-react';
 import { ConstraintMode, VolumeTier } from '../types/trainingTracks';
 import { OperationalCondition } from '../types';
 import { OPERATIONAL_CONDITIONS } from '../utils/operationalAdjuster';
+import { useMasterProfile } from '../context/MasterProfileContext';
 
 export interface VolumeConstraintTogglesProps {
   volumeTier: VolumeTier;
@@ -25,6 +26,8 @@ export const VolumeConstraintToggles: React.FC<VolumeConstraintTogglesProps> = (
   volumeReductionPct = 0,
   swappedCount = 0,
 }) => {
+  const { profile } = useMasterProfile();
+  const isGeneralTrack = profile.track === 'general';
   const [isExpanded, setIsExpanded] = useState(false);
 
   const activeOpMeta =
@@ -36,10 +39,12 @@ export const VolumeConstraintToggles: React.FC<VolumeConstraintTogglesProps> = (
       ? 'Low-Impact'
       : constraintMode === 'minimal_gear'
       ? 'Minimal Gear'
+      : isGeneralTrack
+      ? 'Full Program'
       : 'Full Duty';
 
   const hasCustomAdjustments =
-    constraintMode !== 'full_duty' || operationalCondition !== 'garrison';
+    constraintMode !== 'full_duty' || (!isGeneralTrack && operationalCondition !== 'garrison');
 
   const handleResetDefaults = () => {
     onChangeVolumeTier('standard');
@@ -71,10 +76,14 @@ export const VolumeConstraintToggles: React.FC<VolumeConstraintTogglesProps> = (
             <span className={constraintMode !== 'full_duty' ? 'text-emerald-400 font-medium' : 'text-slate-200'}>
               {modeLabel}
             </span>
-            <span className="mx-1.5 text-slate-600">/</span>
-            <span className={operationalCondition !== 'garrison' ? 'text-sky-400 font-medium' : 'text-slate-200'}>
-              {activeOpMeta.shortLabel}
-            </span>
+            {!isGeneralTrack && (
+              <>
+                <span className="mx-1.5 text-slate-600">/</span>
+                <span className={operationalCondition !== 'garrison' ? 'text-sky-400 font-medium' : 'text-slate-200'}>
+                  {activeOpMeta.shortLabel}
+                </span>
+              </>
+            )}
           </span>
 
           {(volumeReductionPct > 0 || swappedCount > 0) && (
@@ -121,7 +130,7 @@ export const VolumeConstraintToggles: React.FC<VolumeConstraintTogglesProps> = (
 
       {/* Progressive Disclosure Controls Panel */}
       {isExpanded && (
-        <div className="px-4 pb-4 pt-3 border-t border-[#1E2635] grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className={`px-4 pb-4 pt-3 border-t border-[#1E2635] grid grid-cols-1 ${isGeneralTrack ? 'lg:grid-cols-2' : 'lg:grid-cols-3'} gap-4`}>
           {/* 1. Volume Tier */}
           <div className="space-y-1.5">
             <div className="text-[11px] font-medium text-slate-400">Volume Tier</div>
@@ -175,7 +184,7 @@ export const VolumeConstraintToggles: React.FC<VolumeConstraintTogglesProps> = (
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
-                Full Duty
+                {isGeneralTrack ? 'Full Program' : 'Full Duty'}
               </button>
               <button
                 type="button"
@@ -204,38 +213,40 @@ export const VolumeConstraintToggles: React.FC<VolumeConstraintTogglesProps> = (
             </div>
           </div>
 
-          {/* 3. Operational Condition (scales strength + cardio) */}
-          <div className="space-y-1.5">
-            <div className="text-[11px] font-medium text-slate-400">
-              Duty Condition (Scales Strength + Cardio)
+          {/* 3. Operational Condition (scales strength + cardio — Tactical/Military tracks only) */}
+          {!isGeneralTrack && (
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-medium text-slate-400">
+                Duty Condition (Scales Strength + Cardio)
+              </div>
+              <div
+                role="group"
+                aria-label="1-Tap Operational Condition Adjuster"
+                className="inline-flex items-center p-1 rounded-lg bg-[#0B0E14] border border-[#222B3B] gap-1 overflow-x-auto no-scrollbar max-w-full"
+              >
+                {OPERATIONAL_CONDITIONS.map((cond) => {
+                  const isSelected = operationalCondition === cond.id;
+                  return (
+                    <button
+                      key={cond.id}
+                      type="button"
+                      onClick={() => onChangeOperationalCondition(cond.id)}
+                      aria-pressed={isSelected}
+                      className={`min-h-[38px] px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        isSelected
+                          ? cond.id === 'garrison'
+                            ? 'bg-slate-200 text-[#0B0E14]'
+                            : 'bg-sky-400 text-[#0B0E14]'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {cond.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div
-              role="group"
-              aria-label="1-Tap Operational Condition Adjuster"
-              className="inline-flex items-center p-1 rounded-lg bg-[#0B0E14] border border-[#222B3B] gap-1 overflow-x-auto no-scrollbar max-w-full"
-            >
-              {OPERATIONAL_CONDITIONS.map((cond) => {
-                const isSelected = operationalCondition === cond.id;
-                return (
-                  <button
-                    key={cond.id}
-                    type="button"
-                    onClick={() => onChangeOperationalCondition(cond.id)}
-                    aria-pressed={isSelected}
-                    className={`min-h-[38px] px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                      isSelected
-                        ? cond.id === 'garrison'
-                          ? 'bg-slate-200 text-[#0B0E14]'
-                          : 'bg-sky-400 text-[#0B0E14]'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    {cond.shortLabel}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          )}
         </div>
       )}
     </div>

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import { FirebaseProvider } from './context/FirebaseContext.tsx';
+import { MasterProfileProvider } from './context/MasterProfileContext.tsx';
 
 // Ensure any stale Service Workers or poisoned caches are cleaned up on boot
 if (typeof window !== 'undefined') {
@@ -91,7 +92,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <RootErrorBoundary>
       <FirebaseProvider>
-        <App />
+        <MasterProfileProvider>
+          <App />
+        </MasterProfileProvider>
       </FirebaseProvider>
     </RootErrorBoundary>
   </StrictMode>

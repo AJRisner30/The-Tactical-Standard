@@ -25,6 +25,7 @@ import {
 import { recommendProgramFromAftResult } from '../utils/aftWeaknessRecommender';
 import { getStoredPtTestLogs } from '../utils/storage';
 import { TacticalStandardCompanyEmblem } from './BrandingLogos';
+import { MasterProfileSelectors } from './MasterProfileSelectors';
 
 interface AbilityQuestionnaireModalProps {
   isOpen: boolean;
@@ -339,6 +340,14 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
 
         {/* Scrollable Body */}
         <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-6">
+          {/* Master Profile Track / Level / Branch Selector */}
+          <div className="bg-[#0e1217] border border-zinc-800 rounded-2xl p-4 space-y-2.5">
+            <div className="text-xs font-bold uppercase tracking-wider text-amber-400">
+              Training Track &amp; Experience Level
+            </div>
+            <MasterProfileSelectors compact />
+          </div>
+
           {/* ============================================================ */}
           {/* MODE B: MATCH BY AFT SCORE (WEAKNESS-TARGETED RECOMMENDER)  */}
           {/* ============================================================ */}

@@ -53,6 +53,11 @@ import {
   DIME_WARMUP_ROUTINE,
   DimeWarmupStatus,
 } from './DimeWarmupBlock';
+import {
+  ExerciseSwapModal,
+  SwappedExerciseSuggestion,
+} from './ExerciseSwapModal';
+import { inferMovementPattern } from '../types/programFamilies';
 
 interface ActiveWorkoutModalProps {
   program: WorkoutProgram;
@@ -394,6 +399,9 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
           targetHoldSeconds: isHoldOnly ? (parsedHoldSecs || 45) : undefined,
           format: 'straight',
           distance_miles: isHoldOnly ? undefined : template.distance_miles,
+          movementPattern: template.movementPattern || inferMovementPattern(template.name, template.muscleGroup),
+          targetType: template.targetType || 'time',
+          isPrimary: template.isPrimary,
           autoOverload: overload,
           sets: initialSets,
         };
@@ -470,6 +478,9 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
           isCarryDistance: isCarry,
           isIntervalRun: isInterval,
           format: 'straight',
+          movementPattern: template.movementPattern || inferMovementPattern(template.name, template.muscleGroup),
+          targetType: template.targetType || 'reps',
+          isPrimary: template.isPrimary,
           autoOverload: overload,
           sets: initialSets,
         };
@@ -530,8 +541,58 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
   // Live 1-Tap Exercise Swap & Official Event Standards Drawer
   const [isSwapDrawerOpen, setIsSwapDrawerOpen] = useState<boolean>(false);
   const [customSwapName, setCustomSwapName] = useState<string>('');
+  const [swapModalExerciseIndex, setSwapModalExerciseIndex] = useState<number | null>(null);
   const [isStandardsDrawerOpen, setIsStandardsDrawerOpen] = useState<boolean>(false);
   const [selectedStandardId, setSelectedStandardId] = useState<string>(MILITARY_EVENT_STANDARDS[0].id);
+
+  // Replace ONLY the targeted exercise in the active workout session state (never mutates programFamilies.json)
+  const handleApplyAiSwap = (targetIndex: number, replacement: SwappedExerciseSuggestion) => {
+    setExercises((prev) =>
+      prev.map((ex, idx) => {
+        if (idx !== targetIndex) return ex;
+        const nextIsTimed = replacement.targetType === 'time';
+        const nextIsBodyweight = isBodyweightExercise(replacement.name, replacement.coachingCue || '');
+        const parsedHoldSecs = nextIsTimed
+          ? parseTimedHoldSeconds(replacement.targetValue, replacement.name)
+          : undefined;
+        const { min: repMin } = parseRepRangeBounds(replacement.targetValue);
+        const noteParts = [
+          replacement.rationale ? `Swap: ${replacement.rationale}` : '',
+          replacement.coachingCue ? `Cue: ${replacement.coachingCue}` : '',
+        ].filter(Boolean);
+
+        return {
+          ...ex,
+          exerciseName: replacement.name,
+          movementPattern: replacement.movementPattern,
+          targetType: replacement.targetType,
+          targetReps: replacement.targetValue,
+          restPeriodSeconds: replacement.restSeconds,
+          isTimed: nextIsTimed,
+          isBodyweight: nextIsBodyweight,
+          targetHoldSeconds: nextIsTimed ? parsedHoldSecs || 45 : undefined,
+          notes: noteParts.join(' • ') || ex.notes,
+          sets: ex.sets.map((s) =>
+            s.completed
+              ? s
+              : {
+                  ...s,
+                  restSeconds: replacement.restSeconds,
+                  isTimed: nextIsTimed,
+                  weightLbs: nextIsBodyweight ? 0 : s.weightLbs,
+                  reps: nextIsTimed ? 1 : repMin || s.reps,
+                  timeSeconds: nextIsTimed ? parsedHoldSecs || 45 : s.timeSeconds,
+                  timeFormatted: nextIsTimed
+                    ? formatSecondsClock(parsedHoldSecs || 45)
+                    : s.timeFormatted,
+                }
+          ),
+        };
+      })
+    );
+    soundManager.playSetLogged();
+    haptics.success();
+  };
 
   // Close swap panel when moving between exercises
   useEffect(() => {
@@ -1537,17 +1598,27 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
               const isDone = setsDone === ex.sets.length;
               const isCurrent = activeStage === 'exercises' && idx === activeExerciseIndex;
 
+              const selectExercise = () => {
+                if (activeStage === 'dime_warmup' && dimeWarmupStatus === 'pending' && completedDimeStepIds.length === 0) {
+                  setDimeWarmupStatus('skipped');
+                }
+                setActiveStage('exercises');
+                setActiveExerciseIndex(idx);
+              };
+
               return (
-                <button
+                <div
                   key={ex.exerciseId}
-                  onClick={() => {
-                    if (activeStage === 'dime_warmup' && dimeWarmupStatus === 'pending' && completedDimeStepIds.length === 0) {
-                      setDimeWarmupStatus('skipped');
+                  role="button"
+                  tabIndex={0}
+                  onClick={selectExercise}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      selectExercise();
                     }
-                    setActiveStage('exercises');
-                    setActiveExerciseIndex(idx);
                   }}
-                  className={`w-full text-left p-2 rounded-xl transition-all flex items-center justify-between cursor-pointer shrink-0 md:shrink ${
+                  className={`w-full text-left p-2 rounded-xl transition-all flex items-center justify-between gap-1.5 cursor-pointer shrink-0 md:shrink ${
                     isCurrent
                       ? 'bg-amber-500 text-black font-black shadow-md'
                       : isDone
@@ -1574,12 +1645,29 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                       </span>
                     </div>
                   </div>
-                  <ChevronRight
-                    className={`w-3.5 h-3.5 shrink-0 hidden md:block ${
-                      isCurrent ? 'text-black' : 'text-zinc-600'
-                    }`}
-                  />
-                </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSwapModalExerciseIndex(idx);
+                      }}
+                      title={`Swap ${ex.exerciseName}`}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                        isCurrent
+                          ? 'bg-black/15 hover:bg-black/25 text-black'
+                          : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-amber-300'
+                      }`}
+                    >
+                      Swap
+                    </button>
+                    <ChevronRight
+                      className={`w-3.5 h-3.5 shrink-0 hidden md:block ${
+                        isCurrent ? 'text-black' : 'text-zinc-600'
+                      }`}
+                    />
+                  </div>
+                </div>
               );
             })}
           </div>
@@ -1679,13 +1767,9 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                   <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto flex-wrap">
                     <button
                       type="button"
-                      onClick={() => setIsSwapDrawerOpen((prev) => !prev)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black font-athletic uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap border ${
-                        isSwapDrawerOpen
-                          ? 'bg-amber-500/20 text-amber-300 border-amber-500/60'
-                          : 'bg-[#090b0d] hover:bg-zinc-800 text-zinc-200 border-zinc-700 hover:border-amber-500/40'
-                      }`}
-                      title="Swap this exercise for an equipment-free, joint-safe, or alternate movement"
+                      onClick={() => setSwapModalExerciseIndex(activeExerciseIndex)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-black font-athletic uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap border bg-[#090b0d] hover:bg-zinc-800 text-zinc-200 border-zinc-700 hover:border-amber-500/40"
+                      title="Swap this exercise for this workout session only"
                     >
                       <ArrowLeftRight className="w-3.5 h-3.5 text-amber-400" />
                       <span>Swap</span>
@@ -3919,6 +4003,36 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
           </div>
         );
       })()}
+      {/* Opt-In In-Workout Exercise Swap Modal (Session-Only) */}
+      <ExerciseSwapModal
+        isOpen={swapModalExerciseIndex !== null && Boolean(exercises[swapModalExerciseIndex])}
+        originalExercise={
+          swapModalExerciseIndex !== null && exercises[swapModalExerciseIndex]
+            ? {
+                name: exercises[swapModalExerciseIndex].exerciseName,
+                movementPattern:
+                  exercises[swapModalExerciseIndex].movementPattern ||
+                  inferMovementPattern(
+                    exercises[swapModalExerciseIndex].exerciseName,
+                    exercises[swapModalExerciseIndex].muscleGroup
+                  ),
+                targetType:
+                  exercises[swapModalExerciseIndex].targetType ||
+                  (exercises[swapModalExerciseIndex].isTimed ? 'time' : 'reps'),
+                targetValue:
+                  exercises[swapModalExerciseIndex].targetReps ||
+                  (exercises[swapModalExerciseIndex].isTimed ? '45s' : '8-10'),
+                restSeconds: exercises[swapModalExerciseIndex].restPeriodSeconds || 60,
+              }
+            : null
+        }
+        onClose={() => setSwapModalExerciseIndex(null)}
+        onApplySwap={(replacement) => {
+          if (swapModalExerciseIndex !== null) {
+            handleApplyAiSwap(swapModalExerciseIndex, replacement);
+          }
+        }}
+      />
     </div>
   );
 };

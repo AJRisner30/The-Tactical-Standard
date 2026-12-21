@@ -25,11 +25,14 @@ import { TacticalStandardCompanyEmblem } from './BrandingLogos';
 import { AthleteProfile } from '../utils/athleteAuth';
 import { useFirebase } from '../context/FirebaseContext';
 import { useUserTier } from '../hooks/useUserTier';
+import { useTrackConfig } from '../hooks/useTrackConfig';
+import { useMasterProfile } from '../context/MasterProfileContext';
 
 export type TabType =
   | 'workouts'
   | 'officer_portal'
   | 'warmups'
+  | 'fitness_test'
   | 'calculator'
   | 'logs'
   | 'graphs'
@@ -68,6 +71,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const { user, isCloudConnected, authError, signOutUser } = useFirebase();
   const { tier, hasActiveAccess, isTrialActive, isTrialExpired, isExempt } = useUserTier();
+  const { profile } = useMasterProfile();
+  const trackConfig = useTrackConfig();
 
   const [openMenu, setOpenMenu] = useState<'tools' | 'account' | null>(null);
   const menuContainerRef = useRef<HTMLDivElement>(null);
@@ -84,6 +89,9 @@ export const Navbar: React.FC<NavbarProps> = ({
       ? [{ id: 'officer_portal' as TabType, label: 'Protocol', icon: ShieldCheck }]
       : []),
     { id: 'warmups', label: 'Warm-Ups', icon: Flame },
+    ...(trackConfig.showMilitaryFitnessTestTab
+      ? [{ id: 'fitness_test' as TabType, label: 'Fitness Test', icon: Award }]
+      : []),
     { id: 'calculator', label: 'Calculators', icon: Calculator },
     { id: 'logs', label: 'Logs', icon: History },
     { id: 'graphs', label: 'Progress', icon: TrendingUp },
@@ -307,22 +315,27 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="my-1.5 border-t border-[#262F40]" />
 
                 <div className="px-3 py-1 text-[11px] font-medium text-slate-500">
-                  Community &amp; Partner
+                  {trackConfig.activeSponsors.length > 0 ? 'Community & Partner' : 'Community'}
                 </div>
 
-                <a
-                  href="https://50callabz.com/risner55"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setOpenMenu(null)}
-                  className="w-full px-3 py-2 hover:bg-[#1C2333] transition-colors flex items-center justify-between gap-2 text-xs text-amber-300"
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <Zap className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">50 Cal Labz · PATROLREADY</span>
-                  </span>
-                  <ExternalLink className="w-3 h-3 text-slate-500 shrink-0" />
-                </a>
+                {trackConfig.activeSponsors.map((sponsor) => (
+                  <a
+                    key={sponsor.id}
+                    href={sponsor.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setOpenMenu(null)}
+                    className="w-full px-3 py-2 hover:bg-[#1C2333] transition-colors flex items-center justify-between gap-2 text-xs text-amber-300"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Zap className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">
+                        {sponsor.name} · {sponsor.code}
+                      </span>
+                    </span>
+                    <ExternalLink className="w-3 h-3 text-slate-500 shrink-0" />
+                  </a>
+                ))}
 
                 <a
                   href="https://www.instagram.com/ajrisner"
@@ -427,10 +440,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                       setOpenMenu(null);
                       onOpenAthleteModal();
                     }}
-                    className="w-full px-3.5 py-2 text-left text-xs text-slate-200 hover:bg-[#1C2333] hover:text-white flex items-center gap-2.5 cursor-pointer"
+                    className="w-full px-3.5 py-2 text-left text-xs text-slate-200 hover:bg-[#1C2333] hover:text-white flex items-center justify-between gap-2 cursor-pointer"
                   >
-                    <UserCheck className="w-4 h-4 text-amber-400 shrink-0" />
-                    <span>Profile &amp; Readiness</span>
+                    <span className="flex items-center gap-2.5">
+                      <UserCheck className="w-4 h-4 text-amber-400 shrink-0" />
+                      <span>Profile &amp; Track Settings</span>
+                    </span>
+                    <span className="text-[10px] font-mono text-amber-300 uppercase">
+                      {profile.level.slice(0, 3)}
+                    </span>
                   </button>
 
                   {onOpenPricingModal && (

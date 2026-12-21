@@ -13,12 +13,14 @@ import {
   Smartphone,
   LogOut,
   Zap,
-  ChevronRight
+  ChevronRight,
+  Award
 } from 'lucide-react';
 import { TabType } from './Navbar';
 import { AthleteProfile } from '../types';
 import { useFirebase } from '../context/FirebaseContext';
 import { useUserTier } from '../hooks/useUserTier';
+import { useTrackConfig } from '../hooks/useTrackConfig';
 import { useAndroidHaptics } from '../hooks/useAndroidHaptics';
 import { TacticalStandardCompanyEmblem } from './BrandingLogos';
 
@@ -48,6 +50,7 @@ export const AndroidBottomNav: React.FC<AndroidBottomNavProps> = ({
   const [isMoreSheetOpen, setIsMoreSheetOpen] = useState(false);
   const { user, signOutUser } = useFirebase();
   const { tier, hasActiveAccess, isExempt } = useUserTier();
+  const trackConfig = useTrackConfig();
   const { tap, doubleTap } = useAndroidHaptics();
 
   const handleTabClick = (tabId: TabType) => {
@@ -70,7 +73,11 @@ export const AndroidBottomNav: React.FC<AndroidBottomNavProps> = ({
     setIsMoreSheetOpen(false);
   };
 
-  const isMoreTabActive = activeTab === 'logs' || activeTab === 'graphs' || activeTab === 'contact';
+  const isMoreTabActive =
+    activeTab === 'logs' ||
+    activeTab === 'graphs' ||
+    activeTab === 'contact' ||
+    activeTab === 'fitness_test';
 
   const isCoach = Boolean(
     user?.email && user.email.trim().toLowerCase() === 'risneraryan@gmail.com'
@@ -345,6 +352,29 @@ export const AndroidBottomNav: React.FC<AndroidBottomNavProps> = ({
                     </div>
                   </div>
                   <ChevronRight className="w-4 h-4 text-amber-400" />
+                </button>
+              )}
+
+              {trackConfig.showMilitaryFitnessTestTab && (
+                <button
+                  type="button"
+                  onClick={() => handleTabClick('fitness_test')}
+                  className={`w-full flex items-center justify-between p-3 rounded-xl border text-left transition-all ${
+                    activeTab === 'fitness_test'
+                      ? 'bg-amber-500/15 border-amber-500 text-white'
+                      : 'bg-[#141a21]/80 hover:bg-[#141a21] border-zinc-800 text-zinc-200'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-amber-500/15 text-amber-400">
+                      <Award className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-black uppercase tracking-wider text-white">Military Fitness Test</div>
+                      <div className="text-[11px] text-zinc-400">All 6 U.S. military branch scoring tables</div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-zinc-500" />
                 </button>
               )}
 

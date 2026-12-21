@@ -37,6 +37,7 @@ import {
   TransformedWorkoutSession,
 } from '../types/trainingTracks';
 import { mergeWorkoutLogsIntoBenchmarks } from '../data/trainingTracksData';
+import { useMasterProfile } from '../context/MasterProfileContext';
 import {
   buildAllProgramTracks,
   normalizeTrackId,
@@ -96,6 +97,7 @@ export interface DashboardViewProps {
   onSelectWarmup?: (warmupId: string) => void;
   onSyncLegacyProgramKey?: (programKey: ProgramKey | 'custom_ai') => void;
   onOpenAIGenerator?: (baseProgramKey?: ProgramKey) => void;
+  onAdaptCustomProgram?: (program: WorkoutProgram) => void;
   onOpenSingleDayWorkout?: () => void;
   onOpenQuestionnaire?: () => void;
   onOpenCoachBuilder?: (programToEdit?: WorkoutProgram | null) => void;
@@ -184,17 +186,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onSelectWarmup,
   onSyncLegacyProgramKey,
   onOpenAIGenerator,
+  onAdaptCustomProgram,
   onOpenSingleDayWorkout,
   onOpenQuestionnaire,
   onOpenCoachBuilder,
   onDeleteCoachProgram,
   onClearCustomProgram,
 }) => {
+  const { profile } = useMasterProfile();
   const effectiveUserId = propUserId || auth.currentUser?.uid || 'local-operator';
 
   const allTracks = useMemo(
-    () => buildAllProgramTracks(activeCustomProgram, coachPublishedPrograms, isMasterExempt),
-    [activeCustomProgram, coachPublishedPrograms, isMasterExempt]
+    () =>
+      buildAllProgramTracks(
+        activeCustomProgram,
+        coachPublishedPrograms,
+        isMasterExempt,
+        profile.track
+      ),
+    [activeCustomProgram, coachPublishedPrograms, isMasterExempt, profile.track]
   );
 
   const [programState, setProgramState] = useState<UserProgramState>(() =>
@@ -281,8 +291,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setRawBenchmarks(loadLocalGlobalBenchmarks(effectiveUserId));
 
     const unsubProgram = subscribeToUserActiveProgram(effectiveUserId, (incoming) => {
-      setProgramState(incoming);
-      setPreviewTrackId(incoming.active_track_id);
+      setProgramState((prev) => {
+        if (prev.active_track_id !== incoming.active_track_id) {
+          setPreviewTrackId(incoming.active_track_id);
+        }
+        return incoming;
+      });
     });
 
     const unsubBenchmarks = subscribeToUserGlobalBenchmarks(effectiveUserId, (incoming) => {
@@ -317,9 +331,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, [allTracks, previewTrackId, programState.active_track_id]);
 
   useEffect(() => {
-    if (allTracks.some((t) => t.id === programState.active_track_id)) {
-      setPreviewTrackId(programState.active_track_id);
-    }
+    setPreviewTrackId((curr) => {
+      if (allTracks.some((t) => t.id === curr)) return curr;
+      if (allTracks.some((t) => t.id === programState.active_track_id)) {
+        return programState.active_track_id;
+      }
+      return allTracks[0]?.id || curr;
+    });
   }, [programState.active_track_id, allTracks]);
 
   const globalBenchmarks = useMemo(
@@ -571,14 +589,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const weekOptions = useMemo(() => {
     const items: Array<{ week: number; label: string }> = [];
     for (let wk = 1; wk <= displayedTrack.totalWeeks; wk++) {
-      const phase = displayedTrack.mesocycles?.find((m) => m.weekRange.includes(wk));
       items.push({
         week: wk,
-        label: phase ? `Week ${wk} · ${phase.badge}` : `Week ${wk} of ${displayedTrack.totalWeeks}`,
+        label: `Week ${wk} of ${displayedTrack.totalWeeks}`,
       });
     }
     return items;
-  }, [displayedTrack.totalWeeks, displayedTrack.mesocycles]);
+  }, [displayedTrack.totalWeeks]);
 
   const persistProgramState = (next: UserProgramState) => {
     setProgramState(next);
@@ -602,7 +619,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     persistProgramState(next);
     setPreviewTrackId(track.id);
     setActiveFlexAdaptation(null);
-    if (onSyncLegacyProgramKey && track.linkedProgramKey) {
+    if (onSyncLegacyProgramKey && track.linkedProgramKey && track.id !== 'law_enforcement_52') {
       onSyncLegacyProgramKey(track.linkedProgramKey);
     }
     showTransientNotice(
@@ -1077,14 +1094,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     onStartWorkout(launchProgram);
   };
 
-  const isPreviewMode = displayedTrack.id !== programState.active_track_id;
+  const effectiveActiveTrackId = useMemo(() => {
+    if (allTracks.some((t) => t.id === programState.active_track_id)) {
+      return programState.active_track_id;
+    }
+    return allTracks[0]?.id || programState.active_track_id;
+  }, [allTracks, programState.active_track_id]);
+
+  const isPreviewMode = displayedTrack.id !== effectiveActiveTrackId;
 
   return (
     <div className="space-y-4">
       {/* 1. Compact, Collapsible Horizontal Program Switcher */}
       <TrackSwitcherCarousel
         tracks={allTracks}
-        activeTrackId={programState.active_track_id}
+        activeTrackId={effectiveActiveTrackId}
         previewTrackId={displayedTrack.id}
         volumeTier={programState.volume_tier}
         onSelectPreview={setPreviewTrackId}
@@ -1377,17 +1401,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       role="menu"
                       className="absolute right-0 mt-2 w-60 rounded-xl bg-[#141923] border border-[#262F40] shadow-2xl py-1.5 z-40"
                     >
-                      {onOpenAIGenerator && (
+                      {(onOpenAIGenerator || onAdaptCustomProgram) && (
                         <button
                           type="button"
                           role="menuitem"
                           onClick={() => {
                             setIsMoreMenuOpen(false);
-                            onOpenAIGenerator(
-                              displayedTrack.linkedProgramKey === 'custom_ai'
-                                ? 'hybrid_db'
-                                : displayedTrack.linkedProgramKey
-                            );
+                            if (
+                              (displayedTrack.id === 'law_enforcement_52' || displayedTrack.isCoachPublished) &&
+                              displayedTrack.sourceProgram &&
+                              onAdaptCustomProgram
+                            ) {
+                              onAdaptCustomProgram(displayedTrack.sourceProgram);
+                            } else if (onOpenAIGenerator) {
+                              onOpenAIGenerator(
+                                displayedTrack.linkedProgramKey === 'custom_ai'
+                                  ? 'hybrid_db'
+                                  : displayedTrack.linkedProgramKey
+                              );
+                            }
                           }}
                           className="w-full px-3.5 py-2 text-left text-xs text-slate-200 hover:bg-[#1C2333] hover:text-white flex items-center gap-2.5 cursor-pointer"
                         >

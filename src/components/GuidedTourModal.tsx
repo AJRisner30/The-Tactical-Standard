@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { TacticalStandardCompanyEmblem } from './BrandingLogos';
 import { TabType } from './Navbar';
+import { useFirebase } from '../context/FirebaseContext';
 
 export interface GuidedTourModalProps {
   isOpen: boolean;
@@ -68,7 +69,7 @@ export const TOUR_STEPS: TourStep[] = [
     iconColor: 'text-amber-400',
     locationTip: 'Found in: Workouts Tab → Program Selector & Diagnostic Ability Matcher',
     features: [
-      'Military 52-Week Combat Readiness Program: 4-Quarter annual periodization covering Aerobic Base, Heavy Ruck & Armor Strength, Sprint Velocity & Combat Peak.',
+      'Military 52-Week Combat Readiness Program: Annual 52-week periodization covering Aerobic Base, Heavy Ruck & Armor Strength, Sprint Velocity & Combat Peak.',
       '12-Week Tactical Bodybuilding Program: Armor & Base, Power-Building & Peak Velocity with daily 8-min DIME warm-ups and High-Stress Ops Protocol.',
       '12-Week Hybrid Protocol: Full barbell/run architecture that also adapts 1-for-1 to Dumbbells & Bodyweight via the Adaptive Engine.',
       'Universal Military PT & Combat Standard (8-Week): Preparation for timed 1.5–2 mi runs, 300m sprints, and casualty drags.',
@@ -212,6 +213,10 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
   onOpenQuestionnaire,
   initialStepIndex = 0,
 }) => {
+  const { user } = useFirebase();
+  const isOwnerAdmin = Boolean(
+    user?.email && user.email.trim().toLowerCase() === 'risneraryan@gmail.com'
+  );
   const [currentStep, setCurrentStep] = useState<number>(initialStepIndex);
   const [promoMode, setPromoMode] = useState<boolean>(false);
   const [copiedPitch, setCopiedPitch] = useState<boolean>(false);
@@ -307,20 +312,22 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {/* Promotional Mode Toggle Button */}
-            <button
-              type="button"
-              onClick={() => setPromoMode(!promoMode)}
-              className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold font-athletic uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                promoMode
-                  ? 'bg-amber-500 text-black border-amber-400 shadow-md font-black'
-                  : 'bg-[#141a21] text-amber-300 border-amber-500/40 hover:bg-amber-950/40'
-              }`}
-              title="Toggle Promotional Demo Mode with copy-ready pitch and caption hooks"
-            >
-              <Film className={`w-3.5 h-3.5 ${promoMode ? 'text-black' : 'text-amber-400'}`} />
-              <span>Promo Demo</span>
-            </button>
+            {/* Promotional Mode Toggle Button (Admin Only) */}
+            {isOwnerAdmin && (
+              <button
+                type="button"
+                onClick={() => setPromoMode(!promoMode)}
+                className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold font-athletic uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                  promoMode
+                    ? 'bg-amber-500 text-black border-amber-400 shadow-md font-black'
+                    : 'bg-[#141a21] text-amber-300 border-amber-500/40 hover:bg-amber-950/40'
+                }`}
+                title="Toggle Promotional Demo Mode with copy-ready pitch and caption hooks"
+              >
+                <Film className={`w-3.5 h-3.5 ${promoMode ? 'text-black' : 'text-amber-400'}`} />
+                <span>Promo Demo</span>
+              </button>
+            )}
 
             {/* Close Button */}
             <button
@@ -517,7 +524,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
                       <span>52-Week Combat Readiness</span>
                       <span className="text-[10px] font-mono text-amber-400 tabular-nums">52 Weeks</span>
                     </div>
-                    <p className="text-[11px] text-zinc-400 mt-0.5">4-Quarter strength, ruck stamina, sprint velocity &amp; combat peak.</p>
+                    <p className="text-[11px] text-zinc-400 mt-0.5">52-week strength, ruck stamina, sprint velocity &amp; combat peak.</p>
                   </div>
                   <div className="p-2.5 rounded-xl bg-[#141a21] border border-zinc-800">
                     <div className="flex items-center justify-between font-bold text-zinc-200">

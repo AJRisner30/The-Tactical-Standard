@@ -82,9 +82,15 @@ import {
   saveUserActiveProgramToFirestore
 } from './utils/trackStatePersistence';
 import { normalizeTrackId } from './data/programTrackAdapter';
+import { useMasterProfile } from './context/MasterProfileContext';
+import { useTrackConfig } from './hooks/useTrackConfig';
+import { MasterProfileOnboardingModal } from './components/MasterProfileOnboardingModal';
+import { MilitaryFitnessTestCalculator } from './components/MilitaryFitnessTestCalculator';
 
 export default function App() {
   const { user, loading } = useFirebase();
+  const { profile: masterProfile, isLoaded: isMasterProfileLoaded } = useMasterProfile();
+  const trackConfig = useTrackConfig();
 
   // Aryan Risner (risneraryan@gmail.com) is the single exempt account with permanent full access
   const isMasterExempt = Boolean(
@@ -321,12 +327,19 @@ export default function App() {
       // 2. Navigation tab shortcut (supports both command_portal & legacy officer_portal)
       const rawTab = params.get('tab');
       const normalizedTab = rawTab === 'command_portal' ? 'officer_portal' : rawTab;
-      if (normalizedTab && ['workouts', 'officer_portal', 'warmups', 'calculator', 'logs', 'graphs', 'contact'].includes(normalizedTab)) {
+      if (normalizedTab && ['workouts', 'officer_portal', 'warmups', 'fitness_test', 'calculator', 'logs', 'graphs', 'contact'].includes(normalizedTab)) {
         setActiveTab(normalizedTab as TabType);
       }
     };
     handleUrlParams();
   }, [activateSubscription]);
+
+  // Redirect away from military-only Fitness Test tab if user switches to a non-military track
+  useEffect(() => {
+    if (activeTab === 'fitness_test' && !trackConfig.showMilitaryFitnessTestTab) {
+      setActiveTab('workouts');
+    }
+  }, [activeTab, trackConfig.showMilitaryFitnessTestTab]);
 
   // Real-time Firestore sync when authenticated
   useEffect(() => {
@@ -1119,6 +1132,10 @@ export default function App() {
               <WarmupsTab selectedWarmupId={targetWarmupId} />
             )}
 
+            {activeTab === 'fitness_test' && trackConfig.showMilitaryFitnessTestTab && (
+              <MilitaryFitnessTestCalculator />
+            )}
+
             {activeTab === 'calculator' && (
               <RepLoadCalculatorTab
                 logs={logs}
@@ -1198,6 +1215,17 @@ export default function App() {
         onOpenCodeModal={() => setIsCodeModalOpen(true)}
       />
 
+      {/* Master Profile Onboarding Modal (Track, Level, Military Branch) */}
+      <MasterProfileOnboardingModal
+        isOpen={
+          isMasterProfileLoaded &&
+          !masterProfile.onboardingCompleted &&
+          !loading &&
+          (isMasterExempt || isExempt || (hasSelectedPlan && hasActiveAccess)) &&
+          !isDailyReadinessOpen
+        }
+      />
+
       {/* Agency & Promotional Code Redemption Modal */}
       <ActivateTrialCodeModal
         isOpen={isCodeModalOpen}
@@ -1256,15 +1284,19 @@ export default function App() {
             >
               @ajrisner
             </a>
-            <span aria-hidden="true" className="text-slate-700">·</span>
-            <a
-              href="https://50callabz.com/risner55"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-amber-400 hover:text-amber-300 transition-colors"
-            >
-              50 Cal Labz (Code: PATROLREADY)
-            </a>
+            {trackConfig.activeSponsors.map((sponsor) => (
+              <React.Fragment key={sponsor.id}>
+                <span aria-hidden="true" className="text-slate-700">·</span>
+                <a
+                  href={sponsor.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-amber-400 hover:text-amber-300 transition-colors"
+                >
+                  {sponsor.name} (Code: {sponsor.code})
+                </a>
+              </React.Fragment>
+            ))}
           </div>
         </div>
       </footer>

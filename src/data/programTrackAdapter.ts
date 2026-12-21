@@ -51,11 +51,13 @@ import {
   parseAmrapDetails,
   parseCircuitDetails,
 } from '../utils/workoutFormats';
+import rawProgramFamilies from './programFamilies.json';
+import { ProgramFamily, Track } from '../types/programFamilies';
 
 const LEGACY_TRACK_ID_MAP: Record<string, TrackId> = {
   'hybrid-tactical': 'hybrid_protocol',
   'army-aft': 'aft_protocol',
-  'leo-patrol': 'apex_protocol',
+  'leo-patrol': 'law_enforcement_52',
   'engine-outlast': 'universal_pat',
   'return-to-duty': 'hybrid_db',
   'express-30': 'hybrid_db',
@@ -97,33 +99,33 @@ const EXPRESS_DB_MESOCYCLES: TrackMesocyclePhase[] = [
 const APEX_MESOCYCLES: TrackMesocyclePhase[] = [
   {
     id: 'apex_phase1',
-    label: 'Quarter 1: Aerobic Base & Movement Foundation',
-    weeksLabel: 'Q1 · Wks 1–13',
-    badge: 'Zone 2 & 4–6 Mi Ruck',
+    label: 'Weeks 1–13',
+    weeksLabel: 'Wks 1–13',
+    badge: 'Weeks 1–13',
     weekRange: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
     defaultWeek: 1,
   },
   {
     id: 'apex_phase2',
-    label: 'Quarter 2: Running Stamina & Base Strength',
-    weeksLabel: 'Q2 · Wks 14–26',
-    badge: '400m Repeats & 6–8 Mi Ruck',
+    label: 'Weeks 14–26',
+    weeksLabel: 'Wks 14–26',
+    badge: 'Weeks 14–26',
     weekRange: [14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26],
     defaultWeek: 14,
   },
   {
     id: 'apex_phase3',
-    label: 'Quarter 3: Peak Strength, Sprint Speed & Tempo',
-    weeksLabel: 'Q3 · Wks 27–39',
-    badge: 'Heavy 3–5s & 8–10 Mi Ruck',
+    label: 'Weeks 27–39',
+    weeksLabel: 'Wks 27–39',
+    badge: 'Weeks 27–39',
     weekRange: [27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39],
     defaultWeek: 27,
   },
   {
     id: 'apex_phase4',
-    label: 'Quarter 4: Combat Readiness & Annual Peak',
-    weeksLabel: 'Q4 · Wks 40–52',
-    badge: 'Combat Circuit & 6–12 Mi Peak Ruck',
+    label: 'Weeks 40–52',
+    weeksLabel: 'Wks 40–52',
+    badge: 'Weeks 40–52',
     weekRange: [40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52],
     defaultWeek: 40,
   },
@@ -384,7 +386,7 @@ export const BUILT_IN_PROGRAM_TRACKS: TrainingTrack[] = [
     badge: 'Military · 52 Wks',
     category: 'Military',
     title: '52-Week Military Combat Fitness',
-    focusSummary: '4-quarter annual progression combining compound strength, track sprints, tempo runs, and 4–12 mile tactical rucks.',
+    focusSummary: '52-week annual military progression combining compound strength, track sprints, tempo runs, and 4–12 mile tactical rucks.',
     frequencyLabel: '52 Wks · 5–6 d/wk',
     totalWeeks: 52,
     standardDaysPerWeek: 4,
@@ -453,7 +455,7 @@ export const BUILT_IN_PROGRAM_TRACKS: TrainingTrack[] = [
       'Day 3: Aerobic Engine Run',
       'Day 4: Posterior Chain & Core',
       'Day 5: Upper Hypertrophy & Intervals',
-      'Day 6: Long Aerobic Run / Ruck',
+      'Day 6: Long Aerobic Run',
     ],
     sessions: [],
   },
@@ -509,20 +511,217 @@ export const BUILT_IN_PROGRAM_TRACKS: TrainingTrack[] = [
   },
 ];
 
+const LAW_ENFORCEMENT_52_MESOCYCLES: TrackMesocyclePhase[] = [
+  {
+    id: 'le52_b1',
+    label: 'Weeks 1–13',
+    weeksLabel: 'Wks 1–13',
+    badge: 'Weeks 1–13',
+    weekRange: Array.from({ length: 13 }, (_, i) => i + 1),
+    defaultWeek: 1,
+  },
+  {
+    id: 'le52_b2',
+    label: 'Weeks 14–26',
+    weeksLabel: 'Wks 14–26',
+    badge: 'Weeks 14–26',
+    weekRange: Array.from({ length: 13 }, (_, i) => i + 14),
+    defaultWeek: 14,
+  },
+  {
+    id: 'le52_b3',
+    label: 'Weeks 27–39',
+    weeksLabel: 'Wks 27–39',
+    badge: 'Weeks 27–39',
+    weekRange: Array.from({ length: 13 }, (_, i) => i + 27),
+    defaultWeek: 27,
+  },
+  {
+    id: 'le52_b4',
+    label: 'Weeks 40–52',
+    weeksLabel: 'Wks 40–52',
+    badge: 'Weeks 40–52',
+    weekRange: Array.from({ length: 13 }, (_, i) => i + 40),
+    defaultWeek: 40,
+  },
+];
+
+function mapFamilyPatternToMuscleGroup(pattern: string, name: string): MuscleGroup {
+  const p = (pattern || '').toLowerCase();
+  const n = (name || '').toLowerCase();
+  if (p === 'hinge') return 'Hamstrings & Glutes';
+  if (p === 'squat') return 'Quads';
+  if (p === 'pull') return /curl|bicep/i.test(n) ? 'Arms' : 'Back';
+  if (p === 'push') {
+    if (/overhead|shoulder|lateral|arnold/i.test(n)) return 'Shoulders';
+    if (/tricep|skull|extension/i.test(n)) return 'Arms';
+    return 'Chest';
+  }
+  if (p === 'core') return 'Core';
+  return 'Full Body';
+}
+
+function buildLawEnforcement52Track(): TrainingTrack | null {
+  const families = rawProgramFamilies as ProgramFamily[];
+  const family = families.find((f) => f.id === '52-week-readiness');
+  const leVersion = family?.versions.law_enforcement;
+  if (!family || !leVersion) return null;
+
+  const schedule: ProgramScheduleDay[] = [];
+  for (const wk of leVersion.weeks) {
+    for (const d of wk.days) {
+      const isRest = d.dayNumber >= 6 || d.exercises.every((ex) => ex.movementPattern === 'recovery');
+      schedule.push({
+        day: (wk.weekNumber - 1) * 7 + d.dayNumber,
+        focus: d.title,
+        isRestDay: isRest,
+        warmup: isRest
+          ? 'Rest & Shift Recovery: Focus on 7–9 hours of dark, cool sleep and meal prep for upcoming shifts.'
+          : 'Mandatory 10-Minute DIME Warm-Up (9 Moves): 1. Bodyweight Squats (10 reps), 2. Squat Jumps (8 reps), 3. Forward Lunges (8 reps / leg), 4. Side Plank (20 sec / side), 5. Push-Ups (10 reps), 6. Single-Leg Reach (6 reps / leg), 7. Side Hop to Balance (6 hops / side), 8. Ice Skaters (Lateral) (8 / side), 9. "L" Hops (Forward/Side) (5 hops / leg).',
+        exercises: isRest
+          ? []
+          : d.exercises.map((ex) => ({
+              id: ex.id,
+              name: ex.name,
+              muscleGroup: mapFamilyPatternToMuscleGroup(ex.movementPattern, ex.name),
+              defaultSets: ex.sets,
+              targetReps: ex.targetValue,
+              targetRpe: 8,
+              restPeriodSeconds: ex.restSeconds,
+              type: ex.targetType === 'time' ? 'cardio' : 'strength',
+              movementPattern: ex.movementPattern,
+              targetType: ex.targetType,
+              isPrimary: ex.isPrimary,
+              notes: ex.notes,
+            })),
+      });
+    }
+  }
+
+  const sourceProgram: WorkoutProgram = {
+    id: 'law_enforcement_52',
+    title: 'Law Enforcement 52-Week Fitness & Readiness Program',
+    subtitle: 'A Year-Long Guide to Pursuit Speed, Use-of-Force Strength, Back Health & Shift Resilience',
+    category: 'Athletic Conditioning',
+    frequency: '5 Days/Week',
+    estimatedDurationMinutes: 55,
+    description: '',
+    recommendedWarmupId: 'warmup-dime-mandatory',
+    exercises: schedule[0]?.exercises || [],
+    schedule,
+  };
+
+  return {
+    id: 'law_enforcement_52',
+    badge: 'Law Enforcement · 52 Wks',
+    category: 'LEO',
+    title: 'Law Enforcement 52-Week Fitness & Readiness Program',
+    focusSummary:
+      '52-week law enforcement readiness plan combining aerobic running, pursuit speed, back health, grappling grip, and use-of-force duty circuits.',
+    frequencyLabel: '52 Wks · 5 d/wk',
+    totalWeeks: 52,
+    standardDaysPerWeek: 5,
+    highVolumeDaysPerWeek: 5,
+    avgDurationMinutes: 55,
+    equipment: ['Barbell', 'Dumbbells', 'Kettlebell / Sandbag', '20–30 lb Vest', 'Sled / Track'],
+    accentColor: 'sky',
+    linkedProgramKey: 'universal_pat',
+    recommendedWarmupId: 'warmup-dime-mandatory',
+    mesocycles: LAW_ENFORCEMENT_52_MESOCYCLES,
+    sourceProgram,
+    splitSummary: [
+      'Day 1: Lower-Body Strength + Easy Base Run',
+      'Day 2: Cardio Endurance & Tempo Running',
+      'Day 3: Upper-Body Strength & Grappling Grip',
+      'Day 4: Mid-Week Steady Run & Hip Mobility',
+      'Day 5: Sprint Speed, Agility & Use-of-Force Circuit',
+      'Days 6–7: Rest & Shift Recovery',
+    ],
+    sessions: [],
+  };
+}
+
+const LAW_ENFORCEMENT_52_TRACK = buildLawEnforcement52Track();
+
+export function getLawEnforcement52WorkoutProgram(): WorkoutProgram | null {
+  return LAW_ENFORCEMENT_52_TRACK?.sourceProgram || null;
+}
+
+const MILITARY_ONLY_TRACK_IDS = new Set<TrackId>([
+  'hybrid_db',
+  'military_prep',
+  'military_cut',
+  'apex_protocol',
+  'tactical_hypertrophy',
+  'aft_protocol',
+  'universal_pat',
+]);
+
+const GENERAL_ONLY_TRACK_IDS = new Set<TrackId>(['hybrid_protocol']);
+
+const MILITARY_PROGRAM_PATTERN =
+  /\b(military|army|navy|marine|air force|space force|coast guard|aft|acft|pft|cft|prt|ruck|combat|warfighter|garrison|soldier|infantry|ranger|special forces|ftx|apex|battle simulation|casualty drag|ammo can|tactical bodybuilding|military prep|military cut|military express)\b/i;
+
+const LAW_ENFORCEMENT_PROGRAM_PATTERN =
+  /\b(law enforcement|leo|police|patrol|officer|deputy|sheriff|trooper|academy|popat|pat|use-of-force|use of force|duty belt|cruiser|pursuit|swat|shift-work|shift resilience|suspect control|arrest circuit|first responder)\b/i;
+
+export function isWorkoutProgramAllowedForTrack(
+  program: WorkoutProgram,
+  masterTrack?: Track
+): boolean {
+  if (!masterTrack) return true;
+  const combinedText = [
+    program.id,
+    program.title,
+    program.subtitle,
+    program.description,
+    program.category,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const isMilitary = MILITARY_PROGRAM_PATTERN.test(combinedText);
+  const isLawEnforcement = LAW_ENFORCEMENT_PROGRAM_PATTERN.test(combinedText);
+
+  if (masterTrack === 'general') {
+    return !isMilitary && !isLawEnforcement;
+  }
+  if (masterTrack === 'law_enforcement') {
+    // Strictly remove ALL military programs from Law Enforcement
+    return !isMilitary;
+  }
+  if (masterTrack === 'military') {
+    // Strictly keep Military as military-only (exclude Law Enforcement)
+    return !isLawEnforcement;
+  }
+  return true;
+}
+
 /**
- * Builds the complete unified track list combining:
- * 1. Athlete's active Adapted/Custom AI program (if present)
- * 2. All 6 built-in Coach AJ master programs (starting with Coach AJ's Preferred 30-Min Express DB)
- * 3. Any Coach-Published programs visible to the user
+ * Builds the unified track list strictly isolated by master profile track:
+ * - military: Military-only built-in programs (no law enforcement or general-only programs)
+ * - law_enforcement: Law Enforcement-only program(s) sourced from programFamilies.json (zero military programs)
+ * - general: General Fitness-only program(s) (zero military and zero law enforcement programs)
  */
 export function buildAllProgramTracks(
   activeCustomProgram?: WorkoutProgram | null,
   coachPublishedPrograms: WorkoutProgram[] = [],
-  isMasterExempt = false
+  isMasterExempt = false,
+  masterTrack?: Track
 ): TrainingTrack[] {
-  const tracks: TrainingTrack[] = [...BUILT_IN_PROGRAM_TRACKS];
+  let baseTracks: TrainingTrack[];
+  if (masterTrack === 'military') {
+    baseTracks = BUILT_IN_PROGRAM_TRACKS.filter((t) => MILITARY_ONLY_TRACK_IDS.has(t.id));
+  } else if (masterTrack === 'law_enforcement') {
+    baseTracks = LAW_ENFORCEMENT_52_TRACK ? [LAW_ENFORCEMENT_52_TRACK] : [];
+  } else if (masterTrack === 'general') {
+    baseTracks = BUILT_IN_PROGRAM_TRACKS.filter((t) => GENERAL_ONLY_TRACK_IDS.has(t.id));
+  } else {
+    baseTracks = [...BUILT_IN_PROGRAM_TRACKS];
+  }
 
-  if (activeCustomProgram) {
+  const tracks: TrainingTrack[] = [...baseTracks];
+
+  if (activeCustomProgram && isWorkoutProgramAllowedForTrack(activeCustomProgram, masterTrack)) {
     const scheduleDays = activeCustomProgram.schedule || [];
     const totalDays = Math.max(1, scheduleDays.length);
     const totalWeeks = Math.max(1, Math.ceil(totalDays / 7));
@@ -539,7 +738,14 @@ export function buildAllProgramTracks(
       badge: 'Adapted · Personal',
       category: 'Custom',
       title: activeCustomProgram.title,
-      focusSummary: activeCustomProgram.subtitle || activeCustomProgram.description || 'Personalized adapted training program.',
+      focusSummary:
+        activeCustomProgram.subtitle ||
+        (activeCustomProgram.description &&
+        !/PROGRAM OVERVIEW|KEY RULES|TARGET FITNESS BENCHMARKS|MANDATORY 10-MINUTE DIME/i.test(
+          activeCustomProgram.description
+        )
+          ? activeCustomProgram.description
+          : 'Personalized adapted training program.'),
       frequencyLabel: `${totalWeeks} Wk${totalWeeks === 1 ? '' : 's'} · ${activeCustomProgram.frequency || `${trainingDaysPerWeek} d/wk`}`,
       totalWeeks,
       standardDaysPerWeek: Math.max(3, trainingDaysPerWeek - 1),
@@ -557,9 +763,10 @@ export function buildAllProgramTracks(
     tracks.unshift(customTrack);
   }
 
-  const visibleCoachPrograms = coachPublishedPrograms.filter(
-    (p) => isMasterExempt || p.isPublished !== false
-  );
+  const visibleCoachPrograms = coachPublishedPrograms.filter((p) => {
+    if (!isMasterExempt && p.isPublished === false) return false;
+    return isWorkoutProgramAllowedForTrack(p, masterTrack);
+  });
 
   for (const cp of visibleCoachPrograms) {
     const scheduleDays = cp.schedule && cp.schedule.length > 0 ? cp.schedule : null;
@@ -574,7 +781,14 @@ export function buildAllProgramTracks(
       badge: cp.isPublished === false ? 'Coach Draft' : cp.programKind === 'single_workout' ? 'Coach Workout' : 'Coach Program',
       category: 'Coach',
       title: cp.title,
-      focusSummary: cp.subtitle || cp.description || 'Published directly by Coach Aryan Risner.',
+      focusSummary:
+        cp.subtitle ||
+        (cp.description &&
+        !/PROGRAM OVERVIEW|KEY RULES|TARGET FITNESS BENCHMARKS|MANDATORY 10-MINUTE DIME/i.test(
+          cp.description
+        )
+          ? cp.description
+          : 'Published directly by Coach Aryan Risner.'),
       frequencyLabel:
         cp.programKind === 'single_workout'
           ? 'Single Session'
@@ -1461,7 +1675,7 @@ export function transformRealProgramDay(
   const adjustedProtocolDay = applyOperationalConditionToDay(normalizedRawDay, operationalCondition);
 
   const customScheduleDay =
-    track.isCustom || track.isCoachPublished
+    track.isCustom || track.isCoachPublished || Boolean(track.sourceProgram)
       ? getCustomScheduleDayForSlot(track, clampedWeek, clampedDayInWeek - 1)
       : null;
 

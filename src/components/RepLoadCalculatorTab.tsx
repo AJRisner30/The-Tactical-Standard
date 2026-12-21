@@ -12,6 +12,8 @@ import { soundManager } from '../utils/audio';
 import { RunPaceHrCalculator } from './RunPaceHrCalculator';
 import { AftScoreCalculator } from './AftScoreCalculator';
 import { RuckPacerCalculator } from './RuckPacerCalculator';
+import { MilitaryFitnessTestCalculator } from './MilitaryFitnessTestCalculator';
+import { useTrackConfig } from '../hooks/useTrackConfig';
 
 export type CalculationFormula = 'epley' | 'brzycki' | 'lombardi' | 'consensus';
 export type WeightUnit = 'lbs' | 'kg';
@@ -47,8 +49,16 @@ export const RepLoadCalculatorTab: React.FC<RepLoadCalculatorTabProps> = ({
   logs = [],
   onActivateProgram,
 }) => {
-  // Calculator mode: Strength, Run Pace & HR, AFT & Military PFT Scorer, or 12-Mile Ruck Pacer
-  const [activeCalculator, setActiveCalculator] = useState<'strength' | 'cardio' | 'aft_pt' | 'ruck_pacer'>('strength');
+  const trackConfig = useTrackConfig();
+  // Calculator mode: Strength, Run Pace & HR, All-Branch Military Test, AFT Score Logger, or Ruck Pacer
+  const [activeCalculator, setActiveCalculator] = useState<'strength' | 'cardio' | 'military_test' | 'aft_pt' | 'ruck_pacer'>('strength');
+
+  // If user switches away from the military track, leave military-only test calculators cleanly
+  useEffect(() => {
+    if (!trackConfig.showMilitaryFitnessTestTab && (activeCalculator === 'military_test' || activeCalculator === 'aft_pt')) {
+      setActiveCalculator('strength');
+    }
+  }, [trackConfig.showMilitaryFitnessTestTab, activeCalculator]);
 
   // Unit & Formula toggles
   const [unit, setUnit] = useState<WeightUnit>('lbs');
@@ -472,18 +482,35 @@ export const RepLoadCalculatorTab: React.FC<RepLoadCalculatorTabProps> = ({
             <span>Run Pace &amp; HR</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveCalculator('aft_pt')}
-            className={`flex items-center gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-              activeCalculator === 'aft_pt'
-                ? 'bg-amber-500 text-black font-black shadow-md'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
-            }`}
-          >
-            <Award className="w-4 h-4" />
-            <span>AFT &amp; PT Scorer</span>
-          </button>
+          {trackConfig.showMilitaryFitnessTestTab && (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveCalculator('military_test')}
+                className={`flex items-center gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                  activeCalculator === 'military_test'
+                    ? 'bg-amber-500 text-black font-black shadow-md'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
+                }`}
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>All-Branch PT Test</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveCalculator('aft_pt')}
+                className={`flex items-center gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                  activeCalculator === 'aft_pt'
+                    ? 'bg-amber-500 text-black font-black shadow-md'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
+                }`}
+              >
+                <Award className="w-4 h-4" />
+                <span>Army AFT Logger</span>
+              </button>
+            </>
+          )}
 
           <button
             type="button"
@@ -500,13 +527,15 @@ export const RepLoadCalculatorTab: React.FC<RepLoadCalculatorTabProps> = ({
         </div>
 
         <span className="text-[11px] font-mono text-zinc-400 hidden xl:inline px-3">
-          The Tactical Standard · Precision Tactical Calculators
+          The Tactical Standard · {trackConfig.badgeText}
         </span>
       </div>
 
       {activeCalculator === 'cardio' ? (
         <RunPaceHrCalculator />
-      ) : activeCalculator === 'aft_pt' ? (
+      ) : activeCalculator === 'military_test' && trackConfig.showMilitaryFitnessTestTab ? (
+        <MilitaryFitnessTestCalculator compactHeader />
+      ) : activeCalculator === 'aft_pt' && trackConfig.showMilitaryFitnessTestTab ? (
         <AftScoreCalculator onActivateProgram={onActivateProgram} />
       ) : activeCalculator === 'ruck_pacer' ? (
         <RuckPacerCalculator />

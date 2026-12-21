@@ -5,8 +5,10 @@ import {
   Flame, CheckCircle2, User, ArrowRight, Shield
 } from 'lucide-react';
 import { TacticalStandardCompanyEmblem } from './BrandingLogos';
+import { useTrackConfig } from '../hooks/useTrackConfig';
 
 export const ContactTab: React.FC = () => {
+  const trackConfig = useTrackConfig();
   const [copied, setCopied] = useState(false);
   const [inquiryType, setInquiryType] = useState('coaching');
   const [senderName, setSenderName] = useState('');
@@ -116,8 +118,8 @@ Sent via The Tactical Standard (Tactical Readiness for the Modern Warfighter)`;
         </div>
       </div>
 
-      {/* 3 Quick Highlight Cards: Email, Instagram, 50 Cal Labz Supplements */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      {/* Quick Highlight Cards: Email, Instagram, and Track-Matched Sponsors */}
+      <div className={`grid grid-cols-1 ${trackConfig.showLawEnforcementSponsors ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-5`}>
         {/* Email Card */}
         <div className="bg-[#0e1217] border border-zinc-800 hover:border-amber-500/40 rounded-2xl p-5 shadow-lg flex flex-col justify-between transition-all">
           <div>
@@ -187,43 +189,45 @@ Sent via The Tactical Standard (Tactical Readiness for the Modern Warfighter)`;
           </div>
         </div>
 
-        {/* 50 Cal Labz Supplement Link Card */}
-        <div className="bg-[#0e1217] border border-amber-500/30 hover:border-amber-500/60 rounded-2xl p-5 shadow-lg flex flex-col justify-between transition-all relative overflow-hidden">
-          <div>
-            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center mb-3">
-              <Flame className="w-5 h-5 text-amber-400" />
-            </div>
-            <span className="text-[10px] font-black uppercase tracking-wider text-amber-400">Official Partner · Supplements</span>
-            <h3 className="text-lg font-bold text-white mt-0.5">50 Cal Labz Supplements</h3>
-            <p className="text-xs text-zinc-300 mt-1 leading-relaxed">
-              Fuel your tactical workouts with Coach AJ Risner&apos;s personal recommendations: <strong className="text-white">Strapped EAA</strong>, <strong className="text-white">ISO Ammo</strong>, and <strong className="text-white">Shots Fired Hybrid Stim Free Pre Workout</strong>.
-            </p>
-            <div className="mt-3.5 p-2.5 bg-amber-950/30 border border-amber-500/30 rounded-xl flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-bold text-amber-300">Discount Code:</span>
-                <span className="text-xs font-mono font-black bg-amber-500 text-black px-2 py-0.5 rounded shadow-sm">
-                  {discountCode}
+        {/* 50 Cal Labz Supplement Link Card (Law Enforcement Track Sponsor) */}
+        {trackConfig.showLawEnforcementSponsors && (
+          <div className="bg-[#0e1217] border border-amber-500/30 hover:border-amber-500/60 rounded-2xl p-5 shadow-lg flex flex-col justify-between transition-all relative overflow-hidden">
+            <div>
+              <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center mb-3">
+                <Flame className="w-5 h-5 text-amber-400" />
+              </div>
+              <span className="text-[10px] font-black uppercase tracking-wider text-amber-400">Law Enforcement Partner · Supplements</span>
+              <h3 className="text-lg font-bold text-white mt-0.5">50 Cal Labz Supplements</h3>
+              <p className="text-xs text-zinc-300 mt-1 leading-relaxed">
+                Fuel your shifts and training with Coach AJ Risner&apos;s personal recommendations: <strong className="text-white">Strapped EAA</strong>, <strong className="text-white">ISO Ammo</strong>, and <strong className="text-white">Shots Fired Hybrid Stim Free Pre Workout</strong>.
+              </p>
+              <div className="mt-3.5 p-2.5 bg-amber-950/30 border border-amber-500/30 rounded-xl flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-bold text-amber-300">Discount Code:</span>
+                  <span className="text-xs font-mono font-black bg-amber-500 text-black px-2 py-0.5 rounded shadow-sm">
+                    {discountCode}
+                  </span>
+                </div>
+                <span className="text-[10px] font-mono font-bold text-zinc-400">
+                  50callabz.com/risner55
                 </span>
               </div>
-              <span className="text-[10px] font-mono font-bold text-zinc-400">
-                50callabz.com/risner55
-              </span>
+            </div>
+
+            <div className="mt-4 pt-3 border-t border-zinc-800 flex items-center justify-between">
+              <span className="text-[11px] text-amber-400/90 font-medium">Patrol Readiness Fuel</span>
+              <a
+                href={fiftyCalLabzUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1 cursor-pointer"
+              >
+                <span>Shop 50 Cal Labz</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
             </div>
           </div>
-
-          <div className="mt-4 pt-3 border-t border-zinc-800 flex items-center justify-between">
-            <span className="text-[11px] text-amber-400/90 font-medium">Combat Readiness Fuel</span>
-            <a
-              href={fiftyCalLabzUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1 cursor-pointer"
-            >
-              <span>Shop 50 Cal Labz</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Interactive Coaching & Message Inquiry Form */}
@@ -251,7 +255,9 @@ Sent via The Tactical Standard (Tactical Readiness for the Modern Warfighter)`;
                   { id: 'coaching', label: '1-on-1 Hybrid Coaching', icon: Dumbbell },
                   { id: 'programming', label: 'Custom 12-Week Protocol', icon: ShieldCheck },
                   { id: 'form_check', label: 'Lift Form & Technique Check', icon: Award },
-                  { id: 'supplements', label: '50 Cal Labz & Nutrition Advice', icon: Flame },
+                  ...(trackConfig.showLawEnforcementSponsors
+                    ? [{ id: 'supplements', label: '50 Cal Labz & Nutrition Advice', icon: Flame }]
+                    : []),
                   { id: 'general', label: 'General Athletic Inquiry', icon: User },
                 ].map((item) => {
                   const isSelected = inquiryType === item.id;
@@ -384,65 +390,67 @@ Sent via The Tactical Standard (Tactical Readiness for the Modern Warfighter)`;
             </div>
           </div>
 
-          {/* 50 Cal Labz Featured Recommendation Box */}
-          <div className="bg-[#0e1217] border border-amber-500/30 rounded-3xl p-6 shadow-xl relative overflow-hidden">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Flame className="w-4 h-4 text-amber-400" />
-                <h3 className="text-sm font-bold text-white uppercase tracking-wider font-athletic">
-                  Official Supplement Sponsor
-                </h3>
-              </div>
-              <span className="text-[10px] font-mono font-bold text-amber-400 uppercase">
-                50 Cal Labz
-              </span>
-            </div>
-
-            <p className="text-xs text-zinc-300 leading-relaxed">
-              Coach AJ personally recommends 50 Cal Labz for operational readiness. Use discount code <span className="font-mono font-black text-amber-400 bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-500/40">{discountCode}</span> at checkout for exclusive athlete savings:
-            </p>
-
-            <div className="mt-3 space-y-2 text-xs">
-              <div className="p-2.5 bg-[#090b0d] rounded-xl border border-zinc-800 flex items-center justify-between">
-                <div>
-                  <span className="font-bold text-white block">Shots Fired Hybrid Stim Free Pre Workout</span>
-                  <span className="text-[11px] text-zinc-400">Cellular pump, nitric oxide vasodilation &amp; laser endurance focus without caffeine or crash</span>
+          {/* 50 Cal Labz Featured Recommendation Box (Law Enforcement Track Sponsor) */}
+          {trackConfig.showLawEnforcementSponsors && (
+            <div className="bg-[#0e1217] border border-amber-500/30 rounded-3xl p-6 shadow-xl relative overflow-hidden">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <Flame className="w-4 h-4 text-amber-400" />
+                  <h3 className="text-sm font-bold text-white uppercase tracking-wider font-athletic">
+                    Official Law Enforcement Sponsor
+                  </h3>
                 </div>
-                <span className="text-[10px] font-mono text-amber-400 font-bold shrink-0 ml-2">Pre-Workout</span>
+                <span className="text-[10px] font-mono font-bold text-amber-400 uppercase">
+                  50 Cal Labz
+                </span>
               </div>
 
-              <div className="p-2.5 bg-[#090b0d] rounded-xl border border-zinc-800 flex items-center justify-between">
-                <div>
-                  <span className="font-bold text-white block">Strapped EAA</span>
-                  <span className="text-[11px] text-zinc-400">Full-spectrum essential amino acid matrix to halt muscle breakdown &amp; sustain hydration</span>
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                Coach AJ personally recommends 50 Cal Labz for patrol readiness. Use discount code <span className="font-mono font-black text-amber-400 bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-500/40">{discountCode}</span> at checkout for exclusive savings:
+              </p>
+
+              <div className="mt-3 space-y-2 text-xs">
+                <div className="p-2.5 bg-[#090b0d] rounded-xl border border-zinc-800 flex items-center justify-between">
+                  <div>
+                    <span className="font-bold text-white block">Shots Fired Hybrid Stim Free Pre Workout</span>
+                    <span className="text-[11px] text-zinc-400">Cellular pump, nitric oxide vasodilation &amp; laser endurance focus without caffeine or crash</span>
+                  </div>
+                  <span className="text-[10px] font-mono text-amber-400 font-bold shrink-0 ml-2">Pre-Workout</span>
                 </div>
-                <span className="text-[10px] font-mono text-amber-400 font-bold shrink-0 ml-2">Intra / Field</span>
+
+                <div className="p-2.5 bg-[#090b0d] rounded-xl border border-zinc-800 flex items-center justify-between">
+                  <div>
+                    <span className="font-bold text-white block">Strapped EAA</span>
+                    <span className="text-[11px] text-zinc-400">Full-spectrum essential amino acid matrix to halt muscle breakdown &amp; sustain hydration</span>
+                  </div>
+                  <span className="text-[10px] font-mono text-amber-400 font-bold shrink-0 ml-2">Intra / Field</span>
+                </div>
+
+                <div className="p-2.5 bg-[#090b0d] rounded-xl border border-zinc-800 flex items-center justify-between">
+                  <div>
+                    <span className="font-bold text-white block">ISO Ammo (Pure Whey Isolate)</span>
+                    <span className="text-[11px] text-zinc-400">Ultra-pure, rapid-digesting whey protein isolate for lean muscle armor and recovery</span>
+                  </div>
+                  <span className="text-[10px] font-mono text-amber-400 font-bold shrink-0 ml-2">Post-Workout</span>
+                </div>
               </div>
 
-              <div className="p-2.5 bg-[#090b0d] rounded-xl border border-zinc-800 flex items-center justify-between">
-                <div>
-                  <span className="font-bold text-white block">ISO Ammo (Pure Whey Isolate)</span>
-                  <span className="text-[11px] text-zinc-400">Ultra-pure, rapid-digesting whey protein isolate for lean muscle armor and recovery</span>
-                </div>
-                <span className="text-[10px] font-mono text-amber-400 font-bold shrink-0 ml-2">Post-Workout</span>
+              <div className="mt-4 pt-3 border-t border-zinc-800">
+                <a
+                  href={fiftyCalLabzUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-2.5 px-4 bg-amber-500 hover:bg-amber-400 text-black font-black text-xs uppercase tracking-wider rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <span>Shop 50 Cal Labz (Code: PATROLREADY)</span>
+                  <ExternalLink className="w-3.5 h-3.5 text-black" />
+                </a>
+                <span className="block text-center text-[10px] text-zinc-400 font-mono mt-1.5">
+                  Support Coach AJ via link: 50callabz.com/risner55 · Code: PATROLREADY
+                </span>
               </div>
             </div>
-
-            <div className="mt-4 pt-3 border-t border-zinc-800">
-              <a
-                href={fiftyCalLabzUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-2.5 px-4 bg-amber-500 hover:bg-amber-400 text-black font-black text-xs uppercase tracking-wider rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <span>Shop 50 Cal Labz (Code: PATROLREADY)</span>
-                <ExternalLink className="w-3.5 h-3.5 text-black" />
-              </a>
-              <span className="block text-center text-[10px] text-zinc-400 font-mono mt-1.5">
-                Support Coach AJ via link: 50callabz.com/risner55 · Code: PATROLREADY
-              </span>
-            </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

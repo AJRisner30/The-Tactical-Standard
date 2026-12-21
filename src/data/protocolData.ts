@@ -700,11 +700,11 @@ export const DIME_WARMUP_TEXT =
 export const APEX_PROTOCOL_PHASES: Record<string, ProtocolPhase> = {
   apex_phase1: {
     id: 'apex_phase1',
-    title: 'Quarter 1 (Weeks 1–13): Aerobic Base & Movement Foundation',
+    title: 'Weeks 1–13: Aerobic Base & Movement Foundation',
     weeks: 'Weeks 1–13',
     desc: 'Build a strong cardiovascular running base (3–4 runs/week), master proper lifting form, and strengthen tendons and joints. Lower weights slowly (3 seconds down).',
     coachRule:
-      'Quarter 1 Progression Rules: 1) Reps First (Double Progression) — Start at the low end of every set and rep range (e.g., 3 sets of 10 reps on 3-4x10-12). Add 1–2 reps per set each week until hitting the top of the rep range with 1–2 RIR. 2) Weight Second — Add +2.5–5 lbs (upper body) or +5–10 lbs (lower body) and drop back to the bottom of the rep range. 3) Sets Third — Perform 3 sets in Week 1, 4 sets in Weeks 2–3, and 2 sets on Week 4 (Deload). 4) Cardio & Rucks — Never increase ruck weight, running distance, and running speed in the same week (<=10% distance/wk). Deload (-40% sets & run distance) on Weeks 4, 8, 12. Benchmark Test on Week 13.',
+      'Progression Rules: 1) Reps First (Double Progression) — Start at the low end of every set and rep range (e.g., 3 sets of 10 reps on 3-4x10-12). Add 1–2 reps per set each week until hitting the top of the rep range with 1–2 RIR. 2) Weight Second — Add +2.5–5 lbs (upper body) or +5–10 lbs (lower body) and drop back to the bottom of the rep range. 3) Sets Third — Perform 3 sets in Week 1, 4 sets in Weeks 2–3, and 2 sets on Week 4 (Deload). 4) Cardio & Rucks — Never increase ruck weight, running distance, and running speed in the same week (<=10% distance/wk). Deload (-40% sets & run distance) on Weeks 4, 8, 12. Benchmark Test on Week 13.',
     days: [
       {
         day: 'Day 1',
@@ -790,11 +790,11 @@ export const APEX_PROTOCOL_PHASES: Record<string, ProtocolPhase> = {
   },
   apex_phase2: {
     id: 'apex_phase2',
-    title: 'Quarter 2 (Weeks 14–26): Running Stamina & Base Strength',
+    title: 'Weeks 14–26: Running Stamina & Base Strength',
     weeks: 'Weeks 14–26',
     desc: 'Expand aerobic and threshold running capacity with 400m–800m track intervals and 6,400–8,000m (4–5 mile) runs while building base barbell strength.',
     coachRule:
-      'Quarter 2 Progression Rules: Start at the low end of set and rep ranges (e.g., 4 sets x 6 reps on 4-5x6-8 Back Squat & Bench Press) at Challenging Effort (RPE 8). Build to 8 reps across all sets before adding +2.5–5 lbs (upper) or +5–10 lbs (lower). Never increase ruck weight, running distance, and running speed in the same week. Deload (-40% volume) on Weeks 16, 20, 24. Benchmark Test on Week 26.',
+      'Progression Rules: Start at the low end of set and rep ranges (e.g., 4 sets x 6 reps on 4-5x6-8 Back Squat & Bench Press) at Challenging Effort (RPE 8). Build to 8 reps across all sets before adding +2.5–5 lbs (upper) or +5–10 lbs (lower). Never increase ruck weight, running distance, and running speed in the same week. Deload (-40% volume) on Weeks 16, 20, 24. Benchmark Test on Week 26.',
     days: [
       {
         day: 'Day 1',
@@ -882,11 +882,11 @@ export const APEX_PROTOCOL_PHASES: Record<string, ProtocolPhase> = {
   },
   apex_phase3: {
     id: 'apex_phase3',
-    title: 'Quarter 3 (Weeks 27–39): Peak Strength, Sprint Speed & Tempo Runs',
+    title: 'Weeks 27–39: Peak Strength, Sprint Speed & Tempo Runs',
     weeks: 'Weeks 27–39',
     desc: 'Lift heavy weights with maximum upward speed (Compensatory Acceleration) while building high-speed sprint stamina and fast 5,000m–8,000m running endurance.',
     coachRule:
-      'Quarter 3 Progression Rules: Start at the low end of every set and rep range (e.g., 4 sets x 3 reps on 4-5x3-5 Back Squat & Bench Press; 8 sprints on 8-10x20-40m Hill/Sled Sprints). Explode upward fast on every concentric rep at 85–92% Max (RPE 8.5–9). Deload (-40% volume, -20 lbs ruck weight) on Weeks 28, 32, 36. Benchmark Test on Week 39.',
+      'Progression Rules: Start at the low end of every set and rep range (e.g., 4 sets x 3 reps on 4-5x3-5 Back Squat & Bench Press; 8 sprints on 8-10x20-40m Hill/Sled Sprints). Explode upward fast on every concentric rep at 85–92% Max (RPE 8.5–9). Deload (-40% volume, -20 lbs ruck weight) on Weeks 28, 32, 36. Benchmark Test on Week 39.',
     days: [
       {
         day: 'Day 1',
@@ -974,11 +974,11 @@ export const APEX_PROTOCOL_PHASES: Record<string, ProtocolPhase> = {
   },
   apex_phase4: {
     id: 'apex_phase4',
-    title: 'Quarter 4 (Weeks 40–52): Combat Readiness & Annual Peak',
+    title: 'Weeks 40–52: Combat Readiness & Annual Peak',
     weeks: 'Weeks 40–52',
     desc: 'Combine peak running endurance, strength, and speed into realistic combat conditioning circuits. Week 51: Cut volume by 50% (Taper). Week 52: Final Fitness Test.',
     coachRule:
-      'Quarter 4 Progression Rules: Maintain peak strength with low-volume heavy triples/quads (start at 3 sets x 3 reps on 3x3-4 Back Squat, Bench Press & Conventional Deadlift; 3x4-5 Barbell OHP at 80–85% Max, RPE 8–8.5) so legs stay fresh for Day 2 Agility/Fartlek, Day 5 4-Round Combat Medley, and Day 6 5,000m Battle Simulation March. Deload (-40% volume) on Weeks 40, 44, 48. Week 51: Cut volume by 50% (Taper). Week 52: Final Fitness Test.',
+      'Progression Rules: Maintain peak strength with low-volume heavy triples/quads (start at 3 sets x 3 reps on 3x3-4 Back Squat, Bench Press & Conventional Deadlift; 3x4-5 Barbell OHP at 80–85% Max, RPE 8–8.5) so legs stay fresh for Day 2 Agility/Fartlek, Day 5 4-Round Combat Medley, and Day 6 5,000m Battle Simulation March. Deload (-40% volume) on Weeks 40, 44, 48. Week 51: Cut volume by 50% (Taper). Week 52: Final Fitness Test.',
     days: [
       {
         day: 'Day 1',
@@ -1063,26 +1063,21 @@ export const APEX_PROTOCOL_PHASES: Record<string, ProtocolPhase> = {
 
 /**
  * Returns customized week data for any week 1 through 52 of the Military 52-Week Fitness & Readiness Program.
- * Incorporates Quarter 1–4 templates, 3-week progressive blocks, every-4th-week 40% Deloads (Weeks 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48),
- * Week 51 Taper (-50% volume), and Quarterly/Annual Benchmark Tests (Weeks 13, 26, 39, 52).
+ * Incorporates 52-week templates, 3-week progressive blocks, every-4th-week 40% Deloads (Weeks 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48),
+ * Week 51 Taper (-50% volume), and Benchmark Tests (Weeks 13, 26, 39, 52).
  */
 export function getApexWeekData(weekNumber: number): ProtocolPhase {
   const week = Math.max(1, Math.min(52, weekNumber));
 
   let basePhaseId = 'apex_phase1';
-  let quarterNum = 1;
   if (week >= 1 && week <= 13) {
     basePhaseId = 'apex_phase1';
-    quarterNum = 1;
   } else if (week >= 14 && week <= 26) {
     basePhaseId = 'apex_phase2';
-    quarterNum = 2;
   } else if (week >= 27 && week <= 39) {
     basePhaseId = 'apex_phase3';
-    quarterNum = 3;
   } else {
     basePhaseId = 'apex_phase4';
-    quarterNum = 4;
   }
 
   const basePhase = APEX_PROTOCOL_PHASES[basePhaseId];
@@ -1093,7 +1088,7 @@ export function getApexWeekData(weekNumber: number): ProtocolPhase {
   const isTestWeek = week === 13 || week === 26 || week === 39 || week === 52;
 
   let weekBadge = '';
-  let weekRulePrefix = `Week ${week} of 52 (Quarter ${quarterNum}): `;
+  let weekRulePrefix = `Week ${week} of 52: `;
 
   if (isDeloadWeek) {
     weekBadge = ' (DELOAD WEEK — -40% VOLUME)';
@@ -1116,7 +1111,7 @@ export function getApexWeekData(weekNumber: number): ProtocolPhase {
       d.progressionRule = `Week 51 Taper: Cut volume by 50% to shed fatigue before Week 52 Final Fitness Test. ${d.progressionRule || ''}`;
     });
   } else if (isTestWeek) {
-    weekBadge = week === 52 ? ' (FINAL ANNUAL FITNESS TEST)' : ` (QUARTER ${quarterNum} BENCHMARK TEST)`;
+    weekBadge = week === 52 ? ' (FINAL ANNUAL FITNESS TEST)' : ' (BENCHMARK TEST WEEK)';
     weekRulePrefix +=
       'TARGET FITNESS BENCHMARK WEEK (Test Well-Rested): Test 1) 3,200m (2-Mile) Run [Solid ≤15:00 | Strong ≤13:30 | Elite ≤12:30] & 5,000m Run [≤24:30 | ≤21:30 | ≤19:30], 2) Back Squat & Deadlift 1RM [2.0x | 2.2x | 2.5x BW], 3) Bench Press 1RM [1.25x | 1.5x | 1.75x BW] & Overhead Press 1RM [0.8x | 1.0x | 1.25x BW], 4) Strict Pull-Ups [8 | 12 | 15+ reps] & 40m Sprint [≤5.70s | ≤5.30s | ≤5.00s], 5) Vertical Jump [50 cm | 60 cm | 70+ cm]. ';
   } else {
@@ -1127,8 +1122,8 @@ export function getApexWeekData(weekNumber: number): ProtocolPhase {
   return {
     ...basePhase,
     id: `apex_week_${week}`,
-    title: `${basePhase.title} — Week ${week}${weekBadge}`,
-    weeks: `Week ${week} of 52 • Quarter ${quarterNum}`,
+    title: `Week ${week} of 52${weekBadge}`,
+    weeks: `Week ${week} of 52`,
     coachRule: `${weekRulePrefix}${basePhase.coachRule || ''}`,
     days: clonedDays
   };

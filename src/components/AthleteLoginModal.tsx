@@ -25,6 +25,7 @@ import {
 } from '../utils/storage';
 import { useFirebase } from '../context/FirebaseContext';
 import { saveAthleteToFirestore } from '../utils/firebaseSync';
+import { MasterProfileSelectors } from './MasterProfileSelectors';
 
 interface AthleteLoginModalProps {
   isOpen: boolean;
@@ -670,6 +671,21 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
             )}
           </div>
 
+          {/* Master Training Profile Settings (Track, Level, Military Branch) */}
+          <div className="bg-[#141a21] border border-zinc-800 rounded-2xl p-4 shadow-md space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-white">
+                  Training Profile &amp; Track Settings
+                </h3>
+                <p className="text-[11px] text-zinc-400">
+                  Switch your track, experience level, or military branch anytime. Program cards and calculators update automatically.
+                </p>
+              </div>
+            </div>
+            <MasterProfileSelectors compact />
+          </div>
+
           {/* Guided Tour & Promotional Showcase Card */}
           <div className="bg-[#141a21] border border-amber-500/35 rounded-2xl p-3.5 sm:p-4 shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -679,14 +695,18 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-white text-xs sm:text-sm font-athletic uppercase tracking-wider">
-                    Guided App Tour &amp; Feature Showcase
+                    Guided App Tour &amp; Feature Walkthrough
                   </span>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase font-mono bg-amber-500/15 text-amber-300 border border-amber-500/35">
-                    Demo Mode
-                  </span>
+                  {isCoach && (
+                    <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase font-mono bg-amber-500/15 text-amber-300 border border-amber-500/35">
+                      Demo Mode
+                    </span>
+                  )}
                 </div>
                 <p className="text-[11px] text-zinc-300 mt-0.5 leading-snug">
-                  Explore all app capabilities, feature locations, or run promotional demos and screen recordings.
+                  {isCoach
+                    ? 'Explore all app capabilities, feature locations, or run promotional demos and screen recordings.'
+                    : 'Take a quick walkthrough of workouts, calculators, and progress tracking.'}
                 </p>
               </div>
             </div>

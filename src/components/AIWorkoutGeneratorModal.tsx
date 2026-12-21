@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   X, ShieldCheck, Flame, 
   Target, Clock, Calendar, CheckCircle2, AlertCircle, 
@@ -25,6 +25,11 @@ import { useRestTimer } from '../hooks/useRestTimer';
 import { saveActiveCustomAIProgram } from '../utils/storage';
 import { isCircuitExercise } from '../utils/circuitParser';
 import { TacticalCircuitCard } from './TacticalCircuitCard';
+import { useMasterProfile } from '../context/MasterProfileContext';
+import {
+  getLawEnforcement52WorkoutProgram,
+  isWorkoutProgramAllowedForTrack,
+} from '../data/programTrackAdapter';
 
 interface AIWorkoutGeneratorModalProps {
   isOpen: boolean;
@@ -53,6 +58,35 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
   coachPublishedPrograms = [],
   initialCustomProgram = null,
 }) => {
+  const { profile } = useMasterProfile();
+
+  const visibleMasterCatalog = useMemo(() => {
+    if (profile.track === 'general') {
+      return MASTER_PROGRAMS_CATALOG.filter((p) => p.key === 'hybrid_protocol');
+    }
+    if (profile.track === 'law_enforcement') {
+      return [];
+    }
+    // Military track: strictly military programs only
+    return MASTER_PROGRAMS_CATALOG.filter((p) => p.key !== 'hybrid_protocol');
+  }, [profile.track]);
+
+  const visibleCoachPrograms = useMemo(() => {
+    const filtered = coachPublishedPrograms.filter(
+      (cp) =>
+        cp.allowAiAdaptation !== false &&
+        cp.isPublished !== false &&
+        isWorkoutProgramAllowedForTrack(cp, profile.track)
+    );
+    if (profile.track === 'law_enforcement') {
+      const le52 = getLawEnforcement52WorkoutProgram();
+      if (le52 && !filtered.some((p) => p.id === le52.id)) {
+        return [le52, ...filtered];
+      }
+    }
+    return filtered;
+  }, [coachPublishedPrograms, profile.track]);
+
   // Base Master Program OR Coach Custom Program to Adapt
   const [baseProgramKey, setBaseProgramKey] = useState<ProgramKey>(
     initialBaseProgramKey || currentAthlete?.questionnaire?.recommendedProgramKey || 'apex_protocol'
@@ -64,7 +98,7 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
   // Sync when modal opens with a specific program or Coach custom program requested from WorkoutsTab
   useEffect(() => {
     if (!isOpen) return;
-    if (initialCustomProgram) {
+    if (initialCustomProgram && isWorkoutProgramAllowedForTrack(initialCustomProgram, profile.track)) {
       setSelectedCustomProgram(initialCustomProgram);
       const isSingle = initialCustomProgram.programKind === 'single_workout';
       const defaultWks = isSingle ? 1 : 4;
@@ -75,17 +109,36 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
       return;
     }
 
+    if (profile.track === 'law_enforcement') {
+      const defaultLe = visibleCoachPrograms[0] || null;
+      setSelectedCustomProgram(defaultLe);
+      if (defaultLe) {
+        const isSingle = defaultLe.programKind === 'single_workout';
+        const defaultWks = isSingle ? 1 : 4;
+        setScheduleWeeks(defaultWks);
+        setScheduleDuration(isSingle ? 'weekly' : 'monthly');
+        setFrequency(defaultLe.frequency || '5 Days / Week');
+      }
+      setGeneratedPlan(null);
+      return;
+    }
+
     setSelectedCustomProgram(null);
-    if (initialBaseProgramKey) {
-      setBaseProgramKey(initialBaseProgramKey);
-      const meta = getMasterProgramMetadata(initialBaseProgramKey);
+    const allowedKey =
+      initialBaseProgramKey && visibleMasterCatalog.some((p) => p.key === initialBaseProgramKey)
+        ? initialBaseProgramKey
+        : visibleMasterCatalog[0]?.key;
+
+    if (allowedKey) {
+      setBaseProgramKey(allowedKey);
+      const meta = getMasterProgramMetadata(allowedKey);
       const defaultWks =
         meta.key === 'universal_pat' || meta.key === 'aft_protocol' || meta.key === 'military_prep' ? 8 : 12;
       setScheduleWeeks(defaultWks);
       setScheduleDuration(`${defaultWks}weeks`);
       setFrequency(meta.frequency);
     }
-  }, [initialBaseProgramKey, initialCustomProgram, isOpen]);
+  }, [initialBaseProgramKey, initialCustomProgram, isOpen, profile.track, visibleMasterCatalog, visibleCoachPrograms]);
 
   const handleSelectBaseProgram = (progKey: ProgramKey) => {
     setSelectedCustomProgram(null);
@@ -604,7 +657,7 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
                   {!selectedCustomProgram && baseProgramKey === 'aft_protocol'
                     ? 'Preserving all 8 weeks of official AFT event standards, sets, reps, equipment, and 4 weekly runs while applying clinical injury swaps only.'
                     : !selectedCustomProgram && baseProgramKey === 'apex_protocol'
-                    ? 'Preserving the 52-Week Program’s built-in sets, reps, and quarterly progression while adapting exercises for injuries and equipment.'
+                    ? 'Preserving the 52-Week Program’s built-in sets, reps, and annual progression while adapting exercises for injuries and equipment.'
                     : `Preserving Coach Risner’s authentic split & mesocycle structure while swapping contraindicated movements and scaling volume to ${fitnessLevel} ability.`}
                 </p>
               </div>
@@ -1302,7 +1355,7 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {MASTER_PROGRAMS_CATALOG.map((prog) => {
+                  {visibleMasterCatalog.map((prog) => {
                     const isSelected = !selectedCustomProgram && baseProgramKey === prog.key;
                     return (
                       <button
@@ -1340,12 +1393,11 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
                     );
                   })}
 
-                  {/* Coach Published Custom Programs & Single Workouts enabled for AI Adaptation */}
-                  {coachPublishedPrograms
-                    .filter((cp) => cp.allowAiAdaptation !== false && cp.isPublished !== false)
-                    .map((cp) => {
+                  {/* Track-Filtered Custom / Law Enforcement & Coach Published Programs */}
+                  {visibleCoachPrograms.map((cp) => {
                       const isSelected = selectedCustomProgram?.id === cp.id;
                       const isSingle = cp.programKind === 'single_workout';
+                      const isLe52 = cp.id === 'law_enforcement_52';
                       return (
                         <button
                           key={cp.id}
@@ -1363,13 +1415,13 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
                                 {cp.title}
                               </span>
                               <span className={`text-[10px] font-mono font-black px-2 py-0.5 rounded shrink-0 ${
-                                isSelected ? 'bg-amber-500 text-white' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                                isSelected ? 'bg-amber-500 text-black' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                               }`}>
-                                {isSingle ? 'COACH SINGLE' : 'COACH CUSTOM'}
+                                {isLe52 ? '52 WKS' : isSingle ? 'COACH SINGLE' : 'COACH CUSTOM'}
                               </span>
                             </div>
                             <p className="text-[11px] text-zinc-400 leading-snug line-clamp-2">
-                              {cp.description || cp.subtitle}
+                              {cp.subtitle || cp.description}
                             </p>
                           </div>
 
@@ -1455,7 +1507,7 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
                         Sets &amp; Reps Excluded from Ability Scaling (Built-In 52-Week Progression)
                       </span>
                       <p className="text-[11px] text-zinc-300 leading-relaxed">
-                        The <strong>Military 52-Week Combat Fitness &amp; Readiness Program</strong> already includes built-in 4-quarter periodization, low-end set/rep initialization, every-4th-week 40% deloads, and intra-session Set 1 auto-pacing. Prescribed sets and reps are preserved intact—Steps 3 &amp; 4 below still customize exercises for injuries, equipment, and conditioning preferences.
+                        The <strong>Military 52-Week Combat Fitness &amp; Readiness Program</strong> already includes built-in 52-week annual periodization, low-end set/rep initialization, every-4th-week 40% deloads, and intra-session Set 1 auto-pacing. Prescribed sets and reps are preserved intact—Steps 3 &amp; 4 below still customize exercises for injuries, equipment, and conditioning preferences.
                       </p>
                     </div>
                   </div>

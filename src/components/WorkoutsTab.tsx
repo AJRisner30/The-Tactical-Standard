@@ -11,6 +11,7 @@ import {
 import { isMasterExemptAccount, isCoachSession } from '../utils/athleteAuth';
 import { auth } from '../firebase';
 import { DashboardView } from './DashboardView';
+import { ProgramFamiliesSection } from './ProgramFamiliesSection';
 
 interface WorkoutsTabProps {
   programs?: WorkoutProgram[];
@@ -46,6 +47,7 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
   activeProgramKey,
   onSelectProgram,
   onOpenQuestionnaire,
+  onOpenAthleteModal,
   onOpenAIGenerator,
   onOpenSingleDayWorkout,
   activeCustomProgram,
@@ -53,6 +55,7 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
   latestCoachLog,
   onNavigateToLogs,
   coachPublishedPrograms = [],
+  onAdaptCustomProgram,
   onOpenCoachBuilder,
   onDeleteCoachProgram,
   workoutLogs = [],
@@ -107,7 +110,12 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      <ProgramFamiliesSection
+        onStartWorkout={onStartWorkout}
+        onOpenProfileSettings={onOpenAthleteModal}
+      />
+
       <DashboardView
         userId={userId || auth.currentUser?.uid}
         workoutLogs={workoutLogs}
@@ -119,6 +127,7 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
         onSelectWarmup={onSelectWarmup}
         onSyncLegacyProgramKey={(key) => onSelectProgram?.(key)}
         onOpenAIGenerator={onOpenAIGenerator}
+        onAdaptCustomProgram={onAdaptCustomProgram}
         onOpenSingleDayWorkout={onOpenSingleDayWorkout}
         onOpenQuestionnaire={onOpenQuestionnaire}
         onOpenCoachBuilder={onOpenCoachBuilder}

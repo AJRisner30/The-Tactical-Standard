@@ -1,0 +1,712 @@
+{
+  "schemaVersion": "1.0.0",
+  "lastUpdated": "2026-01-01",
+  "notes": "Static client-side U.S. military fitness test scoring tables. Edit anchor values or thresholds directly in this JSON file as branch standards evolve.",
+  "branches": {
+    "army": {
+      "id": "army",
+      "branchName": "U.S. Army",
+      "testName": "Army Fitness Test (AFT)",
+      "shortName": "Army AFT",
+      "scoringMode": "sum",
+      "maxTotalScore": 500,
+      "minTotalPass": 300,
+      "requireAllEventsPass": true,
+      "standardNote": "5-event combat-aligned standard (100 points per event, minimum 60 points per event and 300+ total to pass).",
+      "ageGroups": ["17-21", "22-26", "27-31", "32-36", "37-41", "42+"],
+      "tiers": [
+        { "label": "Combat Ready / Max Standard", "minScore": 450, "color": "emerald" },
+        { "label": "High Performance", "minScore": 400, "color": "blue" },
+        { "label": "Standard Pass", "minScore": 300, "color": "amber" },
+        { "label": "Below Standard", "minScore": 0, "color": "red" }
+      ],
+      "events": [
+        {
+          "id": "deadlift",
+          "name": "3-Rep Max Deadlift",
+          "unit": "lbs",
+          "inputType": "number",
+          "direction": "higher_better",
+          "maxPoints": 100,
+          "minPassPoints": 60,
+          "placeholder": "240",
+          "defaultValue": "240",
+          "hint": "Hex bar 3-rep max weight in pounds",
+          "standards": {
+            "male": {
+              "17-21": [{ "value": 140, "points": 60 }, { "value": 200, "points": 75 }, { "value": 270, "points": 88 }, { "value": 340, "points": 100 }],
+              "22-26": [{ "value": 140, "points": 60 }, { "value": 200, "points": 75 }, { "value": 270, "points": 88 }, { "value": 340, "points": 100 }],
+              "27-31": [{ "value": 140, "points": 60 }, { "value": 200, "points": 75 }, { "value": 270, "points": 88 }, { "value": 340, "points": 100 }],
+              "32-36": [{ "value": 140, "points": 60 }, { "value": 190, "points": 75 }, { "value": 260, "points": 88 }, { "value": 330, "points": 100 }],
+              "37-41": [{ "value": 140, "points": 60 }, { "value": 190, "points": 75 }, { "value": 250, "points": 88 }, { "value": 320, "points": 100 }],
+              "42+":   [{ "value": 140, "points": 60 }, { "value": 180, "points": 75 }, { "value": 240, "points": 88 }, { "value": 300, "points": 100 }]
+            },
+            "female": {
+              "17-21": [{ "value": 120, "points": 60 }, { "value": 150, "points": 75 }, { "value": 180, "points": 88 }, { "value": 210, "points": 100 }],
+              "22-26": [{ "value": 120, "points": 60 }, { "value": 150, "points": 75 }, { "value": 185, "points": 88 }, { "value": 230, "points": 100 }],
+              "27-31": [{ "value": 120, "points": 60 }, { "value": 150, "points": 75 }, { "value": 185, "points": 88 }, { "value": 230, "points": 100 }],
+              "32-36": [{ "value": 120, "points": 60 }, { "value": 145, "points": 75 }, { "value": 180, "points": 88 }, { "value": 220, "points": 100 }],
+              "37-41": [{ "value": 120, "points": 60 }, { "value": 140, "points": 75 }, { "value": 170, "points": 88 }, { "value": 210, "points": 100 }],
+              "42+":   [{ "value": 120, "points": 60 }, { "value": 135, "points": 75 }, { "value": 165, "points": 88 }, { "value": 200, "points": 100 }]
+            }
+          }
+        },
+        {
+          "id": "hrp",
+          "name": "Hand-Release Push-Ups (2 Min)",
+          "unit": "reps",
+          "inputType": "number",
+          "direction": "higher_better",
+          "maxPoints": 100,
+          "minPassPoints": 60,
+          "placeholder": "42",
+          "defaultValue": "42",
+          "hint": "Total valid hand-release push-ups in 2 minutes",
+          "standards": {
+            "male": {
+              "17-21": [{ "value": 10, "points": 60 }, { "value": 28, "points": 75 }, { "value": 44, "points": 88 }, { "value": 57, "points": 100 }],
+              "22-26": [{ "value": 10, "points": 60 }, { "value": 30, "points": 75 }, { "value": 46, "points": 88 }, { "value": 61, "points": 100 }],
+              "27-31": [{ "value": 10, "points": 60 }, { "value": 29, "points": 75 }, { "value": 45, "points": 88 }, { "value": 58, "points": 100 }],
+              "32-36": [{ "value": 10, "points": 60 }, { "value": 27, "points": 75 }, { "value": 42, "points": 88 }, { "value": 54, "points": 100 }],
+              "37-41": [{ "value": 10, "points": 60 }, { "value": 25, "points": 75 }, { "value": 39, "points": 88 }, { "value": 51, "points": 100 }],
+              "42+":   [{ "value": 10, "points": 60 }, { "value": 23, "points": 75 }, { "value": 36, "points": 88 }, { "value": 47, "points": 100 }]
+            },
+            "female": {
+              "17-21": [{ "value": 10, "points": 60 }, { "value": 22, "points": 75 }, { "value": 35, "points": 88 }, { "value": 53, "points": 100 }],
+              "22-26": [{ "value": 10, "points": 60 }, { "value": 22, "points": 75 }, { "value": 35, "points": 88 }, { "value": 50, "points": 100 }],
+              "27-31": [{ "value": 10, "points": 60 }, { "value": 21, "points": 75 }, { "value": 34, "points": 88 }, { "value": 48, "points": 100 }],
+              "32-36": [{ "value": 10, "points": 60 }, { "value": 20, "points": 75 }, { "value": 32, "points": 88 }, { "value": 45, "points": 100 }],
+              "37-41": [{ "value": 10, "points": 60 }, { "value": 19, "points": 75 }, { "value": 30, "points": 88 }, { "value": 42, "points": 100 }],
+              "42+":   [{ "value": 10, "points": 60 }, { "value": 17, "points": 75 }, { "value": 28, "points": 88 }, { "value": 39, "points": 100 }]
+            }
+          }
+        },
+        {
+          "id": "sdc",
+          "name": "Sprint-Drag-Carry",
+          "unit": "mm:ss",
+          "inputType": "time",
+          "direction": "lower_better",
+          "maxPoints": 100,
+          "minPassPoints": 60,
+          "placeholder": "1:50",
+          "defaultValue": "1:50",
+          "hint": "5 x 50m shuttle (sprint, 90 lb drag, lateral, 2x40 lb carry, sprint)",
+          "standards": {
+            "male": {
+              "17-21": [{ "value": 148, "points": 60 }, { "value": 122, "points": 75 }, { "value": 104, "points": 88 }, { "value": 89, "points": 100 }],
+              "22-26": [{ "value": 151, "points": 60 }, { "value": 124, "points": 75 }, { "value": 105, "points": 88 }, { "value": 90, "points": 100 }],
+              "27-31": [{ "value": 154, "points": 60 }, { "value": 127, "points": 75 }, { "value": 108, "points": 88 }, { "value": 93, "points": 100 }],
+              "32-36": [{ "value": 158, "points": 60 }, { "value": 130, "points": 75 }, { "value": 111, "points": 88 }, { "value": 96, "points": 100 }],
+              "37-41": [{ "value": 162, "points": 60 }, { "value": 134, "points": 75 }, { "value": 115, "points": 88 }, { "value": 99, "points": 100 }],
+              "42+":   [{ "value": 170, "points": 60 }, { "value": 142, "points": 75 }, { "value": 122, "points": 88 }, { "value": 105, "points": 100 }]
+            },
+            "female": {
+              "17-21": [{ "value": 195, "points": 60 }, { "value": 160, "points": 75 }, { "value": 136, "points": 88 }, { "value": 115, "points": 100 }],
+              "22-26": [{ "value": 195, "points": 60 }, { "value": 160, "points": 75 }, { "value": 136, "points": 88 }, { "value": 115, "points": 100 }],
+              "27-31": [{ "value": 198, "points": 60 }, { "value": 163, "points": 75 }, { "value": 138, "points": 88 }, { "value": 118, "points": 100 }],
+              "32-36": [{ "value": 202, "points": 60 }, { "value": 166, "points": 75 }, { "value": 142, "points": 88 }, { "value": 122, "points": 100 }],
+              "37-41": [{ "value": 208, "points": 60 }, { "value": 172, "points": 75 }, { "value": 148, "points": 88 }, { "value": 126, "points": 100 }],
+              "42+":   [{ "value": 215, "points": 60 }, { "value": 178, "points": 75 }, { "value": 154, "points": 88 }, { "value": 132, "points": 100 }]
+            }
+          }
+        },
+        {
+          "id": "plank",
+          "name": "Forearm Plank",
+          "unit": "mm:ss",
+          "inputType": "time",
+          "direction": "higher_better",
+          "maxPoints": 100,
+          "minPassPoints": 60,
+          "placeholder": "2:45",
+          "defaultValue": "2:45",
+          "hint": "Continuous forearm plank hold time",
+          "standards": {
+            "male": {
+              "17-21": [{ "value": 90, "points": 60 }, { "value": 140, "points": 75 }, { "value": 180, "points": 88 }, { "value": 220, "points": 100 }],
+              "22-26": [{ "value": 90, "points": 60 }, { "value": 140, "points": 75 }, { "value": 180, "points": 88 }, { "value": 220, "points": 100 }],
+              "27-31": [{ "value": 90, "points": 60 }, { "value": 135, "points": 75 }, { "value": 175, "points": 88 }, { "value": 215, "points": 100 }],
+              "32-36": [{ "value": 85, "points": 60 }, { "value": 130, "points": 75 }, { "value": 170, "points": 88 }, { "value": 210, "points": 100 }],
+              "37-41": [{ "value": 80, "points": 60 }, { "value": 125, "points": 75 }, { "value": 165, "points": 88 }, { "value": 205, "points": 100 }],
+              "42+":   [{ "value": 75, "points": 60 }, { "value": 120, "points": 75 }, { "value": 160, "points": 88 }, { "value": 200, "points": 100 }]
+            },
+            "female": {
+              "17-21": [{ "value": 90, "points": 60 }, { "value": 140, "points": 75 }, { "value": 180, "points": 88 }, { "value": 220, "points": 100 }],
+              "22-26": [{ "value": 90, "points": 60 }, { "value": 140, "points": 75 }, { "value": 180, "points": 88 }, { "value": 220, "points": 100 }],
+              "27-31": [{ "value": 90, "points": 60 }, { "value": 135, "points": 75 }, { "value": 175, "points": 88 }, { "value": 215, "points": 100 }],
+              "32-36": [{ "value": 85, "points": 60 }, { "value": 130, "points": 75 }, { "value": 170, "points": 88 }, { "value": 210, "points": 100 }],
+              "37-41": [{ "value": 80, "points": 60 }, { "value": 125, "points": 75 }, { "value": 165, "points": 88 }, { "value": 205, "points": 100 }],
+              "42+":   [{ "value": 75, "points": 60 }, { "value": 120, "points": 75 }, { "value": 160, "points": 88 }, { "value": 200, "points": 100 }]
+            }
+          }
+        },
+        {
+          "id": "two_mile_run",
+          "name": "2-Mile Run",
+          "unit": "mm:ss",
+          "inputType": "time",
+          "direction": "lower_better",
+          "maxPoints": 100,
+          "minPassPoints": 60,
+          "placeholder": "15:30",
+          "defaultValue": "15:30",
+          "hint": "Timed 2-mile run (MM:SS)",
+          "standards": {
+            "male": {
+              "17-21": [{ "value": 1320, "points": 60 }, { "value": 1080, "points": 75 }, { "value": 930, "points": 88 }, { "value": 802, "points": 100 }],
+              "22-26": [{ "value": 1320, "points": 60 }, { "value": 1080, "points": 75 }, { "value": 935, "points": 88 }, { "value": 802, "points": 100 }],
+              "27-31": [{ "value": 1320, "points": 60 }, { "value": 1095, "points": 75 }, { "value": 950, "points": 88 }, { "value": 815, "points": 100 }],
+              "32-36": [{ "value": 1338, "points": 60 }, { "value": 1110, "points": 75 }, { "value": 965, "points": 88 }, { "value": 830, "points": 100 }],
+              "37-41": [{ "value": 1356, "points": 60 }, { "value": 1130, "points": 75 }, { "value": 985, "points": 88 }, { "value": 845, "points": 100 }],
+              "42+":   [{ "value": 1380, "points": 60 }, { "value": 1160, "points": 75 }, { "value": 1015, "points": 88 }, { "value": 870, "points": 100 }]
+            },
+            "female": {
+              "17-21": [{ "value": 1402, "points": 60 }, { "value": 1185, "points": 75 }, { "value": 1045, "points": 88 }, { "value": 929, "points": 100 }],
+              "22-26": [{ "value": 1395, "points": 60 }, { "value": 1180, "points": 75 }, { "value": 1040, "points": 88 }, { "value": 929, "points": 100 }],
+              "27-31": [{ "value": 1405, "points": 60 }, { "value": 1195, "points": 75 }, { "value": 1055, "points": 88 }, { "value": 945, "points": 100 }],
+              "32-36": [{ "value": 1420, "points": 60 }, { "value": 1210, "points": 75 }, { "value": 1075, "points": 88 }, { "value": 965, "points": 100 }],
+              "37-41": [{ "value": 1440, "points": 60 }, { "value": 1235, "points": 75 }, { "value": 1100, "points": 88 }, { "value": 990, "points": 100 }],
+              "42+":   [{ "value": 1465, "points": 60 }, { "value": 1265, "points": 75 }, { "value": 1130, "points": 88 }, { "value": 1020, "points": 100 }]
+            }
+          }
+        }
+      ]
+    },
+    "air_force": {
+      "id": "air_force",
+      "branchName": "U.S. Air Force",
+      "testName": "Air Force Physical Fitness Assessment (PFA)",
+      "shortName": "Air Force PFA",
+      "scoringMode": "sum",
+      "maxTotalScore": 100,
+      "minTotalPass": 75,
+      "requireAllEventsPass": true,
+      "standardNote": "100-point composite: Cardio (60 pts), Push-Ups (20 pts), Sit-Ups (20 pts). Requires 75.0+ composite and component minimums.",
+      "ageGroups": ["Under 25", "25-29", "30-34", "35-39", "40-44", "45+"],
+      "tiers": [
+        { "label": "Excellent", "minScore": 90, "color": "emerald" },
+        { "label": "Satisfactory", "minScore": 75, "color": "blue" },
+        { "label": "Unsatisfactory", "minScore": 0, "color": "red" }
+      ],
+      "events": [
+        {
+          "id": "pushups_1min",
+          "name": "Push-Ups (1 Min)",
+          "unit": "reps",
+          "inputType": "number",
+          "direction": "higher_better",
+          "maxPoints": 20,
+          "minPassPoints": 15,
+          "placeholder": "50",
+          "defaultValue": "50",
+          "hint": "Maximum standard push-ups in 1 minute (20 pts max)",
+          "standards": {
+            "male": {
+              "Under 25": [{ "value": 33, "points": 15 }, { "value": 47, "points": 17.5 }, { "value": 57, "points": 19 }, { "value": 67, "points": 20 }],
+              "25-29":    [{ "value": 30, "points": 15 }, { "value": 44, "points": 17.5 }, { "value": 54, "points": 19 }, { "value": 62, "points": 20 }],
+              "30-34":    [{ "value": 27, "points": 15 }, { "value": 40, "points": 17.5 }, { "value": 50, "points": 19 }, { "value": 57, "points": 20 }],
+              "35-39":    [{ "value": 24, "points": 15 }, { "value": 36, "points": 17.5 }, { "value": 45, "points": 19 }, { "value": 52, "points": 20 }],
+              "40-44":    [{ "value": 21, "points": 15 }, { "value": 33, "points": 17.5 }, { "value": 41, "points": 19 }, { "value": 47, "points": 20 }],
+              "45+":      [{ "value": 18, "points": 15 }, { "value": 29, "points": 17.5 }, { "value": 37, "points": 19 }, { "value": 43, "points": 20 }]
+            },
+            "female": {
+              "Under 25": [{ "value": 18, "points": 15 }, { "value": 28, "points": 17.5 }, { "value": 37, "points": 19 }, { "value": 47, "points": 20 }],
+              "25-29":    [{ "value": 15, "points": 15 }, { "value": 26, "points": 17.5 }, { "value": 35, "points": 19 }, { "value": 46, "points": 20 }],
+              "30-34":    [{ "value": 14, "points": 15 }, { "value": 24, "points": 17.5 }, { "value": 32, "points": 19 }, { "value": 42, "points": 20 }],
+              "35-39":    [{ "value": 12, "points": 15 }, { "value": 22, "points": 17.5 }, { "value": 29, "points": 19 }, { "value": 38, "points": 20 }],
+              "40-44":    [{ "value": 11, "points": 15 }, { "value": 20, "points": 17.5 }, { "value": 26, "points": 19 }, { "value": 35, "points": 20 }],
+              "45+":      [{ "value": 9, "points": 15 },  { "value": 18, "points": 17.5 }, { "value": 24, "points": 19 }, { "value": 31, "points": 20 }]
+            }
+          }
+        },
+        {
+          "id": "situps_1min",
+          "name": "Sit-Ups (1 Min)",
+          "unit": "reps",
+          "inputType": "number",
+          "direction": "higher_better",
+          "maxPoints": 20,
+          "minPassPoints": 15,
+          "placeholder": "52",
+          "defaultValue": "52",
+          "hint": "Maximum sit-ups in 1 minute (20 pts max)",
+          "standards": {
+            "male": {
+              "Under 25": [{ "value": 42, "points": 15 }, { "value": 49, "points": 17.5 }, { "value": 54, "points": 19 }, { "value": 58, "points": 20 }],
+              "25-29":    [{ "value": 39, "points": 15 }, { "value": 46, "points": 17.5 }, { "value": 51, "points": 19 }, { "value": 55, "points": 20 }],
+              "30-34":    [{ "value": 36, "points": 15 }, { "value": 43, "points": 17.5 }, { "value": 48, "points": 19 }, { "value": 52, "points": 20 }],
+              "35-39":    [{ "value": 34, "points": 15 }, { "value": 41, "points": 17.5 }, { "value": 46, "points": 19 }, { "value": 50, "points": 20 }],
+              "40-44":    [{ "value": 32, "points": 15 }, { "value": 38, "points": 17.5 }, { "value": 43, "points": 19 }, { "value": 47, "points": 20 }],
+              "45+":      [{ "value": 29, "points": 15 }, { "value": 35, "points": 17.5 }, { "value": 40, "points": 19 }, { "value": 44, "points": 20 }]
+            },
+            "female": {
+              "Under 25": [{ "value": 38, "points": 15 }, { "value": 45, "points": 17.5 }, { "value": 50, "points": 19 }, { "value": 54, "points": 20 }],
+              "25-29":    [{ "value": 35, "points": 15 }, { "value": 42, "points": 17.5 }, { "value": 47, "points": 19 }, { "value": 51, "points": 20 }],
+              "30-34":    [{ "value": 32, "points": 15 }, { "value": 39, "points": 17.5 }, { "value": 44, "points": 19 }, { "value": 48, "points": 20 }],
+              "35-39":    [{ "value": 29, "points": 15 }, { "value": 36, "points": 17.5 }, { "value": 41, "points": 19 }, { "value": 45, "points": 20 }],
+              "40-44":    [{ "value": 26, "points": 15 }, { "value": 33, "points": 17.5 }, { "value": 38, "points": 19 }, { "value": 42, "points": 20 }],
+              "45+":      [{ "value": 23, "points": 15 }, { "value": 30, "points": 17.5 }, { "value": 35, "points": 19 }, { "value": 39, "points": 20 }]
+            }
+          }
+        },
+        {
+          "id": "run_1_5_mile",
+          "name": "1.5-Mile Run",
+          "unit": "mm:ss",
+          "inputType": "time",
+          "direction": "lower_better",
+          "maxPoints": 60,
+          "minPassPoints": 35,
+          "placeholder": "11:15",
+          "defaultValue": "11:15",
+          "hint": "Timed 1.5-mile run (60 pts max)",
+          "standards": {
+            "male": {
+              "Under 25": [{ "value": 950, "points": 35 }, { "value": 765, "points": 48 }, { "value": 640, "points": 55 }, { "value": 552, "points": 60 }],
+              "25-29":    [{ "value": 982, "points": 35 }, { "value": 785, "points": 48 }, { "value": 655, "points": 55 }, { "value": 574, "points": 60 }],
+              "30-34":    [{ "value": 1017, "points": 35 }, { "value": 810, "points": 48 }, { "value": 675, "points": 55 }, { "value": 598, "points": 60 }],
+              "35-39":    [{ "value": 1054, "points": 35 }, { "value": 835, "points": 48 }, { "value": 700, "points": 55 }, { "value": 623, "points": 60 }],
+              "40-44":    [{ "value": 1094, "points": 35 }, { "value": 865, "points": 48 }, { "value": 730, "points": 55 }, { "value": 651, "points": 60 }],
+              "45+":      [{ "value": 1138, "points": 35 }, { "value": 900, "points": 48 }, { "value": 760, "points": 55 }, { "value": 680, "points": 60 }]
+            },
+            "female": {
+              "Under 25": [{ "value": 1136, "points": 35 }, { "value": 920, "points": 48 }, { "value": 760, "points": 55 }, { "value": 623, "points": 60 }],
+              "25-29":    [{ "value": 1162, "points": 35 }, { "value": 945, "points": 48 }, { "value": 785, "points": 55 }, { "value": 651, "points": 60 }],
+              "30-34":    [{ "value": 1190, "points": 35 }, { "value": 970, "points": 48 }, { "value": 815, "points": 55 }, { "value": 682, "points": 60 }],
+              "35-39":    [{ "value": 1220, "points": 35 }, { "value": 995, "points": 48 }, { "value": 845, "points": 55 }, { "value": 715, "points": 60 }],
+              "40-44":    [{ "value": 1255, "points": 35 }, { "value": 1030, "points": 48 }, { "value": 875, "points": 55 }, { "value": 750, "points": 60 }],
+              "45+":      [{ "value": 1295, "points": 35 }, { "value": 1065, "points": 48 }, { "value": 910, "points": 55 }, { "value": 785, "points": 60 }]
+            }
+          }
+        }
+      ]
+    },
+    "navy": {
+      "id": "navy",
+      "branchName": "U.S. Navy",
+      "testName": "Navy Physical Readiness Test (PRT)",
+      "shortName": "Navy PRT",
+      "scoringMode": "average",
+      "maxTotalScore": 100,
+      "minTotalPass": 60,
+      "requireAllEventsPass": true,
+      "standardNote": "3-event averaged readiness score (0–100 scale): Push-Ups (2 Min), Forearm Plank, and 1.5-Mile Run. Minimum Satisfactory (45–59) or Good (60+).",
+      "ageGroups": ["17-19", "20-24", "25-29", "30-34", "35-39", "40+"],
+      "tiers": [
+        { "label": "Outstanding", "minScore": 90, "color": "emerald" },
+        { "label": "Excellent", "minScore": 75, "color": "blue" },
+        { "label": "Good", "minScore": 60, "color": "amber" },
+        { "label": "Probationary / Fail", "minScore": 0, "color": "red" }
+      ],
+      "events": [
+        {
+          "id": "pushups_2min",
+          "name": "Push-Ups (2 Min)",
+          "unit": "reps",
+          "inputType": "number",
+          "direction": "higher_better",
+          "maxPoints": 100,
+          "minPassPoints": 50,
+          "placeholder": "65",
+          "defaultValue": "65",
+          "hint": "Maximum standard push-ups in 2 minutes",
+          "standards": {
+            "male": {
+              "17-19": [{ "value": 46, "points": 50 }, { "value": 55, "points": 65 }, { "value": 76, "points": 80 }, { "value": 92, "points": 100 }],
+              "20-24": [{ "value": 42, "points": 50 }, { "value": 51, "points": 65 }, { "value": 71, "points": 80 }, { "value": 87, "points": 100 }],
+              "25-29": [{ "value": 38, "points": 50 }, { "value": 48, "points": 65 }, { "value": 67, "points": 80 }, { "value": 84, "points": 100 }],
+              "30-34": [{ "value": 34, "points": 50 }, { "value": 44, "points": 65 }, { "value": 60, "points": 80 }, { "value": 77, "points": 100 }],
+              "35-39": [{ "value": 31, "points": 50 }, { "value": 40, "points": 65 }, { "value": 55, "points": 80 }, { "value": 71, "points": 100 }],
+              "40+":   [{ "value": 28, "points": 50 }, { "value": 37, "points": 65 }, { "value": 51, "points": 80 }, { "value": 65, "points": 100 }]
+            },
+            "female": {
+              "17-19": [{ "value": 20, "points": 50 }, { "value": 28, "points": 65 }, { "value": 42, "points": 80 }, { "value": 51, "points": 100 }],
+              "20-24": [{ "value": 17, "points": 50 }, { "value": 24, "points": 65 }, { "value": 37, "points": 80 }, { "value": 48, "points": 100 }],
+              "25-29": [{ "value": 16, "points": 50 }, { "value": 22, "points": 65 }, { "value": 35, "points": 80 }, { "value": 46, "points": 100 }],
+              "30-34": [{ "value": 14, "points": 50 }, { "value": 20, "points": 65 }, { "value": 32, "points": 80 }, { "value": 43, "points": 100 }],
+              "35-39": [{ "value": 12, "points": 50 }, { "value": 18, "points": 65 }, { "value": 29, "points": 80 }, { "value": 40, "points": 100 }],
+              "40+":   [{ "value": 10, "points": 50 }, { "value": 16, "points": 65 }, { "value": 26, "points": 80 }, { "value": 36, "points": 100 }]
+            }
+          }
+        },
+        {
+          "id": "forearm_plank",
+          "name": "Forearm Plank",
+          "unit": "mm:ss",
+          "inputType": "time",
+          "direction": "higher_better",
+          "maxPoints": 100,
+          "minPassPoints": 50,
+          "placeholder": "2:30",
+          "defaultValue": "2:30",
+          "hint": "Continuous forearm plank hold time",
+          "standards": {
+            "male": {
+              "17-19": [{ "value": 90, "points": 50 }, { "value": 125, "points": 65 }, { "value": 170, "points": 80 }, { "value": 204, "points": 100 }],
+              "20-24": [{ "value": 85, "points": 50 }, { "value": 120, "points": 65 }, { "value": 165, "points": 80 }, { "value": 200, "points": 100 }],
+              "25-29": [{ "value": 80, "points": 50 }, { "value": 115, "points": 65 }, { "value": 160, "points": 80 }, { "value": 196, "points": 100 }],
+              "30-34": [{ "value": 75, "points": 50 }, { "value": 110, "points": 65 }, { "value": 150, "points": 80 }, { "value": 190, "points": 100 }],
+              "35-39": [{ "value": 70, "points": 50 }, { "value": 105, "points": 65 }, { "value": 145, "points": 80 }, { "value": 184, "points": 100 }],
+              "40+":   [{ "value": 65, "points": 50 }, { "value": 100, "points": 65 }, { "value": 140, "points": 80 }, { "value": 178, "points": 100 }]
+            },
+            "female": {
+              "17-19": [{ "value": 90, "points": 50 }, { "value": 125, "points": 65 }, { "value": 170, "points": 80 }, { "value": 204, "points": 100 }],
+              "20-24": [{ "value": 85, "points": 50 }, { "value": 120, "points": 65 }, { "value": 165, "points": 80 }, { "value": 200, "points": 100 }],
+              "25-29": [{ "value": 80, "points": 50 }, { "value": 115, "points": 65 }, { "value": 160, "points": 80 }, { "value": 196, "points": 100 }],
+              "30-34": [{ "value": 75, "points": 50 }, { "value": 110, "points": 65 }, { "value": 150, "points": 80 }, { "value": 190, "points": 100 }],
+              "35-39": [{ "value": 70, "points": 50 }, { "value": 105, "points": 65 }, { "value": 145, "points": 80 }, { "value": 184, "points": 100 }],
+              "40+":   [{ "value": 65, "points": 50 }, { "value": 100, "points": 65 }, { "value": 140, "points": 80 }, { "value": 178, "points": 100 }]
+            }
+          }
+        },
+        {
+          "id": "run_1_5_mile",
+          "name": "1.5-Mile Run",
+          "unit": "mm:ss",
+          "inputType": "time",
+          "direction": "lower_better",
+          "maxPoints": 100,
+          "minPassPoints": 50,
+          "placeholder": "11:00",
+          "defaultValue": "11:00",
+          "hint": "Timed 1.5-mile run (MM:SS)",
+          "standards": {
+            "male": {
+              "17-19": [{ "value": 750, "points": 50 }, { "value": 690, "points": 65 }, { "value": 600, "points": 80 }, { "value": 495, "points": 100 }],
+              "20-24": [{ "value": 810, "points": 50 }, { "value": 720, "points": 65 }, { "value": 630, "points": 80 }, { "value": 510, "points": 100 }],
+              "25-29": [{ "value": 840, "points": 50 }, { "value": 750, "points": 65 }, { "value": 660, "points": 80 }, { "value": 535, "points": 100 }],
+              "30-34": [{ "value": 870, "points": 50 }, { "value": 780, "points": 65 }, { "value": 690, "points": 80 }, { "value": 560, "points": 100 }],
+              "35-39": [{ "value": 900, "points": 50 }, { "value": 810, "points": 65 }, { "value": 715, "points": 80 }, { "value": 585, "points": 100 }],
+              "40+":   [{ "value": 930, "points": 50 }, { "value": 840, "points": 65 }, { "value": 745, "points": 80 }, { "value": 615, "points": 100 }]
+            },
+            "female": {
+              "17-19": [{ "value": 900, "points": 50 }, { "value": 810, "points": 65 }, { "value": 720, "points": 80 }, { "value": 585, "points": 100 }],
+              "20-24": [{ "value": 930, "points": 50 }, { "value": 840, "points": 65 }, { "value": 750, "points": 80 }, { "value": 600, "points": 100 }],
+              "25-29": [{ "value": 960, "points": 50 }, { "value": 870, "points": 65 }, { "value": 780, "points": 80 }, { "value": 630, "points": 100 }],
+              "30-34": [{ "value": 990, "points": 50 }, { "value": 900, "points": 65 }, { "value": 805, "points": 80 }, { "value": 655, "points": 100 }],
+              "35-39": [{ "value": 1020, "points": 50 }, { "value": 930, "points": 65 }, { "value": 835, "points": 80 }, { "value": 685, "points": 100 }],
+              "40+":   [{ "value": 1050, "points": 50 }, { "value": 960, "points": 65 }, { "value": 865, "points": 80 }, { "value": 715, "points": 100 }]
+            }
+          }
+        }
+      ]
+    },
+    "marine_corps": {
+      "id": "marine_corps",
+      "branchName": "U.S. Marine Corps",
+      "testName": "Marine Corps Physical Fitness Test (PFT)",
+      "shortName": "USMC PFT",
+      "scoringMode": "sum",
+      "maxTotalScore": 300,
+      "minTotalPass": 150,
+      "requireAllEventsPass": true,
+      "standardNote": "300-point scale (100 points per event): Pull-Ups, Plank, and 3-Mile Run. 1st Class: 235+, 2nd Class: 200+, 3rd Class: 150+.",
+      "ageGroups": ["17-20", "21-25", "26-30", "31-35", "36-40", "41+"],
+      "tiers": [
+        { "label": "1st Class PFT", "minScore": 235, "color": "emerald" },
+        { "label": "2nd Class PFT", "minScore": 200, "color": "blue" },
+        { "label": "3rd Class PFT", "minScore": 150, "color": "amber" },
+        { "label": "Failed PFT", "minScore": 0, "color": "red" }
+      ],
+      "events": [
+        {
+          "id": "pullups",
+          "name": "Dead-Hang Pull-Ups",
+          "unit": "reps",
+          "inputType": "number",
+          "direction": "higher_better",
+          "maxPoints": 100,
+          "minPassPoints": 40,
+          "placeholder": "16",
+          "defaultValue": "16",
+          "hint": "Full-extension dead-hang pull-ups (max 100 pts)",
+          "standards": {
+            "male": {
+              "17-20": [{ "value": 4, "points": 40 }, { "value": 10, "points": 65 }, { "value": 15, "points": 83 }, { "value": 20, "points": 100 }],
+              "21-25": [{ "value": 5, "points": 40 }, { "value": 12, "points": 65 }, { "value": 18, "points": 83 }, { "value": 23, "points": 100 }],
+              "26-30": [{ "value": 5, "points": 40 }, { "value": 12, "points": 65 }, { "value": 18, "points": 83 }, { "value": 23, "points": 100 }],
+              "31-35": [{ "value": 5, "points": 40 }, { "value": 11, "points": 65 }, { "value": 17, "points": 83 }, { "value": 23, "points": 100 }],
+              "36-40": [{ "value": 4, "points": 40 }, { "value": 10, "points": 65 }, { "value": 16, "points": 83 }, { "value": 21, "points": 100 }],
+              "41+":   [{ "value": 4, "points": 40 }, { "value": 9, "points": 65 },  { "value": 14, "points": 83 }, { "value": 19, "points": 100 }]
+            },
+            "female": {
+              "17-20": [{ "value": 1, "points": 40 }, { "value": 4, "points": 65 }, { "value": 6, "points": 83 }, { "value": 7, "points": 100 }],
+              "21-25": [{ "value": 1, "points": 40 }, { "value": 5, "points": 65 }, { "value": 8, "points": 83 }, { "value": 11, "points": 100 }],
+              "26-30": [{ "value": 1, "points": 40 }, { "value": 5, "points": 65 }, { "value": 8, "points": 83 }, { "value": 11, "points": 100 }],
+              "31-35": [{ "value": 1, "points": 40 }, { "value": 4, "points": 65 }, { "value": 7, "points": 83 }, { "value": 10, "points": 100 }],
+              "36-40": [{ "value": 1, "points": 40 }, { "value": 4, "points": 65 }, { "value": 7, "points": 83 }, { "value": 9, "points": 100 }],
+              "41+":   [{ "value": 1, "points": 40 }, { "value": 3, "points": 65 }, { "value": 6, "points": 83 }, { "value": 8, "points": 100 }]
+            }
+          }
+        },
+        {
+          "id": "plank",
+          "name": "Plank",
+          "unit": "mm:ss",
+          "inputType": "time",
+          "direction": "higher_better",
+          "maxPoints": 100,
+          "minPassPoints": 40,
+          "placeholder": "3:15",
+          "defaultValue": "3:15",
+          "hint": "Continuous plank hold (3:45 = 100 pts across age groups)",
+          "standards": {
+            "male": {
+              "17-20": [{ "value": 70, "points": 40 }, { "value": 125, "points": 65 }, { "value": 175, "points": 83 }, { "value": 225, "points": 100 }],
+              "21-25": [{ "value": 70, "points": 40 }, { "value": 125, "points": 65 }, { "value": 175, "points": 83 }, { "value": 225, "points": 100 }],
+              "26-30": [{ "value": 70, "points": 40 }, { "value": 125, "points": 65 }, { "value": 175, "points": 83 }, { "value": 225, "points": 100 }],
+              "31-35": [{ "value": 70, "points": 40 }, { "value": 125, "points": 65 }, { "value": 175, "points": 83 }, { "value": 225, "points": 100 }],
+              "36-40": [{ "value": 70, "points": 40 }, { "value": 125, "points": 65 }, { "value": 175, "points": 83 }, { "value": 225, "points": 100 }],
+              "41+":   [{ "value": 70, "points": 40 }, { "value": 125, "points": 65 }, { "value": 175, "points": 83 }, { "value": 225, "points": 100 }]
+            },
+            "female": {
+              "17-20": [{ "value": 70, "points": 40 }, { "value": 125, "points": 65 }, { "value": 175, "points": 83 }, { "value": 225, "points": 100 }],
+              "21-25": [{ "value": 70, "points": 40 }, { "value": 125, "points": 65 }, { "value": 175, "points": 83 }, { "value": 225, "points": 100 }],
+              "26-30": [{ "value": 70, "points": 40 }, { "value": 125, "points": 65 }, { "value": 175, "points": 83 }, { "value": 225, "points": 100 }],
+              "31-35": [{ "value": 70, "points": 40 }, { "value": 125, "points": 65 }, { "value": 175, "points": 83 }, { "value": 225, "points": 100 }],
+              "36-40": [{ "value": 70, "points": 40 }, { "value": 125, "points": 65 }, { "value": 175, "points": 83 }, { "value": 225, "points": 100 }],
+              "41+":   [{ "value": 70, "points": 40 }, { "value": 125, "points": 65 }, { "value": 175, "points": 83 }, { "value": 225, "points": 100 }]
+            }
+          }
+        },
+        {
+          "id": "run_3_mile",
+          "name": "3-Mile Run",
+          "unit": "mm:ss",
+          "inputType": "time",
+          "direction": "lower_better",
+          "maxPoints": 100,
+          "minPassPoints": 40,
+          "placeholder": "21:30",
+          "defaultValue": "21:30",
+          "hint": "Timed 3-mile run (18:00 = 100 pts for male 17-35)",
+          "standards": {
+            "male": {
+              "17-20": [{ "value": 1660, "points": 40 }, { "value": 1440, "points": 65 }, { "value": 1250, "points": 83 }, { "value": 1080, "points": 100 }],
+              "21-25": [{ "value": 1660, "points": 40 }, { "value": 1440, "points": 65 }, { "value": 1250, "points": 83 }, { "value": 1080, "points": 100 }],
+              "26-30": [{ "value": 1680, "points": 40 }, { "value": 1460, "points": 65 }, { "value": 1265, "points": 83 }, { "value": 1080, "points": 100 }],
+              "31-35": [{ "value": 1710, "points": 40 }, { "value": 1485, "points": 65 }, { "value": 1285, "points": 83 }, { "value": 1080, "points": 100 }],
+              "36-40": [{ "value": 1740, "points": 40 }, { "value": 1510, "points": 65 }, { "value": 1310, "points": 83 }, { "value": 1100, "points": 100 }],
+              "41+":   [{ "value": 1800, "points": 40 }, { "value": 1560, "points": 65 }, { "value": 1350, "points": 83 }, { "value": 1140, "points": 100 }]
+            },
+            "female": {
+              "17-20": [{ "value": 1850, "points": 40 }, { "value": 1630, "points": 65 }, { "value": 1440, "points": 83 }, { "value": 1260, "points": 100 }],
+              "21-25": [{ "value": 1850, "points": 40 }, { "value": 1630, "points": 65 }, { "value": 1440, "points": 83 }, { "value": 1260, "points": 100 }],
+              "26-30": [{ "value": 1860, "points": 40 }, { "value": 1640, "points": 65 }, { "value": 1450, "points": 83 }, { "value": 1260, "points": 100 }],
+              "31-35": [{ "value": 1890, "points": 40 }, { "value": 1665, "points": 65 }, { "value": 1470, "points": 83 }, { "value": 1260, "points": 100 }],
+              "36-40": [{ "value": 1920, "points": 40 }, { "value": 1690, "points": 65 }, { "value": 1495, "points": 83 }, { "value": 1280, "points": 100 }],
+              "41+":   [{ "value": 1980, "points": 40 }, { "value": 1740, "points": 65 }, { "value": 1535, "points": 83 }, { "value": 1320, "points": 100 }]
+            }
+          }
+        }
+      ]
+    },
+    "space_force": {
+      "id": "space_force",
+      "branchName": "U.S. Space Force",
+      "testName": "Space Force Physical Fitness Assessment (PFA)",
+      "shortName": "Space Force PFA",
+      "scoringMode": "sum",
+      "maxTotalScore": 100,
+      "minTotalPass": 75,
+      "requireAllEventsPass": true,
+      "standardNote": "Guardian PFA benchmark aligned to DAF 100-point scoring (Cardio 60 pts, Push-Ups 20 pts, Sit-Ups 20 pts; 75+ Satisfactory, 90+ Excellent).",
+      "ageGroups": ["Under 25", "25-29", "30-34", "35-39", "40-44", "45+"],
+      "tiers": [
+        { "label": "Excellent", "minScore": 90, "color": "emerald" },
+        { "label": "Satisfactory", "minScore": 75, "color": "blue" },
+        { "label": "Unsatisfactory", "minScore": 0, "color": "red" }
+      ],
+      "events": [
+        {
+          "id": "pushups_1min",
+          "name": "Push-Ups (1 Min)",
+          "unit": "reps",
+          "inputType": "number",
+          "direction": "higher_better",
+          "maxPoints": 20,
+          "minPassPoints": 15,
+          "placeholder": "48",
+          "defaultValue": "48",
+          "hint": "Maximum standard push-ups in 1 minute (20 pts max)",
+          "standards": {
+            "male": {
+              "Under 25": [{ "value": 33, "points": 15 }, { "value": 47, "points": 17.5 }, { "value": 57, "points": 19 }, { "value": 67, "points": 20 }],
+              "25-29":    [{ "value": 30, "points": 15 }, { "value": 44, "points": 17.5 }, { "value": 54, "points": 19 }, { "value": 62, "points": 20 }],
+              "30-34":    [{ "value": 27, "points": 15 }, { "value": 40, "points": 17.5 }, { "value": 50, "points": 19 }, { "value": 57, "points": 20 }],
+              "35-39":    [{ "value": 24, "points": 15 }, { "value": 36, "points": 17.5 }, { "value": 45, "points": 19 }, { "value": 52, "points": 20 }],
+              "40-44":    [{ "value": 21, "points": 15 }, { "value": 33, "points": 17.5 }, { "value": 41, "points": 19 }, { "value": 47, "points": 20 }],
+              "45+":      [{ "value": 18, "points": 15 }, { "value": 29, "points": 17.5 }, { "value": 37, "points": 19 }, { "value": 43, "points": 20 }]
+            },
+            "female": {
+              "Under 25": [{ "value": 18, "points": 15 }, { "value": 28, "points": 17.5 }, { "value": 37, "points": 19 }, { "value": 47, "points": 20 }],
+              "25-29":    [{ "value": 15, "points": 15 }, { "value": 26, "points": 17.5 }, { "value": 35, "points": 19 }, { "value": 46, "points": 20 }],
+              "30-34":    [{ "value": 14, "points": 15 }, { "value": 24, "points": 17.5 }, { "value": 32, "points": 19 }, { "value": 42, "points": 20 }],
+              "35-39":    [{ "value": 12, "points": 15 }, { "value": 22, "points": 17.5 }, { "value": 29, "points": 19 }, { "value": 38, "points": 20 }],
+              "40-44":    [{ "value": 11, "points": 15 }, { "value": 20, "points": 17.5 }, { "value": 26, "points": 19 }, { "value": 35, "points": 20 }],
+              "45+":      [{ "value": 9, "points": 15 },  { "value": 18, "points": 17.5 }, { "value": 24, "points": 19 }, { "value": 31, "points": 20 }]
+            }
+          }
+        },
+        {
+          "id": "situps_1min",
+          "name": "Sit-Ups (1 Min)",
+          "unit": "reps",
+          "inputType": "number",
+          "direction": "higher_better",
+          "maxPoints": 20,
+          "minPassPoints": 15,
+          "placeholder": "50",
+          "defaultValue": "50",
+          "hint": "Maximum sit-ups in 1 minute (20 pts max)",
+          "standards": {
+            "male": {
+              "Under 25": [{ "value": 42, "points": 15 }, { "value": 49, "points": 17.5 }, { "value": 54, "points": 19 }, { "value": 58, "points": 20 }],
+              "25-29":    [{ "value": 39, "points": 15 }, { "value": 46, "points": 17.5 }, { "value": 51, "points": 19 }, { "value": 55, "points": 20 }],
+              "30-34":    [{ "value": 36, "points": 15 }, { "value": 43, "points": 17.5 }, { "value": 48, "points": 19 }, { "value": 52, "points": 20 }],
+              "35-39":    [{ "value": 34, "points": 15 }, { "value": 41, "points": 17.5 }, { "value": 46, "points": 19 }, { "value": 50, "points": 20 }],
+              "40-44":    [{ "value": 32, "points": 15 }, { "value": 38, "points": 17.5 }, { "value": 43, "points": 19 }, { "value": 47, "points": 20 }],
+              "45+":      [{ "value": 29, "points": 15 }, { "value": 35, "points": 17.5 }, { "value": 40, "points": 19 }, { "value": 44, "points": 20 }]
+            },
+            "female": {
+              "Under 25": [{ "value": 38, "points": 15 }, { "value": 45, "points": 17.5 }, { "value": 50, "points": 19 }, { "value": 54, "points": 20 }],
+              "25-29":    [{ "value": 35, "points": 15 }, { "value": 42, "points": 17.5 }, { "value": 47, "points": 19 }, { "value": 51, "points": 20 }],
+              "30-34":    [{ "value": 32, "points": 15 }, { "value": 39, "points": 17.5 }, { "value": 44, "points": 19 }, { "value": 48, "points": 20 }],
+              "35-39":    [{ "value": 29, "points": 15 }, { "value": 36, "points": 17.5 }, { "value": 41, "points": 19 }, { "value": 45, "points": 20 }],
+              "40-44":    [{ "value": 26, "points": 15 }, { "value": 33, "points": 17.5 }, { "value": 38, "points": 19 }, { "value": 42, "points": 20 }],
+              "45+":      [{ "value": 23, "points": 15 }, { "value": 30, "points": 17.5 }, { "value": 35, "points": 19 }, { "value": 39, "points": 20 }]
+            }
+          }
+        },
+        {
+          "id": "run_1_5_mile",
+          "name": "1.5-Mile Run",
+          "unit": "mm:ss",
+          "inputType": "time",
+          "direction": "lower_better",
+          "maxPoints": 60,
+          "minPassPoints": 35,
+          "placeholder": "11:30",
+          "defaultValue": "11:30",
+          "hint": "Timed 1.5-mile run (60 pts max)",
+          "standards": {
+            "male": {
+              "Under 25": [{ "value": 950, "points": 35 }, { "value": 765, "points": 48 }, { "value": 640, "points": 55 }, { "value": 552, "points": 60 }],
+              "25-29":    [{ "value": 982, "points": 35 }, { "value": 785, "points": 48 }, { "value": 655, "points": 55 }, { "value": 574, "points": 60 }],
+              "30-34":    [{ "value": 1017, "points": 35 }, { "value": 810, "points": 48 }, { "value": 675, "points": 55 }, { "value": 598, "points": 60 }],
+              "35-39":    [{ "value": 1054, "points": 35 }, { "value": 835, "points": 48 }, { "value": 700, "points": 55 }, { "value": 623, "points": 60 }],
+              "40-44":    [{ "value": 1094, "points": 35 }, { "value": 865, "points": 48 }, { "value": 730, "points": 55 }, { "value": 651, "points": 60 }],
+              "45+":      [{ "value": 1138, "points": 35 }, { "value": 900, "points": 48 }, { "value": 760, "points": 55 }, { "value": 680, "points": 60 }]
+            },
+            "female": {
+              "Under 25": [{ "value": 1136, "points": 35 }, { "value": 920, "points": 48 }, { "value": 760, "points": 55 }, { "value": 623, "points": 60 }],
+              "25-29":    [{ "value": 1162, "points": 35 }, { "value": 945, "points": 48 }, { "value": 785, "points": 55 }, { "value": 651, "points": 60 }],
+              "30-34":    [{ "value": 1190, "points": 35 }, { "value": 970, "points": 48 }, { "value": 815, "points": 55 }, { "value": 682, "points": 60 }],
+              "35-39":    [{ "value": 1220, "points": 35 }, { "value": 995, "points": 48 }, { "value": 845, "points": 55 }, { "value": 715, "points": 60 }],
+              "40-44":    [{ "value": 1255, "points": 35 }, { "value": 1030, "points": 48 }, { "value": 875, "points": 55 }, { "value": 750, "points": 60 }],
+              "45+":      [{ "value": 1295, "points": 35 }, { "value": 1065, "points": 48 }, { "value": 910, "points": 55 }, { "value": 785, "points": 60 }]
+            }
+          }
+        }
+      ]
+    },
+    "coast_guard": {
+      "id": "coast_guard",
+      "branchName": "U.S. Coast Guard",
+      "testName": "Coast Guard Physical Fitness Test (PFT)",
+      "shortName": "USCG PFT",
+      "scoringMode": "average",
+      "maxTotalScore": 100,
+      "minTotalPass": 60,
+      "requireAllEventsPass": true,
+      "standardNote": "Boat Crew / Operational PFT thresholds (Push-Ups 1 Min, Sit-Ups 1 Min, 1.5-Mile Run). Passing requires hitting minimum standard on every event.",
+      "ageGroups": ["Under 30", "30-39", "40-49", "50+"],
+      "tiers": [
+        { "label": "High Operational Readiness", "minScore": 85, "color": "emerald" },
+        { "label": "Pass — Standard Met", "minScore": 60, "color": "blue" },
+        { "label": "Does Not Meet Standard", "minScore": 0, "color": "red" }
+      ],
+      "events": [
+        {
+          "id": "pushups_1min",
+          "name": "Push-Ups (1 Min)",
+          "unit": "reps",
+          "inputType": "number",
+          "direction": "higher_better",
+          "maxPoints": 100,
+          "minPassPoints": 60,
+          "placeholder": "36",
+          "defaultValue": "36",
+          "hint": "Continuous push-ups in 1 minute (60 pts = minimum USCG pass)",
+          "standards": {
+            "male": {
+              "Under 30": [{ "value": 29, "points": 60 }, { "value": 38, "points": 75 }, { "value": 46, "points": 88 }, { "value": 55, "points": 100 }],
+              "30-39":    [{ "value": 24, "points": 60 }, { "value": 33, "points": 75 }, { "value": 41, "points": 88 }, { "value": 50, "points": 100 }],
+              "40-49":    [{ "value": 18, "points": 60 }, { "value": 27, "points": 75 }, { "value": 35, "points": 88 }, { "value": 44, "points": 100 }],
+              "50+":      [{ "value": 13, "points": 60 }, { "value": 21, "points": 75 }, { "value": 29, "points": 88 }, { "value": 38, "points": 100 }]
+            },
+            "female": {
+              "Under 30": [{ "value": 15, "points": 60 }, { "value": 23, "points": 75 }, { "value": 30, "points": 88 }, { "value": 38, "points": 100 }],
+              "30-39":    [{ "value": 11, "points": 60 }, { "value": 19, "points": 75 }, { "value": 26, "points": 88 }, { "value": 34, "points": 100 }],
+              "40-49":    [{ "value": 9, "points": 60 },  { "value": 16, "points": 75 }, { "value": 22, "points": 88 }, { "value": 30, "points": 100 }],
+              "50+":      [{ "value": 7, "points": 60 },  { "value": 13, "points": 75 }, { "value": 19, "points": 88 }, { "value": 26, "points": 100 }]
+            }
+          }
+        },
+        {
+          "id": "situps_1min",
+          "name": "Sit-Ups (1 Min)",
+          "unit": "reps",
+          "inputType": "number",
+          "direction": "higher_better",
+          "maxPoints": 100,
+          "minPassPoints": 60,
+          "placeholder": "44",
+          "defaultValue": "44",
+          "hint": "Continuous sit-ups in 1 minute (60 pts = minimum USCG pass)",
+          "standards": {
+            "male": {
+              "Under 30": [{ "value": 38, "points": 60 }, { "value": 45, "points": 75 }, { "value": 52, "points": 88 }, { "value": 60, "points": 100 }],
+              "30-39":    [{ "value": 35, "points": 60 }, { "value": 42, "points": 75 }, { "value": 48, "points": 88 }, { "value": 55, "points": 100 }],
+              "40-49":    [{ "value": 29, "points": 60 }, { "value": 36, "points": 75 }, { "value": 43, "points": 88 }, { "value": 50, "points": 100 }],
+              "50+":      [{ "value": 24, "points": 60 }, { "value": 31, "points": 75 }, { "value": 38, "points": 88 }, { "value": 45, "points": 100 }]
+            },
+            "female": {
+              "Under 30": [{ "value": 32, "points": 60 }, { "value": 40, "points": 75 }, { "value": 47, "points": 88 }, { "value": 55, "points": 100 }],
+              "30-39":    [{ "value": 25, "points": 60 }, { "value": 33, "points": 75 }, { "value": 40, "points": 88 }, { "value": 48, "points": 100 }],
+              "40-49":    [{ "value": 20, "points": 60 }, { "value": 28, "points": 75 }, { "value": 35, "points": 88 }, { "value": 43, "points": 100 }],
+              "50+":      [{ "value": 16, "points": 60 }, { "value": 24, "points": 75 }, { "value": 31, "points": 88 }, { "value": 39, "points": 100 }]
+            }
+          }
+        },
+        {
+          "id": "run_1_5_mile",
+          "name": "1.5-Mile Run",
+          "unit": "mm:ss",
+          "inputType": "time",
+          "direction": "lower_better",
+          "maxPoints": 100,
+          "minPassPoints": 60,
+          "placeholder": "11:45",
+          "defaultValue": "11:45",
+          "hint": "Timed 1.5-mile run (60 pts = minimum USCG pass)",
+          "standards": {
+            "male": {
+              "Under 30": [{ "value": 771, "points": 60 }, { "value": 690, "points": 75 }, { "value": 620, "points": 88 }, { "value": 555, "points": 100 }],
+              "30-39":    [{ "value": 816, "points": 60 }, { "value": 730, "points": 75 }, { "value": 655, "points": 88 }, { "value": 585, "points": 100 }],
+              "40-49":    [{ "value": 878, "points": 60 }, { "value": 780, "points": 75 }, { "value": 700, "points": 88 }, { "value": 625, "points": 100 }],
+              "50+":      [{ "value": 955, "points": 60 }, { "value": 845, "points": 75 }, { "value": 755, "points": 88 }, { "value": 675, "points": 100 }]
+            },
+            "female": {
+              "Under 30": [{ "value": 926, "points": 60 }, { "value": 825, "points": 75 }, { "value": 745, "points": 88 }, { "value": 665, "points": 100 }],
+              "30-39":    [{ "value": 957, "points": 60 }, { "value": 855, "points": 75 }, { "value": 775, "points": 88 }, { "value": 695, "points": 100 }],
+              "40-49":    [{ "value": 1018, "points": 60 }, { "value": 910, "points": 75 }, { "value": 820, "points": 88 }, { "value": 735, "points": 100 }],
+              "50+":      [{ "value": 1110, "points": 60 }, { "value": 985, "points": 75 }, { "value": 885, "points": 88 }, { "value": 795, "points": 100 }]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

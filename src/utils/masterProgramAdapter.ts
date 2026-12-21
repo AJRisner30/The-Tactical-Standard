@@ -65,7 +65,7 @@ export const MASTER_PROGRAMS_CATALOG: MasterProgramMetadata[] = [
     recommendedWeeksOptions: [4, 8, 12, 26, 52],
     frequency: '6 Days / Week (Day 1–Day 6 Training + Day 7 Rest)',
     category: 'Hybrid',
-    summary: 'Comprehensive 52-week annual military periodization across 4 Quarters (Q1 Aerobic Base & Movement Foundation, Q2 Running Stamina & Base Strength, Q3 Peak Strength, Sprint Speed & Tempo Runs, and Q4 Combat Readiness & Annual Peak) with 3–4 runs/rucks per week, mandatory 10-minute DIME warm-ups, and every-4th-week 40% deloads.',
+    summary: 'Comprehensive 52-week annual military strength and conditioning progression with 3–4 runs/rucks per week, mandatory 10-minute DIME warm-ups, and every-4th-week 40% deloads.',
     defaultEquipment: 'Full Commercial Gym (Barbells, DBs, Cables, Sandbag, Sled, Ruck)',
   },
   {
@@ -1685,7 +1685,7 @@ export function adaptMasterProgram(params: WorkoutGenerationRequest): GeneratedW
     coachingPhilosophy: isAftInjuryOnly
       ? `Official 8-Week AFT Peaking Architecture + Clinical Injury Protection Only: Excluded from ability-level, equipment, and cardio scaling so all four 2-week blocks (Weeks 1–2 Technique & Base, Weeks 3–4 Heavy Strength & Threshold, Weeks 5–6 Peak 3RM Deadlift & Full 250m SDC, Week 7 Dress Rehearsal, and Week 8 Taper & Record Test) remain 100% faithful to the Army Fitness Test standard—only swapping movements that aggravate your selected injuries.`
       : is52WeekBuiltIn
-      ? `Built-In 52-Week Progression + Joint/Equipment Protection: Sets and reps remain 100% faithful to the Military 52-Week Fitness & Readiness Program's 4-quarter progression (Aerobic Base & Movement Foundation → Running Stamina & Base Strength → Peak Strength, Sprint Speed & Tempo Runs → Combat Readiness & Annual Peak), low-end range initialization, and 4th-week 40% deloads—while movements automatically adapt for your injuries and available gear.`
+      ? `Built-In 52-Week Progression + Joint/Equipment Protection: Sets and reps remain 100% faithful to the Military 52-Week Fitness & Readiness Program's annual progression, low-end range initialization, and 4th-week 40% deloads—while movements automatically adapt for your injuries and available gear.`
       : isTacticalBodybuilding
       ? `12-Week Military Tactical Bodybuilding Architecture: Preserves the 7-Day Garrison Cycle split (Armor & Base → Power-Building → Peak & Combat Velocity), Mandatory 8-Min DIME Warm-Up, Deload Weeks 4/8/12 (-40% sets, 2-mi unweighted walk), Unit PT Adjustment Rule, FTX/Range Protocol, and strict Zero Olympic/Burpee/Jump-Rope guardrails while adapting equipment, injuries, and RPE to ${fitnessLevel}.`
       : `Master Program Integrity + Individualized Biomechanics: Instead of random exercises, you are running Coach Risner's exact ${meta.title} split and progression laws—with movements, sets, reps, target RPE, and conditioning calibrated to your current ability tier and joint profile.`,

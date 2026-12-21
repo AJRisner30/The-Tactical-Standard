@@ -444,6 +444,31 @@ service cloud.firestore {
     }
 
     // ----------------------------------------------------
+    // Master User Profile (`user_master_profiles`)
+    // Stores track, level, and militaryBranch per user.
+    // ----------------------------------------------------
+    function isValidMasterUserProfile(data) {
+      return data.keys().hasAll(['userId', 'track', 'level', 'militaryBranch', 'onboardingCompleted', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'track', 'level', 'militaryBranch', 'onboardingCompleted', 'updatedAt']) &&
+        data.userId is string && data.userId == request.auth.uid &&
+        data.track in ['general', 'law_enforcement', 'military'] &&
+        data.level in ['beginner', 'intermediate', 'advanced'] &&
+        data.militaryBranch in ['army', 'air_force', 'navy', 'marine_corps', 'space_force', 'coast_guard'] &&
+        data.onboardingCompleted is bool &&
+        data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 100;
+    }
+
+    match /user_master_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(userId) && userId == request.auth.uid && isValidMasterUserProfile(incoming());
+      allow update: if isSignedIn() && isValidId(userId) && userId == request.auth.uid &&
+        isValidMasterUserProfile(incoming()) &&
+        incoming().userId == existing().userId;
+      allow delete: if isSignedIn() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+    }
+
+    // ----------------------------------------------------
     // Admin Directory
     // ----------------------------------------------------
     match /admins/{adminId} {

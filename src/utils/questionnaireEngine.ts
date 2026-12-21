@@ -176,8 +176,8 @@ export const GOAL_OPTIONS = [
   {
     id: 'complete_apex_peak' as const,
     label: 'Military 52-Week Fitness & Readiness Program',
-    badge: 'Comprehensive 4-Quarter Annual Engine',
-    description: 'Year-round military periodization taking you from Aerobic Base & Movement Foundation through Running Stamina & Base Strength, Peak Strength & Sprint Speed, and Combat Readiness & Annual Peak.',
+    badge: 'Comprehensive 52-Week Annual Engine',
+    description: 'Year-round military strength, running endurance, sprint speed, and combat readiness progression across 52 structured weeks.',
     preferredProgram: 'apex_protocol' as ProgramKey,
   },
   {
@@ -466,19 +466,19 @@ export function calculateProgramRecommendation(
   }
 
   const startingWeek = 1;
-  const startingPhase = 'Quarter 1: Aerobic Base & Movement Foundation (Weeks 1–13)';
+  const startingPhase = 'Week 1: Aerobic Base & Movement Foundation';
 
   return {
     programKey: 'apex_protocol',
     programTitle: 'Military 52-Week Fitness & Readiness Program',
     badge: '52-Week Armed Forces Performance System',
-    durationText: '52-Week 4-Quarter Periodized Protocol',
+    durationText: '52-Week Periodized Protocol',
     weeklySplit: '7-Day Cycle: 3 Strength Days + 3–4 Runs/Progressive Rucks + Day 7 Rest',
     fitnessTier,
     startingWeek,
     startingPhaseTitle: startingPhase,
     primaryRationale:
-      'The complete 52-week military fitness and readiness blueprint. Engineered across 4 progressive 13-week quarters to build your aerobic base, barbell strength, sprint speed, ruck stamina, and combat readiness with every-4th-week 40% deloads.',
+      'The complete 52-week military fitness and readiness blueprint designed to build your aerobic base, barbell strength, sprint speed, ruck stamina, and combat readiness with every-4th-week 40% deloads.',
     keyActionPoints: [
       'Mandatory 10-Minute DIME Warm-Up before every session to protect hips, knees, shoulders, and lower back.',
       'Starts at the low end of prescribed set and rep ranges (1. Reps First -> 2. Weight Second -> 3. Sets Third).',
