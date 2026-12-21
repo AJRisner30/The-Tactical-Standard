@@ -3300,19 +3300,23 @@ RULES:
         required: ['name', 'movementPattern', 'targetType', 'targetValue', 'restSeconds', 'rationale', 'coachingCue'],
       };
 
-      const modelsToTry = ['gemini-helium', 'gemini-4-hydrogen'];
+      const modelsToTry: Array<{ model: string; thinkingLevel?: 'minimal' | 'low'; timeoutMs: number }> = [
+        { model: 'gemini-3.5-flash-lite', timeoutMs: 20000 },
+        { model: 'gemini-helium', thinkingLevel: 'minimal', timeoutMs: 18000 },
+      ];
       let lastError: any = null;
 
-      for (const modelName of modelsToTry) {
+      for (const candidate of modelsToTry) {
+        const modelName = candidate.model;
         try {
           const interaction = await callWithTimeout(
             ai.interactions.create({
               model: modelName,
               input: prompt,
               system_instruction: systemInstruction,
-              generation_config: {
-                thinking_level: 'low',
-              },
+              ...(candidate.thinkingLevel
+                ? { generation_config: { thinking_level: candidate.thinkingLevel } }
+                : {}),
               response_format: {
                 type: 'text',
                 mime_type: 'application/json',
@@ -3320,7 +3324,7 @@ RULES:
               },
               store: false,
             }),
-            25000
+            candidate.timeoutMs
           );
 
           const rawText = (interaction.output_text ?? '')

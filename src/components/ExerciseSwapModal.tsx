@@ -70,68 +70,60 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
     setError(null);
     setSuggestion(null);
 
-    const payload = JSON.stringify({
-      track: profile.track,
-      level: profile.level,
-      militaryBranch: profile.track === 'military' ? profile.militaryBranch : undefined,
-      originalExercise: {
-        name: originalExercise.name,
-        movementPattern: originalExercise.movementPattern,
-        targetType: originalExercise.targetType,
-        targetValue: originalExercise.targetValue,
-        restSeconds: originalExercise.restSeconds,
-      },
-      reason,
-      optionalNote: optionalNote.trim() || undefined,
-    });
-
-    const endpoints = ['/api/exercise-swap', '/api/gemini/exercise-swap'];
-
     try {
-      let lastErrorMessage = 'Failed to fetch an exercise swap.';
-
-      for (const endpoint of endpoints) {
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
+      const response = await fetch('/api/exercise-swap', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          track: profile.track,
+          level: profile.level,
+          militaryBranch: profile.track === 'military' ? profile.militaryBranch : undefined,
+          originalExercise: {
+            name: originalExercise.name,
+            movementPattern: originalExercise.movementPattern,
+            targetType: originalExercise.targetType,
+            targetValue: originalExercise.targetValue,
+            restSeconds: originalExercise.restSeconds,
           },
-          body: payload,
-        });
+          reason,
+          optionalNote: optionalNote.trim() || undefined,
+        }),
+      });
 
-        const rawText = await response.text();
-        let data: any = null;
-        try {
-          data = rawText ? JSON.parse(rawText) : null;
-        } catch {
-          data = null;
-        }
-
-        if (response.ok && data?.replacement) {
-          setSuggestion(data.replacement as SwappedExerciseSuggestion);
-          return;
-        }
-
-        if (data?.error) {
-          lastErrorMessage = data.error;
-          break;
-        }
-
-        const isHtmlFallback =
-          rawText.trim().startsWith('<') ||
-          (response.headers.get('content-type') || '').includes('text/html');
-        if (isHtmlFallback) {
-          lastErrorMessage =
-            'The exercise swap API is temporarily unavailable on this host. Refresh the page and try again.';
-          continue;
-        }
-
-        lastErrorMessage = `Swap request failed (HTTP ${response.status}). Please try again.`;
-        break;
+      const rawText = await response.text();
+      let data: any = null;
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        data = null;
       }
 
-      throw new Error(lastErrorMessage);
+      if (response.ok && data?.replacement) {
+        setSuggestion(data.replacement as SwappedExerciseSuggestion);
+        return;
+      }
+
+      if (data?.error) {
+        throw new Error(data.error);
+      }
+
+      if (response.status === 502 || response.status === 503 || response.status === 504) {
+        throw new Error('The AI swap service timed out. Please tap Find Replacement to try again.');
+      }
+
+      const isHtmlFallback =
+        rawText.trim().startsWith('<') ||
+        (response.headers.get('content-type') || '').includes('text/html');
+      if (isHtmlFallback) {
+        throw new Error(
+          `Received HTML instead of JSON (HTTP ${response.status}). Make sure you are running on the full-stack app URL with the backend server active.`
+        );
+      }
+
+      throw new Error(`Swap request failed (HTTP ${response.status}). Please try again.`);
     } catch (err: any) {
       setError(err?.message || 'Unable to reach the swap service right now.');
     } finally {
