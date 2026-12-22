@@ -1,1 +1,4 @@
-/*    /index.html   200
+/api/exercise-swap          /.netlify/functions/swap-exercise   200!
+/api/gemini/exercise-swap   /.netlify/functions/swap-exercise   200!
+/api/swap-exercise          /.netlify/functions/swap-exercise   200!
+/*                          /index.html                         200

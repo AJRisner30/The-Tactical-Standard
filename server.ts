@@ -3397,6 +3397,8 @@ RULES:
 
   app.post('/api/exercise-swap', handleExerciseSwapRequest);
   app.post('/api/gemini/exercise-swap', handleExerciseSwapRequest);
+  app.post('/api/swap-exercise', handleExerciseSwapRequest);
+  app.post('/.netlify/functions/swap-exercise', handleExerciseSwapRequest);
 
   // Never let unmatched /api/* requests fall through to Vite/SPA HTML fallback
   app.use('/api', (_req, res) => {

@@ -92,62 +92,84 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
     setSuggestion(null);
 
     try {
-      const response = await fetch('/api/exercise-swap', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
+      const payload = JSON.stringify({
+        track: profile.track,
+        level: profile.level,
+        militaryBranch: profile.track === 'military' ? profile.militaryBranch : undefined,
+        originalExercise: {
+          name: originalExercise.name,
+          movementPattern: originalExercise.movementPattern,
+          targetType: originalExercise.targetType,
+          targetValue: originalExercise.targetValue,
+          restSeconds: originalExercise.restSeconds,
         },
-        body: JSON.stringify({
-          track: profile.track,
-          level: profile.level,
-          militaryBranch: profile.track === 'military' ? profile.militaryBranch : undefined,
-          originalExercise: {
-            name: originalExercise.name,
-            movementPattern: originalExercise.movementPattern,
-            targetType: originalExercise.targetType,
-            targetValue: originalExercise.targetValue,
-            restSeconds: originalExercise.restSeconds,
-          },
-          reason,
-          optionalNote: optionalNote.trim() || undefined,
-        }),
+        reason,
+        optionalNote: optionalNote.trim() || undefined,
       });
 
-      const rawText = await response.text();
+      const endpoints = ['/api/exercise-swap', '/.netlify/functions/swap-exercise'];
+      let response: Response | null = null;
+      let rawText = '';
       let data: any = null;
-      try {
-        data = rawText ? JSON.parse(rawText) : null;
-      } catch {
-        data = null;
-      }
+      let isHtmlFallback = false;
 
-      if (response.ok && data?.replacement) {
-        setSuggestion(data.replacement as SwappedExerciseSuggestion);
-        return;
+      for (let i = 0; i < endpoints.length; i++) {
+        const res = await fetch(endpoints[i], {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: payload,
+        });
+
+        const text = await res.text();
+        let parsed: any = null;
+        try {
+          parsed = text ? JSON.parse(text) : null;
+        } catch {
+          parsed = null;
+        }
+
+        const htmlFallback =
+          text.trim().startsWith('<') ||
+          (res.headers.get('content-type') || '').includes('text/html');
+
+        response = res;
+        rawText = text;
+        data = parsed;
+        isHtmlFallback = htmlFallback;
+
+        if (res.ok && parsed?.replacement) {
+          setSuggestion(parsed.replacement as SwappedExerciseSuggestion);
+          return;
+        }
+
+        // Only try the direct Netlify Functions path if /api/exercise-swap returned 404/405 or HTML
+        if (i === 0 && (res.status === 404 || res.status === 405 || htmlFallback)) {
+          continue;
+        }
+        break;
       }
 
       if (data?.error) {
         throw new Error(data.error);
       }
 
-      if (response.status === 502 || response.status === 503 || response.status === 504) {
+      if (response && (response.status === 502 || response.status === 503 || response.status === 504)) {
         throw new Error(
           'Live AI swap timed out. Tap Find Replacement to retry, or pick an instant offline swap below.'
         );
       }
 
-      const isHtmlFallback =
-        rawText.trim().startsWith('<') ||
-        (response.headers.get('content-type') || '').includes('text/html');
-      if (isHtmlFallback) {
+      if (isHtmlFallback && response) {
         throw new Error(
           `Live AI swap endpoint is not active on this host (HTTP ${response.status}). You can pick an instant offline swap below, or redeploy with GEMINI_API_KEY configured on the server/Netlify.`
         );
       }
 
       throw new Error(
-        `Live AI swap failed (HTTP ${response.status}). You can retry or pick an instant offline swap below.`
+        `Live AI swap failed (HTTP ${response?.status ?? 'network'}). You can retry or pick an instant offline swap below.`
       );
     } catch (err: any) {
       setError(

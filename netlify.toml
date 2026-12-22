@@ -15,13 +15,19 @@
 
 [[redirects]]
   from = "/api/exercise-swap"
-  to = "/.netlify/functions/exercise-swap"
+  to = "/.netlify/functions/swap-exercise"
   status = 200
   force = true
 
 [[redirects]]
   from = "/api/gemini/exercise-swap"
-  to = "/.netlify/functions/exercise-swap"
+  to = "/.netlify/functions/swap-exercise"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/swap-exercise"
+  to = "/.netlify/functions/swap-exercise"
   status = 200
   force = true
 

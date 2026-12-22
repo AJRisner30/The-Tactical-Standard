@@ -66,7 +66,7 @@ export const handler = async (event) => {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey || !apiKey.trim()) {
       return jsonResponse(503, {
-        error: 'GEMINI_API_KEY is not configured on this host yet.',
+        error: 'GEMINI_API_KEY is not configured in Netlify Environment Variables.',
       });
     }
 
@@ -251,7 +251,7 @@ export const handler = async (event) => {
     }
     if (status === 401 || status === 403) {
       return jsonResponse(status, {
-        error: 'Gemini API key was rejected. Verify GEMINI_API_KEY in host environment variables.',
+        error: 'Gemini API key was rejected. Verify GEMINI_API_KEY in Netlify Environment Variables.',
       });
     }
 
