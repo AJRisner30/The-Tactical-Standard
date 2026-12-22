@@ -30,6 +30,12 @@ import {
   getLawEnforcement52WorkoutProgram,
   isWorkoutProgramAllowedForTrack,
 } from '../data/programTrackAdapter';
+import { useFirebase } from '../context/FirebaseContext';
+import {
+  getAssignedProgramIdSet,
+  isMasterProgramKeyVisibleToAthlete,
+  isOwnerAdminEmail,
+} from '../utils/programAccess';
 
 interface AIWorkoutGeneratorModalProps {
   isOpen: boolean;
@@ -59,33 +65,51 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
   initialCustomProgram = null,
 }) => {
   const { profile } = useMasterProfile();
+  const { user } = useFirebase();
+  const isAdmin = isOwnerAdminEmail(user?.email || userEmail || currentAthlete?.email);
+  const assignedIds = useMemo(() => getAssignedProgramIdSet(currentAthlete), [currentAthlete]);
 
   const visibleMasterCatalog = useMemo(() => {
+    let trackScoped = MASTER_PROGRAMS_CATALOG;
     if (profile.track === 'general') {
-      return MASTER_PROGRAMS_CATALOG.filter((p) => p.key === 'hybrid_protocol');
+      trackScoped = MASTER_PROGRAMS_CATALOG.filter((p) => p.key === 'hybrid_protocol');
+    } else if (profile.track === 'law_enforcement') {
+      trackScoped = [];
+    } else {
+      // Military track: strictly military programs only
+      trackScoped = MASTER_PROGRAMS_CATALOG.filter((p) => p.key !== 'hybrid_protocol');
     }
-    if (profile.track === 'law_enforcement') {
-      return [];
-    }
-    // Military track: strictly military programs only
-    return MASTER_PROGRAMS_CATALOG.filter((p) => p.key !== 'hybrid_protocol');
-  }, [profile.track]);
+    if (isAdmin) return trackScoped;
+    return trackScoped.filter((p) =>
+      isMasterProgramKeyVisibleToAthlete(p.key, { isAdmin, assignedIds })
+    );
+  }, [profile.track, isAdmin, assignedIds]);
 
   const visibleCoachPrograms = useMemo(() => {
     const filtered = coachPublishedPrograms.filter(
       (cp) =>
         cp.allowAiAdaptation !== false &&
         cp.isPublished !== false &&
-        isWorkoutProgramAllowedForTrack(cp, profile.track)
+        isWorkoutProgramAllowedForTrack(cp, profile.track) &&
+        (isAdmin ||
+          cp.programKind === 'single_workout' ||
+          assignedIds.has(`coach:${cp.id}`) ||
+          assignedIds.has(cp.id))
     );
     if (profile.track === 'law_enforcement') {
       const le52 = getLawEnforcement52WorkoutProgram();
-      if (le52 && !filtered.some((p) => p.id === le52.id)) {
+      const canSeeLe52 =
+        isAdmin ||
+        assignedIds.has('law_enforcement_52') ||
+        assignedIds.has('tactical-readiness-52');
+      if (le52 && canSeeLe52 && !filtered.some((p) => p.id === le52.id)) {
         return [le52, ...filtered];
       }
     }
     return filtered;
-  }, [coachPublishedPrograms, profile.track]);
+  }, [coachPublishedPrograms, profile.track, isAdmin, assignedIds]);
+
+  const hasAnyAdaptableProgram = visibleMasterCatalog.length > 0 || visibleCoachPrograms.length > 0;
 
   // Base Master Program OR Coach Custom Program to Adapt
   const [baseProgramKey, setBaseProgramKey] = useState<ProgramKey>(
@@ -1354,6 +1378,29 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
                   </span>
                 </div>
 
+                {!hasAnyAdaptableProgram && !isAdmin ? (
+                  <div className="p-4 rounded-2xl bg-[#0e1217] border border-zinc-800 space-y-2.5 text-xs text-zinc-300">
+                    <div className="font-bold text-white uppercase font-athletic text-sm">
+                      No Multi-Week Program Assigned Yet
+                    </div>
+                    <p className="text-zinc-400 leading-relaxed">
+                      Multi-week programs are only shown once assigned by your coach or unlocked via your Fitness Test recommendation. Single-day workouts remain open anytime.
+                    </p>
+                    {onSwitchToSingleDay && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onSwitchToSingleDay();
+                        }}
+                        className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs uppercase tracking-wider transition cursor-pointer inline-flex items-center gap-1.5"
+                      >
+                        <Zap className="w-3.5 h-3.5 fill-current" />
+                        <span>Open Single-Day Workouts</span>
+                      </button>
+                    )}
+                  </div>
+                ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {visibleMasterCatalog.map((prog) => {
                     const isSelected = !selectedCustomProgram && baseProgramKey === prog.key;
@@ -1434,6 +1481,7 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
                       );
                     })}
                 </div>
+                )}
 
                 {/* Adaptation Horizon Selector */}
                 <div className="p-3 rounded-xl bg-[#090b0d] border border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1754,10 +1802,15 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
                 <button
                   type="button"
                   onClick={handleGenerate}
-                  className="w-full py-4 bg-amber-500 hover:bg-amber-400 text-black font-black text-sm uppercase tracking-wider rounded-2xl shadow-xl transition flex items-center justify-center gap-2 cursor-pointer active:scale-98"
+                  disabled={!isAdmin && !hasAnyAdaptableProgram}
+                  className="w-full py-4 bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-black font-black text-sm uppercase tracking-wider rounded-2xl shadow-xl transition flex items-center justify-center gap-2 cursor-pointer active:scale-98"
                 >
                   <SlidersHorizontal className="w-5 h-5 text-black" />
-                  <span>Adapt {selectedMasterMeta.shortTitle} ({scheduleWeeks} Weeks)</span>
+                  <span>
+                    {!isAdmin && !hasAnyAdaptableProgram
+                      ? 'No Assigned Program Available to Adapt'
+                      : `Adapt ${selectedMasterMeta.shortTitle} (${scheduleWeeks} Weeks)`}
+                  </span>
                   <ArrowRight className="w-5 h-5" />
                 </button>
                 <div className="mt-2 text-center text-[11px] text-zinc-500 font-mono">

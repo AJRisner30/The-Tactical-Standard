@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   X, ShieldCheck, Dumbbell, Activity, CheckCircle2,
   ArrowRight, ArrowLeft, Award, Zap,
@@ -11,8 +11,11 @@ import {
   AEROBIC_OPTIONS,
   EQUIPMENT_OPTIONS,
   EXPERIENCE_OPTIONS,
-  GOAL_OPTIONS,
-  PAT_PREPARATION_OPTIONS,
+  getGoalOptionsForTrack,
+  getDefaultGoalForTrack,
+  getPatPrepOptionsForTrack,
+  mapExperienceToLevel,
+  mapLevelToExperience,
   calculateProgramRecommendation,
   RecommendationResult
 } from '../utils/questionnaireEngine';
@@ -26,6 +29,9 @@ import { recommendProgramFromAftResult } from '../utils/aftWeaknessRecommender';
 import { getStoredPtTestLogs } from '../utils/storage';
 import { TacticalStandardCompanyEmblem } from './BrandingLogos';
 import { MasterProfileSelectors } from './MasterProfileSelectors';
+import { useFirebase } from '../context/FirebaseContext';
+import { useMasterProfile } from '../context/MasterProfileContext';
+import { isOwnerAdminEmail } from '../utils/programAccess';
 
 interface AbilityQuestionnaireModalProps {
   isOpen: boolean;
@@ -42,9 +48,22 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
   onSaveQuestionnaire,
   onOpenAIGenerator,
 }) => {
+  const { user } = useFirebase();
+  const { profile, setLevel } = useMasterProfile();
+  const isAdmin = isOwnerAdminEmail(user?.email || currentAthlete?.email);
   const existing = currentAthlete.questionnaire;
 
-  // Step 1: Military PT Test Trigger & Benchmarks
+  const activeTrack = profile.track;
+  const trackLabel =
+    activeTrack === 'law_enforcement'
+      ? 'Law Enforcement'
+      : activeTrack === 'general'
+      ? 'General Athlete'
+      : 'Military';
+  const trackGoalOptions = useMemo(() => getGoalOptionsForTrack(activeTrack), [activeTrack]);
+  const patPrepOptions = useMemo(() => getPatPrepOptionsForTrack(activeTrack), [activeTrack]);
+
+  // Step 1: PT/PAT Test Trigger & Physical Capacity Benchmarks
   const [preparingForPat, setPreparingForPat] = useState<QuestionnaireAnswers['preparingForPat']>(
     existing?.preparingForPat || 'no_general_tactical'
   );
@@ -58,12 +77,12 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
     existing?.aerobicScore || '10_30_to_13_min'
   );
 
-  // Step 2: Training logistics
+  // Step 2: Training logistics & ability level (synced with MasterProfile level)
   const [equipmentAccess, setEquipmentAccess] = useState<QuestionnaireAnswers['equipmentAccess']>(
     existing?.equipmentAccess || 'full_tactical_gym'
   );
   const [liftingExperience, setLiftingExperience] = useState<QuestionnaireAnswers['liftingExperience']>(
-    existing?.liftingExperience || 'intermediate'
+    () => mapLevelToExperience(profile.level)
   );
   const [weeklyDays, setWeeklyDays] = useState<QuestionnaireAnswers['weeklyDays']>(
     existing?.weeklyDays || 4
@@ -72,23 +91,35 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
     existing?.injuryConstraints || ''
   );
 
-  // Step 3: Goals
-  const [primaryGoalCategory, setPrimaryGoalCategory] = useState<QuestionnaireAnswers['primaryGoalCategory']>(
-    existing?.primaryGoalCategory || 'tactical_duty_readiness'
-  );
+  // Step 3: Track-specific Goals
+  const [primaryGoalCategory, setPrimaryGoalCategory] = useState<QuestionnaireAnswers['primaryGoalCategory']>(() => {
+    const validIds = getGoalOptionsForTrack(profile.track).map((g) => g.id);
+    if (existing?.primaryGoalCategory && validIds.includes(existing.primaryGoalCategory)) {
+      return existing.primaryGoalCategory;
+    }
+    return getDefaultGoalForTrack(profile.track);
+  });
 
   // Wizard state: 1, 2, 3, 4 (Result)
   const [currentStep, setCurrentStep] = useState<number>(existing ? 4 : 1);
   const [recommendation, setRecommendation] = useState<RecommendationResult | null>(() => {
     if (existing) {
+      const validIds = getGoalOptionsForTrack(profile.track).map((g) => g.id);
+      const goalForTrack =
+        existing.primaryGoalCategory && validIds.includes(existing.primaryGoalCategory)
+          ? existing.primaryGoalCategory
+          : getDefaultGoalForTrack(profile.track);
       return calculateProgramRecommendation({
+        athleteTrack: profile.track,
+        abilityLevel: profile.level,
+        preparingForPat: existing.preparingForPat,
         pushUpScore: existing.pushUpScore,
         pullUpScore: existing.pullUpScore,
         aerobicScore: existing.aerobicScore,
         equipmentAccess: existing.equipmentAccess,
-        liftingExperience: existing.liftingExperience,
+        liftingExperience: mapLevelToExperience(profile.level),
         weeklyDays: existing.weeklyDays,
-        primaryGoalCategory: existing.primaryGoalCategory,
+        primaryGoalCategory: goalForTrack,
         injuryConstraints: existing.injuryConstraints,
       });
     }
@@ -97,8 +128,61 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
 
   const [appliedProgramMsg, setAppliedProgramMsg] = useState<string | null>(null);
 
-  // Matcher mode: Standard 3-step Ability Assessment vs Direct AFT Score Weakness Matcher
+  // Matcher mode: Standard 3-step Ability Assessment vs Direct AFT Score Weakness Matcher (Military only)
   const [matcherMode, setMatcherMode] = useState<'questionnaire' | 'aft_weakness'>('questionnaire');
+
+  // Keep liftingExperience synced whenever user changes Experience Level in MasterProfileSelectors
+  useEffect(() => {
+    setLiftingExperience(mapLevelToExperience(profile.level));
+  }, [profile.level]);
+
+  // Keep matcherMode & primaryGoalCategory valid whenever user switches Military / Law Enforcement / General
+  useEffect(() => {
+    if (activeTrack !== 'military' && matcherMode === 'aft_weakness') {
+      setMatcherMode('questionnaire');
+    }
+    const validIds = trackGoalOptions.map((g) => g.id);
+    if (!validIds.includes(primaryGoalCategory)) {
+      setPrimaryGoalCategory(getDefaultGoalForTrack(activeTrack));
+    }
+  }, [activeTrack, trackGoalOptions, primaryGoalCategory, matcherMode]);
+
+  // If user is already viewing Step 4 Results and changes Track or Ability Level, recalculate live
+  useEffect(() => {
+    if (currentStep !== 4) return;
+    const validIds = trackGoalOptions.map((g) => g.id);
+    const effectiveGoal = validIds.includes(primaryGoalCategory)
+      ? primaryGoalCategory
+      : getDefaultGoalForTrack(activeTrack);
+    setRecommendation(
+      calculateProgramRecommendation({
+        athleteTrack: activeTrack,
+        abilityLevel: profile.level,
+        preparingForPat: activeTrack === 'general' ? 'no_general_tactical' : preparingForPat,
+        pushUpScore,
+        pullUpScore,
+        aerobicScore,
+        equipmentAccess,
+        liftingExperience: mapLevelToExperience(profile.level),
+        weeklyDays,
+        primaryGoalCategory: effectiveGoal,
+        injuryConstraints,
+      })
+    );
+  }, [
+    currentStep,
+    activeTrack,
+    profile.level,
+    trackGoalOptions,
+    preparingForPat,
+    pushUpScore,
+    pullUpScore,
+    aerobicScore,
+    equipmentAccess,
+    weeklyDays,
+    primaryGoalCategory,
+    injuryConstraints,
+  ]);
 
   const latestSavedAft = useMemo(() => {
     const logs = getStoredPtTestLogs().filter((r) => r.testType === 'aft');
@@ -162,6 +246,8 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
 
     const finalAnswers: QuestionnaireAnswers = {
       completedAt: new Date().toISOString(),
+      athleteTrack: 'military',
+      abilityLevel: profile.level,
       preparingForPat: 'yes_upcoming_pat',
       pushUpScore: aftHrpReps >= 50 ? 'over_50' : aftHrpReps >= 30 ? '30_to_50' : aftHrpReps >= 15 ? '15_to_30' : 'under_15',
       pullUpScore,
@@ -207,15 +293,22 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
   };
 
   const handleCalculateRecommendation = () => {
+    const validIds = trackGoalOptions.map((g) => g.id);
+    const effectiveGoal = validIds.includes(primaryGoalCategory)
+      ? primaryGoalCategory
+      : getDefaultGoalForTrack(activeTrack);
+
     const result = calculateProgramRecommendation({
-      preparingForPat,
+      athleteTrack: activeTrack,
+      abilityLevel: profile.level,
+      preparingForPat: activeTrack === 'general' ? 'no_general_tactical' : preparingForPat,
       pushUpScore,
       pullUpScore,
       aerobicScore,
       equipmentAccess,
       liftingExperience,
       weeklyDays,
-      primaryGoalCategory,
+      primaryGoalCategory: effectiveGoal,
       injuryConstraints,
     });
     setRecommendation(result);
@@ -226,16 +319,28 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
     if (!recommendation) return;
 
     const chosenKey = overrideProgramKey || recommendation.programKey;
+    const validIds = trackGoalOptions.map((g) => g.id);
+    const effectiveGoal = validIds.includes(primaryGoalCategory)
+      ? primaryGoalCategory
+      : getDefaultGoalForTrack(activeTrack);
+
+    // Sync MasterProfile ability level to the recommendation's resolved level
+    if (recommendation.abilityLevel !== profile.level) {
+      setLevel(recommendation.abilityLevel).catch(() => {});
+    }
+
     const finalAnswers: QuestionnaireAnswers = {
       completedAt: new Date().toISOString(),
-      preparingForPat,
+      athleteTrack: recommendation.athleteTrack,
+      abilityLevel: recommendation.abilityLevel,
+      preparingForPat: activeTrack === 'general' ? 'no_general_tactical' : preparingForPat,
       pushUpScore,
       pullUpScore,
       aerobicScore,
       equipmentAccess,
-      liftingExperience,
+      liftingExperience: mapLevelToExperience(recommendation.abilityLevel),
       weeklyDays,
-      primaryGoalCategory,
+      primaryGoalCategory: effectiveGoal,
       ...(injuryConstraints.trim() ? { injuryConstraints: injuryConstraints.trim() } : {}),
       recommendedProgramKey: chosenKey,
       recommendedProgramTitle: recommendation.programTitle,
@@ -299,7 +404,7 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
             </button>
           </div>
 
-          {/* Segmented Switcher: Standard Ability Questionnaire vs Match by AFT Score */}
+          {/* Segmented Switcher: Ability Questionnaire (and AFT Score Matcher for Military track) */}
           <div className="inline-flex p-1 rounded-xl bg-[#090b0d] border border-zinc-800 gap-1">
             <button
               type="button"
@@ -313,18 +418,20 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
               <Activity className="w-3.5 h-3.5" />
               <span>Ability Questionnaire</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setMatcherMode('aft_weakness')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
-                matcherMode === 'aft_weakness'
-                  ? 'bg-amber-400 text-[#090b0d]'
-                  : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              <Target className="w-3.5 h-3.5" />
-              <span>Match by AFT Score</span>
-            </button>
+            {activeTrack === 'military' && (
+              <button
+                type="button"
+                onClick={() => setMatcherMode('aft_weakness')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  matcherMode === 'aft_weakness'
+                    ? 'bg-amber-400 text-[#090b0d]'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <Target className="w-3.5 h-3.5" />
+                <span>Match by AFT Score</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -340,10 +447,15 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
 
         {/* Scrollable Body */}
         <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-6">
-          {/* Master Profile Track / Level / Branch Selector */}
-          <div className="bg-[#0e1217] border border-zinc-800 rounded-2xl p-4 space-y-2.5">
-            <div className="text-xs font-bold uppercase tracking-wider text-amber-400">
-              Training Track &amp; Experience Level
+          {/* Master Profile Track (Military / Law Enforcement / General) & Ability Level Selector */}
+          <div className="bg-[#0e1217] border border-amber-500/30 rounded-2xl p-4 space-y-2.5">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                Athlete Profile: Track &amp; Ability Level
+              </div>
+              <span className="text-[11px] font-mono text-zinc-400">
+                Directly shapes your goal options &amp; recommended program
+              </span>
             </div>
             <MasterProfileSelectors compact />
           </div>
@@ -586,18 +698,20 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
                     <span>Activate {liveAftRecommendation.primaryProgram.title}</span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleApplyAftRecommendedProgram(
-                        liveAftRecommendation.alternativeProgram.programKey,
-                        liveAftRecommendation.alternativeProgram.title
-                      )
-                    }
-                    className="w-full sm:w-auto py-3 px-4 rounded-xl border border-zinc-700 bg-zinc-900 hover:border-amber-400/60 text-zinc-200 hover:text-amber-300 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    Alt: {liveAftRecommendation.alternativeProgram.title.split('(')[0].trim()}
-                  </button>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleApplyAftRecommendedProgram(
+                          liveAftRecommendation.alternativeProgram.programKey,
+                          liveAftRecommendation.alternativeProgram.title
+                        )
+                      }
+                      className="w-full sm:w-auto py-3 px-4 rounded-xl border border-zinc-700 bg-zinc-900 hover:border-amber-400/60 text-zinc-200 hover:text-amber-300 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      Alt: {liveAftRecommendation.alternativeProgram.title.split('(')[0].trim()}
+                    </button>
+                  )}
                 </div>
 
                 {appliedProgramMsg && (
@@ -625,73 +739,89 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
                 </p>
               </div>
 
-              {/* HIGH PRIORITY: Military PT Test (ACFT/PFT/CFT) Preparation Question */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-[#141a21] to-[#0e1217] border-2 border-amber-500/50 shadow-lg space-y-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <label className="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-300 flex items-center gap-2 font-athletic">
-                    <Award className="w-4 h-4 text-amber-400" />
-                    <span>Military PT Test (ACFT / PFT / CFT) &amp; Selection Prep</span>
-                  </label>
-                  <span className="text-[10px] font-mono font-black uppercase px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                    High Priority Filter
-                  </span>
-                </div>
-                <p className="text-xs text-zinc-300 leading-snug">
-                  Are you currently preparing for an upcoming Military PT Test (ACFT, Marine PFT/CFT, Navy PRT, Air Force PT) or Selection Course?
-                </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  {PAT_PREPARATION_OPTIONS.map((opt) => {
-                    const isSelected = preparingForPat === opt.id;
-                    const isYes = opt.id === 'yes_upcoming_pat';
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          setPreparingForPat(opt.id);
-                          if (isYes && primaryGoalCategory !== 'aft_specific_testing') {
-                            setPrimaryGoalCategory('universal_pat_testing');
-                          }
-                        }}
-                        className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                          isSelected
-                            ? isYes
-                              ? 'bg-amber-950/70 border-amber-400 shadow-md ring-2 ring-amber-400/40 text-white'
-                              : 'bg-zinc-900 border-amber-400 shadow-md ring-2 ring-amber-400/30 text-white'
-                            : 'bg-[#090b0d] border-zinc-800 hover:border-zinc-700 text-zinc-300'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-xs sm:text-sm font-bold font-athletic uppercase">
-                            {opt.label}
-                          </span>
-                          {isSelected && (
-                            <CheckCircle2 className="w-5 h-5 shrink-0 text-amber-400" />
-                          )}
-                        </div>
-                        <span className="text-[11px] text-zinc-400 mt-2 leading-relaxed">
-                          {opt.description}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {preparingForPat === 'yes_upcoming_pat' && (
-                  <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-xs text-amber-200 flex items-start gap-2 animate-in fade-in duration-200">
-                    <Award className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                    <div>
-                      <strong className="text-white block font-athletic uppercase tracking-wide">
-                        Universal Military PT Protocol Activated
-                      </strong>
-                      <span className="text-amber-200/90 text-[11px]">
-                        This evaluation will direct-match you to the 8-Week Universal Military PT &amp; Selection Readiness Protocol, prioritizing 2-mile/3-mile timed run pace, anaerobic shuttle sprints, strict push-up/plank/pull-up volume, and combat casualty drag/carry power.
+              {/* HIGH PRIORITY: Track-Aware PT / Academy Test Preparation Question (Military & Law Enforcement only) */}
+              {activeTrack !== 'general' && (
+                <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-[#141a21] to-[#0e1217] border-2 border-amber-500/50 shadow-lg space-y-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <label className="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-300 flex items-center gap-2 font-athletic">
+                      <Award className="w-4 h-4 text-amber-400" />
+                      <span>
+                        {activeTrack === 'law_enforcement'
+                          ? 'Police Academy / PAT / Duty Test Prep'
+                          : 'Military PT Test (ACFT / PFT / CFT) & Selection Prep'}
                       </span>
-                    </div>
+                    </label>
+                    <span className="text-[10px] font-mono font-black uppercase px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                      {trackLabel} Filter
+                    </span>
                   </div>
-                )}
-              </div>
+                  <p className="text-xs text-zinc-300 leading-snug">
+                    {activeTrack === 'law_enforcement'
+                      ? 'Are you currently preparing for a Police Academy PT test, POPAT/PAT agility course, or tactical unit selection?'
+                      : 'Are you currently preparing for an upcoming Military PT Test (ACFT, Marine PFT/CFT, Navy PRT, Air Force PT) or Selection Course?'}
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    {patPrepOptions.map((opt) => {
+                      const isSelected = preparingForPat === opt.id;
+                      const isYes = opt.id === 'yes_upcoming_pat';
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setPreparingForPat(opt.id);
+                            if (isYes) {
+                              if (activeTrack === 'law_enforcement') {
+                                setPrimaryGoalCategory('leo_pat_academy');
+                              } else if (primaryGoalCategory !== 'aft_specific_testing') {
+                                setPrimaryGoalCategory('universal_pat_testing');
+                              }
+                            }
+                          }}
+                          className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                            isSelected
+                              ? isYes
+                                ? 'bg-amber-950/70 border-amber-400 shadow-md ring-2 ring-amber-400/40 text-white'
+                                : 'bg-zinc-900 border-amber-400 shadow-md ring-2 ring-amber-400/30 text-white'
+                              : 'bg-[#090b0d] border-zinc-800 hover:border-zinc-700 text-zinc-300'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-xs sm:text-sm font-bold font-athletic uppercase">
+                              {opt.label}
+                            </span>
+                            {isSelected && (
+                              <CheckCircle2 className="w-5 h-5 shrink-0 text-amber-400" />
+                            )}
+                          </div>
+                          <span className="text-[11px] text-zinc-400 mt-2 leading-relaxed">
+                            {opt.description}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {preparingForPat === 'yes_upcoming_pat' && (
+                    <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-xs text-amber-200 flex items-start gap-2 animate-in fade-in duration-200">
+                      <Award className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                      <div>
+                        <strong className="text-white block font-athletic uppercase tracking-wide">
+                          {activeTrack === 'law_enforcement'
+                            ? 'Law Enforcement Academy & PAT Focus Activated'
+                            : 'Military PT & Selection Focus Activated'}
+                        </strong>
+                        <span className="text-amber-200/90 text-[11px]">
+                          {activeTrack === 'law_enforcement'
+                            ? 'Prioritizes your Law Enforcement 52-Week Readiness track with 2,400m run pace, sprint/agility drills, upper-body push/pull stamina, and dummy-drag strength scaled to your ability level.'
+                            : 'Calibrates your match for timed 1.5–3 mile runs, anaerobic shuttle sprints, push-up/plank/pull-up volume, and combat drag/carry power scaled to your ability level.'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* 1. Push-ups */}
               <div className="space-y-2.5">
@@ -759,7 +889,13 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
               <div className="space-y-2.5">
                 <label className="text-xs font-black uppercase tracking-wider text-zinc-300 flex items-center justify-between">
                   <span>3. Timed 1.5–2.0 Mile Run or Aerobic Base</span>
-                  <span className="text-[10px] text-amber-400 font-mono">Military PT Standard</span>
+                  <span className="text-[10px] text-amber-400 font-mono">
+                    {activeTrack === 'general'
+                      ? 'Aerobic Endurance Base'
+                      : activeTrack === 'law_enforcement'
+                      ? 'Duty Pursuit Stamina'
+                      : 'Military PT Standard'}
+                  </span>
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {AEROBIC_OPTIONS.map((opt) => {
@@ -833,10 +969,10 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
                 </div>
               </div>
 
-              {/* Lifting History */}
+              {/* Lifting History & Ability Level (Synced with Master Profile Level) */}
               <div className="space-y-2.5">
                 <label className="text-xs font-black uppercase tracking-wider text-zinc-300">
-                  Strength Training Experience
+                  Ability Level &amp; Strength Training Experience
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   {EXPERIENCE_OPTIONS.map((opt) => {
@@ -845,7 +981,10 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => setLiftingExperience(opt.id)}
+                        onClick={() => {
+                          setLiftingExperience(opt.id);
+                          setLevel(mapExperienceToLevel(opt.id)).catch(() => {});
+                        }}
                         className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                           isSelected
                             ? 'bg-amber-500/15 border-amber-400 shadow-md ring-1 ring-amber-400/40 text-white'
@@ -915,17 +1054,22 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
           {matcherMode === 'questionnaire' && currentStep === 3 && (
             <div className="space-y-6 animate-tab-fade">
               <div className="border-b border-zinc-800/80 pb-3">
-                <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-amber-400" />
-                  Step 3: Your Primary Mission Goal
-                </h3>
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-amber-400" />
+                    Step 3: Your Primary Training Goal ({trackLabel})
+                  </h3>
+                  <span className="text-[11px] font-mono text-amber-400 capitalize">
+                    {profile.level} Level
+                  </span>
+                </div>
                 <p className="text-xs text-zinc-400 mt-1">
-                  What is your highest priority outcome over the upcoming training cycle?
+                  Showing goals tailored specifically to your {trackLabel} profile. What is your highest priority outcome?
                 </p>
               </div>
 
               <div className="space-y-2.5">
-                {GOAL_OPTIONS.map((g) => {
+                {trackGoalOptions.map((g) => {
                   const isSelected = primaryGoalCategory === g.id;
                   return (
                     <button
@@ -980,9 +1124,17 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 sm:self-center">
+                <div className="flex items-center gap-2 flex-wrap sm:self-center">
+                  <span className="text-xs font-mono font-bold text-emerald-300">
+                    {trackLabel}
+                  </span>
+                  <span className="text-zinc-600">•</span>
+                  <span className="text-xs font-mono font-bold text-amber-300 capitalize">
+                    {recommendation.abilityLevel} Level
+                  </span>
+                  <span className="text-zinc-600">•</span>
                   <span className="text-xs text-zinc-300 font-mono tabular-nums">
-                    {weeklyDays} Days/Wk Target
+                    {weeklyDays} Days/Wk
                   </span>
                   <span className="text-zinc-600">•</span>
                   <span className="text-xs text-amber-400 font-mono font-bold">

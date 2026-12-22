@@ -47,6 +47,7 @@ import {
   hasCompletedDailyReadinessToday, 
   markDailyReadinessCompletedToday 
 } from './utils/readinessEngine';
+import { getAssignedProgramIdSet } from './utils/programAccess';
 import { PlanSelectionModal } from './components/PlanSelectionModal';
 import { DailyReadinessModal } from './components/DailyReadinessModal';
 import {
@@ -211,6 +212,7 @@ export default function App() {
         'universal_pat',
         'military_prep',
         'military_cut',
+        'law_enforcement_52',
       ].includes(storedKey)
     ) {
       return storedKey as ProgramKey;
@@ -601,6 +603,23 @@ export default function App() {
     if (programKey !== 'custom_ai') {
       const effectiveUserId = user?.uid || 'local-operator';
       const normalizedTrack = normalizeTrackId(programKey);
+
+      // Persist the Fitness Test recommended track on the athlete profile so ONLY this
+      // recommended track becomes unlocked in Workouts while all other unassigned tracks stay hidden.
+      setCurrentAthlete((prev) => {
+        const nextAthlete: AthleteProfile = {
+          ...prev,
+          fitnessTestRecommendedTrackId: normalizedTrack,
+        };
+        updateAthleteProfile(nextAthlete.id, nextAthlete);
+        if (user) {
+          saveAthleteToFirestore(nextAthlete, user.uid).catch((err) => {
+            console.warn('[Firebase] Background recommended track save note:', err);
+          });
+        }
+        return nextAthlete;
+      });
+
       const currentTrackState = loadLocalUserProgramState(effectiveUserId, normalizedTrack);
       const isSwitchingTrack = currentTrackState.active_track_id !== normalizedTrack;
       saveUserActiveProgramToFirestore({
@@ -620,16 +639,36 @@ export default function App() {
   };
 
   const handleSaveQuestionnaire = (answers: QuestionnaireAnswers, recommendedProgram: ProgramKey) => {
+    const normalizedRecommended =
+      recommendedProgram !== 'custom_ai'
+        ? normalizeTrackId(recommendedProgram)
+        : currentAthlete.fitnessTestRecommendedTrackId;
+
+    const mappedExperience: AthleteProfile['experienceLevel'] =
+      answers.abilityLevel === 'beginner' || answers.liftingExperience === 'beginner'
+        ? 'Beginner'
+        : answers.abilityLevel === 'advanced' || answers.liftingExperience === 'advanced_tactical'
+        ? 'Advanced'
+        : 'Intermediate';
+
+    const mappedGoal: AthleteProfile['primaryGoal'] =
+      answers.primaryGoalCategory === 'muscle_armor_hypertrophy' ||
+      answers.primaryGoalCategory === 'general_strength_muscle'
+        ? 'Hypertrophy'
+        : answers.primaryGoalCategory === 'hybrid_strength_running' ||
+          answers.primaryGoalCategory === 'general_hybrid_performance' ||
+          answers.primaryGoalCategory === 'general_fat_loss_conditioning' ||
+          answers.primaryGoalCategory === 'general_beginner_foundation' ||
+          answers.primaryGoalCategory === 'custom_ai_individualized'
+        ? 'Hybrid Athlete'
+        : 'Tactical Conditioning & Pursuit';
+
     const updatedAthlete: AthleteProfile = {
       ...currentAthlete,
       questionnaire: answers,
-      primaryGoal: answers.primaryGoalCategory === 'muscle_armor_hypertrophy'
-        ? 'Hypertrophy'
-        : answers.primaryGoalCategory === 'hybrid_strength_running'
-        ? 'Hybrid Athlete'
-        : answers.primaryGoalCategory === 'custom_ai_individualized'
-        ? 'Hybrid Athlete'
-        : 'Tactical Conditioning & Pursuit',
+      fitnessTestRecommendedTrackId: normalizedRecommended,
+      experienceLevel: mappedExperience,
+      primaryGoal: mappedGoal,
     };
     setCurrentAthlete(updatedAthlete);
     updateAthleteProfile(updatedAthlete.id, updatedAthlete);
@@ -709,6 +748,7 @@ export default function App() {
     universal_pat: 'Universal PAT',
     military_prep: '8-Week Military Prep Strength',
     military_cut: '12-Week Military Cut & Recomposition',
+    law_enforcement_52: 'Law Enforcement 52-Week Readiness',
   };
 
   const activeProgramTitle =
@@ -862,7 +902,15 @@ export default function App() {
           setActiveTab(tab);
           if (tab !== 'warmups') setTargetWarmupId(null);
         }}
-        onStartActiveWorkout={() => handleStartWorkout(programs[0])}
+        onStartActiveWorkout={() => {
+          const hasAssignedProgram =
+            isMasterExempt || getAssignedProgramIdSet(currentAthlete).size > 0;
+          if (!hasAssignedProgram) {
+            setIsSingleDayModalOpen(true);
+            return;
+          }
+          handleStartWorkout(programs[0]);
+        }}
         currentAthlete={currentAthlete}
         onOpenAthleteModal={() => setIsAthleteModalOpen(true)}
         onOpenQuestionnaire={() => setIsQuestionnaireOpen(true)}
@@ -1117,6 +1165,9 @@ export default function App() {
                 onDeleteCoachProgram={isMasterExempt ? handleDeleteCoachProgram : undefined}
                 workoutLogs={logs}
                 userId={user?.uid}
+                hasOfficerProgram={hasOfficerProgram}
+                onNavigateToFitnessTest={() => setActiveTab('calculator')}
+                onNavigateToOfficerPortal={() => setActiveTab('officer_portal')}
               />
             )}
 
@@ -1125,6 +1176,7 @@ export default function App() {
                 currentAthlete={currentAthlete}
                 onStartCustomWorkout={handleStartWorkout}
                 onOpenPricingModal={() => setIsPricingModalOpen(true)}
+                coachPublishedPrograms={coachPublishedPrograms}
               />
             )}
 
@@ -1149,7 +1201,15 @@ export default function App() {
                 coachLogs={coachLogs}
                 currentAthlete={currentAthlete}
                 onUpdateLogs={setLogs}
-                onOpenLiveWorkout={() => handleStartWorkout(programs[0])}
+                onOpenLiveWorkout={() => {
+                  const hasAssignedProgram =
+                    isMasterExempt || getAssignedProgramIdSet(currentAthlete).size > 0;
+                  if (!hasAssignedProgram) {
+                    setIsSingleDayModalOpen(true);
+                    return;
+                  }
+                  handleStartWorkout(programs[0]);
+                }}
                 onStartWorkout={handleStartWorkout}
                 onNavigateToGraphs={() => setActiveTab('graphs')}
               />

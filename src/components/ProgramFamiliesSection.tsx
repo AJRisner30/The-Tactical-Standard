@@ -16,7 +16,7 @@ import {
   ProgramFamily,
   TRACK_OPTIONS,
 } from '../types/programFamilies';
-import { WorkoutProgram } from '../types';
+import { WorkoutProgram, AthleteProfile } from '../types';
 import { useMasterProfile } from '../context/MasterProfileContext';
 import { useTrackConfig } from '../hooks/useTrackConfig';
 import { useFirebase } from '../context/FirebaseContext';
@@ -25,12 +25,16 @@ import {
   programFamilyDayToWorkoutProgram,
   scaleProgramDayExercises,
 } from '../utils/levelScaler';
-
-const OWNER_ADMIN_EMAIL = 'risneraryan@gmail.com';
+import {
+  OWNER_ADMIN_EMAIL,
+  getAssignedProgramIdSet,
+  isProgramFamilyVisibleToAthlete,
+} from '../utils/programAccess';
 
 interface ProgramFamiliesSectionProps {
   onStartWorkout: (program: WorkoutProgram) => void;
   onOpenProfileSettings: () => void;
+  currentAthlete?: AthleteProfile;
 }
 
 const PROGRAM_FAMILIES: ProgramFamily[] = rawProgramFamilies as ProgramFamily[];
@@ -38,6 +42,7 @@ const PROGRAM_FAMILIES: ProgramFamily[] = rawProgramFamilies as ProgramFamily[];
 export const ProgramFamiliesSection: React.FC<ProgramFamiliesSectionProps> = ({
   onStartWorkout,
   onOpenProfileSettings,
+  currentAthlete,
 }) => {
   const { user } = useFirebase();
   const { profile } = useMasterProfile();
@@ -46,9 +51,22 @@ export const ProgramFamiliesSection: React.FC<ProgramFamiliesSectionProps> = ({
     user?.email && user.email.trim().toLowerCase() === OWNER_ADMIN_EMAIL
   );
 
+  const assignedIds = useMemo(
+    () => getAssignedProgramIdSet(currentAthlete),
+    [currentAthlete]
+  );
+
   const visibleFamilies = useMemo(
-    () => PROGRAM_FAMILIES.filter((family) => Boolean(family.versions[profile.track])),
-    [profile.track]
+    () =>
+      PROGRAM_FAMILIES.filter(
+        (family) =>
+          Boolean(family.versions[profile.track]) &&
+          isProgramFamilyVisibleToAthlete(family.id, profile.track, {
+            isAdmin: isOwnerAdmin,
+            assignedIds,
+          })
+      ),
+    [profile.track, isOwnerAdmin, assignedIds]
   );
 
   const [expandedFamilyId, setExpandedFamilyId] = useState<string | null>(
@@ -115,13 +133,14 @@ export const ProgramFamiliesSection: React.FC<ProgramFamiliesSectionProps> = ({
         </button>
       </div>
 
-      {/* Program Family Cards (1 Card per Family — Swaps Version Automatically on Track Switch) */}
+      {/* Program Family Cards (Shown only when admin OR assigned to user) */}
+      {(isOwnerAdmin || visibleFamilies.length > 0) && (
       <div className="p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-amber-400 shrink-0" />
             <h2 className="text-sm font-bold text-white tracking-wide uppercase font-athletic">
-              Program Library ({visibleFamilies.length})
+              {isOwnerAdmin ? `Program Library (${visibleFamilies.length})` : `Assigned Program (${visibleFamilies.length})`}
             </h2>
           </div>
           <span className="text-[11px] text-slate-400">
@@ -369,6 +388,7 @@ export const ProgramFamiliesSection: React.FC<ProgramFamiliesSectionProps> = ({
           </div>
         )}
       </div>
+      )}
     </section>
   );
 };

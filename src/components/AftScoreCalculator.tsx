@@ -43,6 +43,7 @@ import {
 import { useFirebase } from '../context/FirebaseContext';
 import { getCurrentAthlete } from '../utils/athleteAuth';
 import { soundManager } from '../utils/audio';
+import { isOwnerAdminEmail } from '../utils/programAccess';
 
 const TAG_LABELS: Record<PtTestTag, string> = {
   baseline: 'Week 0 Baseline',
@@ -60,6 +61,7 @@ export const AftScoreCalculator: React.FC<AftScoreCalculatorProps> = ({
 }) => {
   const { user } = useFirebase();
   const currentAthlete = getCurrentAthlete();
+  const isAdmin = isOwnerAdminEmail(user?.email || currentAthlete?.email);
   const [activatedProgramNotice, setActivatedProgramNotice] = useState<string | null>(null);
 
   // Evaluation Type & Standards
@@ -907,36 +909,38 @@ export const AftScoreCalculator: React.FC<AftScoreCalculatorProps> = ({
                 </div>
               </div>
 
-              {/* Secondary Alternative + Off-Program Split Suggestion */}
+              {/* Secondary Alternative (Admin Only) + Off-Program Single-Day Split Suggestion (Always Open) */}
               <div className="space-y-3">
-                <div className="p-4 rounded-xl bg-[#090b0d] border border-zinc-800 space-y-2">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">
-                    Alternative Track Option
-                  </span>
-                  <div className="text-sm font-bold text-white">
-                    {aftRecommendation.alternativeProgram.title}
+                {isAdmin && (
+                  <div className="p-4 rounded-xl bg-[#090b0d] border border-zinc-800 space-y-2">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">
+                      Alternative Track Option
+                    </span>
+                    <div className="text-sm font-bold text-white">
+                      {aftRecommendation.alternativeProgram.title}
+                    </div>
+                    <div className="text-[11px] font-mono text-amber-300">
+                      {aftRecommendation.alternativeProgram.badge}
+                    </div>
+                    <p className="text-xs text-zinc-400 leading-relaxed">
+                      {aftRecommendation.alternativeProgram.reason}
+                    </p>
+                    {onActivateProgram && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleActivateRecommended(
+                            aftRecommendation.alternativeProgram.programKey,
+                            aftRecommendation.alternativeProgram.title
+                          )
+                        }
+                        className="w-full mt-1 py-2 px-3 rounded-lg border border-zinc-700 hover:border-amber-400/60 bg-zinc-900 hover:bg-zinc-800 text-xs font-bold text-zinc-200 hover:text-amber-300 transition-colors cursor-pointer"
+                      >
+                        Use Alternative Program
+                      </button>
+                    )}
                   </div>
-                  <div className="text-[11px] font-mono text-amber-300">
-                    {aftRecommendation.alternativeProgram.badge}
-                  </div>
-                  <p className="text-xs text-zinc-400 leading-relaxed">
-                    {aftRecommendation.alternativeProgram.reason}
-                  </p>
-                  {onActivateProgram && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleActivateRecommended(
-                          aftRecommendation.alternativeProgram.programKey,
-                          aftRecommendation.alternativeProgram.title
-                        )
-                      }
-                      className="w-full mt-1 py-2 px-3 rounded-lg border border-zinc-700 hover:border-amber-400/60 bg-zinc-900 hover:bg-zinc-800 text-xs font-bold text-zinc-200 hover:text-amber-300 transition-colors cursor-pointer"
-                    >
-                      Use Alternative Program
-                    </button>
-                  )}
-                </div>
+                )}
 
                 <div className="p-3.5 rounded-xl bg-[#090b0d] border border-zinc-800 space-y-1">
                   <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold">

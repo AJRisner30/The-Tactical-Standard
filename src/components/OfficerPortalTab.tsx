@@ -13,7 +13,8 @@ import {
   subscribeToAllOfficerPrograms, 
   subscribeToAllAthletes,
   saveOfficerProgramToFirestore,
-  deleteOfficerProgramFromFirestore
+  deleteOfficerProgramFromFirestore,
+  saveAthleteAssignedTracksToFirestore
 } from '../utils/firebaseSync';
 import { isCoachSession, resetAthleteTrial } from '../utils/athleteAuth';
 import { 
@@ -22,15 +23,18 @@ import {
   DEFAULT_SQUARE_CONFIG, 
   SQUARE_REQUIREMENTS_CHECKLIST 
 } from '../utils/squarePayments';
+import { ASSIGNABLE_BUILTIN_PROGRAMS } from '../utils/programAccess';
 
 interface OfficerPortalTabProps {
   currentAthlete: AthleteProfile;
+  coachPublishedPrograms?: WorkoutProgram[];
   onStartCustomWorkout?: (program: WorkoutProgram) => void;
   onOpenPricingModal?: () => void;
 }
 
 export const OfficerPortalTab: React.FC<OfficerPortalTabProps> = ({
   currentAthlete,
+  coachPublishedPrograms = [],
   onStartCustomWorkout,
   onOpenPricingModal,
 }) => {
@@ -49,6 +53,8 @@ export const OfficerPortalTab: React.FC<OfficerPortalTabProps> = ({
   const [allOfficers, setAllOfficers] = useState<AthleteProfile[]>([]);
   const [allAssignedPrograms, setAllAssignedPrograms] = useState<OfficerAssignedProgram[]>([]);
   const [selectedTargetOfficer, setSelectedTargetOfficer] = useState<AthleteProfile | null>(null);
+  const [draftAssignedTrackIds, setDraftAssignedTrackIds] = useState<string[]>([]);
+  const [savingAssignedTracks, setSavingAssignedTracks] = useState<boolean>(false);
 
   // Upload modal / form state
   const [isUploadModalOpen, setIsUploadModalOpen] = useState<boolean>(false);
@@ -194,6 +200,41 @@ export const OfficerPortalTab: React.FC<OfficerPortalTabProps> = ({
       unsubSquare();
     };
   }, [isCoachOrAdmin, user]);
+
+  // Keep selectedTargetOfficer synced with live Firestore athlete records
+  const liveSelectedOfficer = selectedTargetOfficer
+    ? allOfficers.find((a) => a.id === selectedTargetOfficer.id) || selectedTargetOfficer
+    : null;
+
+  useEffect(() => {
+    setDraftAssignedTrackIds(liveSelectedOfficer?.assignedTrackIds || []);
+  }, [liveSelectedOfficer?.id, JSON.stringify(liveSelectedOfficer?.assignedTrackIds || [])]);
+
+  const handleToggleAssignedTrack = (trackId: string) => {
+    setDraftAssignedTrackIds((prev) =>
+      prev.includes(trackId) ? prev.filter((id) => id !== trackId) : [...prev, trackId]
+    );
+  };
+
+  const handleSaveAssignedTracks = async () => {
+    if (!isCoachOrAdmin || !liveSelectedOfficer) return;
+    try {
+      setSavingAssignedTracks(true);
+      await saveAthleteAssignedTracksToFirestore(liveSelectedOfficer, draftAssignedTrackIds);
+      setFeedbackMsg({
+        type: 'success',
+        text: `Updated assigned programs for ${liveSelectedOfficer.name} (${draftAssignedTrackIds.length} active).`,
+      });
+      setTimeout(() => setFeedbackMsg(null), 3500);
+    } catch (err: any) {
+      setFeedbackMsg({
+        type: 'error',
+        text: err?.message || 'Failed to save assigned programs.',
+      });
+    } finally {
+      setSavingAssignedTracks(false);
+    }
+  };
 
   const handleSaveSquareConfig = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -697,6 +738,101 @@ export const OfficerPortalTab: React.FC<OfficerPortalTabProps> = ({
                       </div>
                     );
                   })()}
+
+                  {/* Assigned Training Programs Access Control (Built-In & Coach Multi-Week Programs) */}
+                  {liveSelectedOfficer && (
+                    <div className="p-4 rounded-xl bg-[#11161F] border border-zinc-800 space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <h4 className="text-xs font-black uppercase tracking-wider text-amber-400 font-athletic flex items-center gap-1.5">
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>Assigned Training Programs ({draftAssignedTrackIds.length})</span>
+                          </h4>
+                          <p className="text-[11px] text-zinc-400 mt-0.5">
+                            All other multi-week programs stay hidden from {liveSelectedOfficer.name}. Single-day workouts remain open to everyone.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={savingAssignedTracks}
+                          onClick={handleSaveAssignedTracks}
+                          className="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black text-xs font-black uppercase tracking-wider transition cursor-pointer inline-flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
+                        >
+                          <Save className="w-3.5 h-3.5" />
+                          <span>{savingAssignedTracks ? 'Saving...' : 'Save Assignments'}</span>
+                        </button>
+                      </div>
+
+                      {liveSelectedOfficer.fitnessTestRecommendedTrackId && (
+                        <div className="px-3 py-2 rounded-lg bg-emerald-950/35 border border-emerald-500/30 text-[11px] text-emerald-300 flex items-center gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
+                          <span>
+                            Fitness Test Recommended Track unlocked:{' '}
+                            <strong className="font-mono">{liveSelectedOfficer.fitnessTestRecommendedTrackId}</strong>
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {ASSIGNABLE_BUILTIN_PROGRAMS.map((prog) => {
+                          const checked = draftAssignedTrackIds.includes(prog.id);
+                          return (
+                            <label
+                              key={prog.id}
+                              className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-left cursor-pointer transition ${
+                                checked
+                                  ? 'bg-amber-500/12 border-amber-400/60 text-white'
+                                  : 'bg-[#090b0d] border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => handleToggleAssignedTrack(prog.id)}
+                                className="mt-0.5 accent-amber-400 cursor-pointer"
+                              />
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold leading-snug">{prog.title}</div>
+                                <div className="text-[10px] font-mono text-zinc-400 mt-0.5">
+                                  {prog.trackGroup}
+                                </div>
+                              </div>
+                            </label>
+                          );
+                        })}
+
+                        {coachPublishedPrograms
+                          .filter((cp) => cp.programKind !== 'single_workout')
+                          .map((cp) => {
+                            const trackKey = `coach:${cp.id}`;
+                            const checked = draftAssignedTrackIds.includes(trackKey);
+                            return (
+                              <label
+                                key={trackKey}
+                                className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-left cursor-pointer transition ${
+                                  checked
+                                    ? 'bg-amber-500/12 border-amber-400/60 text-white'
+                                    : 'bg-[#090b0d] border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => handleToggleAssignedTrack(trackKey)}
+                                  className="mt-0.5 accent-amber-400 cursor-pointer"
+                                />
+                                <div className="min-w-0">
+                                  <div className="text-xs font-bold leading-snug">{cp.title}</div>
+                                  <div className="text-[10px] font-mono text-amber-300/80 mt-0.5">
+                                    Coach Program
+                                  </div>
+                                </div>
+                              </label>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
                 </>
               ) : (
                 <div className="p-8 text-center text-zinc-500 text-xs">

@@ -148,8 +148,8 @@ export const TrackSwitcherCarousel: React.FC<TrackSwitcherCarouselProps> = ({
   const previewTrack = tracks.find((t) => t.id === previewTrackId) || tracks[0];
   const isPreviewingInactive = previewTrack && previewTrack.id !== activeTrackId;
 
-  // Compact single-line strip when user collapses the carousel
-  if (isCollapsed && activeTrack && !isPreviewingInactive) {
+  // Compact single-line strip when user collapses the carousel OR non-admin only has 1 assigned program
+  if ((isCollapsed || (!isMasterExempt && tracks.length <= 1)) && activeTrack && !isPreviewingInactive) {
     const activeDays =
       volumeTier === 'standard'
         ? activeTrack.standardDaysPerWeek
@@ -161,7 +161,11 @@ export const TrackSwitcherCarousel: React.FC<TrackSwitcherCarouselProps> = ({
         className="w-full rounded-xl bg-[#11161F] border border-[#222B3B] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
       >
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0 text-xs">
-          <span className="text-amber-400 font-semibold">Active Program</span>
+          <span className="text-amber-400 font-semibold">
+            {activeTrack.sourceProgram?.programKind === 'single_workout'
+              ? 'Single-Day Workout'
+              : 'Assigned Program'}
+          </span>
           <span aria-hidden="true" className="text-slate-600">·</span>
           <span className="text-sm font-semibold text-white truncate">{activeTrack.title}</span>
           <span aria-hidden="true" className="text-slate-600 hidden sm:inline">·</span>
@@ -186,14 +190,16 @@ export const TrackSwitcherCarousel: React.FC<TrackSwitcherCarouselProps> = ({
               <span>New</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            className="min-h-[36px] px-3 py-1 rounded-lg border border-[#262F40] bg-[#0B0E14] hover:border-amber-400/50 text-xs font-medium text-slate-200 hover:text-white transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <span>Switch Program ({tracks.length})</span>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-          </button>
+          {(isMasterExempt || tracks.length > 1) && (
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              className="min-h-[36px] px-3 py-1 rounded-lg border border-[#262F40] bg-[#0B0E14] hover:border-amber-400/50 text-xs font-medium text-slate-200 hover:text-white transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <span>Switch Program ({tracks.length})</span>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+            </button>
+          )}
         </div>
       </section>
     );

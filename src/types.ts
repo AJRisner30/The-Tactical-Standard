@@ -256,26 +256,37 @@ export type ProgramKey =
   | 'aft_protocol'
   | 'military_prep'
   | 'military_cut'
+  | 'law_enforcement_52'
   | 'custom_ai';
 
 export interface QuestionnaireAnswers {
   completedAt: string;
+  athleteTrack?: 'military' | 'law_enforcement' | 'general';
+  abilityLevel?: 'beginner' | 'intermediate' | 'advanced';
   pushUpScore: 'under_15' | '15_to_30' | '30_to_50' | 'over_50';
   pullUpScore: 'zero' | '1_to_5' | '6_to_12' | 'over_12';
   aerobicScore: 'under_1_mile' | '13_to_16_min' | '10_30_to_13_min' | 'sub_10_30';
   equipmentAccess: 'bodyweight_dumbbells' | 'full_tactical_gym' | 'basic_station_gym' | 'single_db_cable';
   liftingExperience: 'beginner' | 'intermediate' | 'advanced_tactical';
   weeklyDays: 3 | 4 | 5 | 6;
-  primaryGoalCategory: 
-    | 'tactical_duty_readiness' 
-    | 'muscle_armor_hypertrophy' 
-    | 'hybrid_strength_running' 
-    | 'station_db_minimal' 
+  primaryGoalCategory:
+    | 'tactical_duty_readiness'
+    | 'muscle_armor_hypertrophy'
+    | 'hybrid_strength_running'
+    | 'station_db_minimal'
     | 'complete_apex_peak'
     | 'universal_pat_testing'
     | 'aft_specific_testing'
     | 'military_prep_foundation'
     | 'military_cut_recomp'
+    | 'leo_duty_readiness'
+    | 'leo_pat_academy'
+    | 'leo_shift_strength_back_health'
+    | 'leo_pursuit_speed_conditioning'
+    | 'general_hybrid_performance'
+    | 'general_strength_muscle'
+    | 'general_fat_loss_conditioning'
+    | 'general_beginner_foundation'
     | 'custom_ai_individualized';
   preparingForPat?: 'yes_upcoming_pat' | 'no_general_tactical';
   injuryConstraints?: string;
@@ -283,7 +294,16 @@ export interface QuestionnaireAnswers {
   recommendedProgramTitle: string;
   recommendationReason: string;
   recommendedStartingWeek: number;
-  fitnessTier: 'Recruit Foundation' | 'Operational Service Member' | 'Special Operations Tier';
+  fitnessTier:
+    | 'Recruit Foundation'
+    | 'Operational Service Member'
+    | 'Special Operations Tier'
+    | 'Academy Foundation'
+    | 'Patrol Operational'
+    | 'SWAT / Tactical Peak'
+    | 'Beginner Foundation'
+    | 'Intermediate Athlete'
+    | 'Advanced Performance';
 }
 
 export interface WarmUpStep {
@@ -444,6 +464,8 @@ export interface AthleteProfile {
   trialActivation?: TrialActivationRecord;
   hasCompletedTour?: boolean;
   tourCompletedAt?: string;
+  assignedTrackIds?: string[];
+  fitnessTestRecommendedTrackId?: string;
   trialState?: {
     startedAtMs: number;
     trialEndMs: number;

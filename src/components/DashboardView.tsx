@@ -25,6 +25,7 @@ import {
   ArrowUp,
   ArrowDown,
   GripVertical,
+  Activity,
 } from 'lucide-react';
 import {
   TrackId,
@@ -85,9 +86,16 @@ import {
   saveExerciseOrderOverrides,
   deleteExerciseOrderOverride,
 } from '../utils/exerciseOrderOverrides';
+import { AthleteProfile } from '../types';
+import {
+  getAssignedProgramIdSet,
+  isTrackVisibleToAthlete,
+} from '../utils/programAccess';
 
 export interface DashboardViewProps {
   userId?: string;
+  currentAthlete?: AthleteProfile;
+  hasOfficerProgram?: boolean;
   workoutLogs?: WorkoutSessionLog[];
   activeProgramKey?: ProgramKey | 'custom_ai';
   activeCustomProgram?: WorkoutProgram | null;
@@ -100,6 +108,8 @@ export interface DashboardViewProps {
   onAdaptCustomProgram?: (program: WorkoutProgram) => void;
   onOpenSingleDayWorkout?: () => void;
   onOpenQuestionnaire?: () => void;
+  onNavigateToFitnessTest?: () => void;
+  onNavigateToOfficerPortal?: () => void;
   onOpenCoachBuilder?: (programToEdit?: WorkoutProgram | null) => void;
   onDeleteCoachProgram?: (programId: string) => Promise<void>;
   onClearCustomProgram?: () => void;
@@ -177,6 +187,8 @@ function formatBenchmarkValue(
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   userId: propUserId,
+  currentAthlete,
+  hasOfficerProgram = false,
   workoutLogs = [],
   activeProgramKey,
   activeCustomProgram,
@@ -189,6 +201,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onAdaptCustomProgram,
   onOpenSingleDayWorkout,
   onOpenQuestionnaire,
+  onNavigateToFitnessTest,
+  onNavigateToOfficerPortal,
   onOpenCoachBuilder,
   onDeleteCoachProgram,
   onClearCustomProgram,
@@ -196,7 +210,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const { profile } = useMasterProfile();
   const effectiveUserId = propUserId || auth.currentUser?.uid || 'local-operator';
 
-  const allTracks = useMemo(
+  const allTracksRaw = useMemo(
     () =>
       buildAllProgramTracks(
         activeCustomProgram,
@@ -206,6 +220,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       ),
     [activeCustomProgram, coachPublishedPrograms, isMasterExempt, profile.track]
   );
+
+  const assignedProgramIds = useMemo(
+    () => getAssignedProgramIdSet(currentAthlete),
+    [currentAthlete]
+  );
+
+  // Strict program visibility:
+  // - Admin (isMasterExempt / risneraryan@gmail.com): ALL tracks open.
+  // - Non-admin: ONLY assigned programs (including Fitness Test recommended track if activated)
+  //   plus always-open Coach single-day workouts and personal adapted custom program.
+  const allTracks = useMemo(() => {
+    if (isMasterExempt) return allTracksRaw;
+    return allTracksRaw.filter((track) =>
+      isTrackVisibleToAthlete(track, {
+        isAdmin: false,
+        assignedIds: assignedProgramIds,
+        hasActiveCustomProgram: Boolean(activeCustomProgram),
+      })
+    );
+  }, [allTracksRaw, isMasterExempt, assignedProgramIds, activeCustomProgram]);
 
   const [programState, setProgramState] = useState<UserProgramState>(() =>
     loadLocalUserProgramState(effectiveUserId, activeProgramKey ? normalizeTrackId(activeProgramKey) : 'hybrid_db')
@@ -322,13 +356,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
   }, [activeCustomProgram, activeProgramKey]);
 
+  const hasVisibleAssignedTracks = allTracks.length > 0;
+
   const displayedTrack = useMemo(() => {
     return (
       allTracks.find((t) => t.id === previewTrackId) ||
       allTracks.find((t) => t.id === programState.active_track_id) ||
-      allTracks[0]
+      allTracks[0] ||
+      allTracksRaw[0]
     );
-  }, [allTracks, previewTrackId, programState.active_track_id]);
+  }, [allTracks, allTracksRaw, previewTrackId, programState.active_track_id]);
 
   useEffect(() => {
     setPreviewTrackId((curr) => {
@@ -1100,6 +1137,93 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
     return allTracks[0]?.id || programState.active_track_id;
   }, [allTracks, programState.active_track_id]);
+
+  // If non-admin user has no assigned multi-week program yet, keep all unassigned programs hidden
+  // while keeping Single-Day Workouts always open and offering a direct path to their Fitness Test.
+  if (!hasVisibleAssignedTracks && !isMasterExempt) {
+    return (
+      <div className="space-y-4">
+        {/* Always-Open Single-Day Workouts Card */}
+        <section
+          aria-label="Single-Day Workouts"
+          className="rounded-2xl bg-[#11161F] border border-amber-500/40 p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4"
+        >
+          <div className="space-y-1.5 max-w-2xl">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-amber-400">
+              <Zap className="w-3.5 h-3.5" />
+              <span>Always Open · Single-Day Workouts</span>
+            </div>
+            <h2 className="text-lg sm:text-xl font-black text-white uppercase font-athletic tracking-wide">
+              18-Workout Master Split Library &amp; Single-Day Builder
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              Launch any standalone single-day bodypart split workout or build an on-demand session tailored to your time, gear, and recovery status.
+            </p>
+          </div>
+          {onOpenSingleDayWorkout && (
+            <button
+              type="button"
+              onClick={onOpenSingleDayWorkout}
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0B0E14] text-xs font-black uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+            >
+              <Zap className="w-4 h-4 fill-current shrink-0" />
+              <span>Open Single-Day Workouts</span>
+            </button>
+          )}
+        </section>
+
+        {/* Assigned Program Status Card */}
+        <section
+          aria-label="Assigned Multi-Week Program Status"
+          className="rounded-2xl bg-[#11161F] border border-[#222B3B] p-5 sm:p-6 space-y-4"
+        >
+          <div className="space-y-1.5">
+            <h3 className="text-sm sm:text-base font-bold text-white">
+              No Multi-Week Program Assigned Yet
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-2xl">
+              Full multi-week training programs remain hidden until assigned by your coach, or until you complete your Fitness Test to unlock your recommended track.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {onNavigateToFitnessTest && (
+              <button
+                type="button"
+                onClick={onNavigateToFitnessTest}
+                className="min-h-[40px] px-4 py-2 rounded-xl border border-amber-400/50 bg-amber-400/10 hover:bg-amber-400/20 text-amber-300 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer inline-flex items-center gap-2"
+              >
+                <Activity className="w-4 h-4" />
+                <span>Take Fitness Test (Get Recommended Track)</span>
+              </button>
+            )}
+
+            {onOpenQuestionnaire && (
+              <button
+                type="button"
+                onClick={onOpenQuestionnaire}
+                className="min-h-[40px] px-4 py-2 rounded-xl border border-[#262F40] bg-[#0B0E14] hover:border-slate-500 text-slate-200 hover:text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-2"
+              >
+                <SlidersHorizontal className="w-4 h-4 text-amber-400" />
+                <span>Fitness Assessment</span>
+              </button>
+            )}
+
+            {hasOfficerProgram && onNavigateToOfficerPortal && (
+              <button
+                type="button"
+                onClick={onNavigateToOfficerPortal}
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#0B0E14] text-xs font-black uppercase tracking-wider transition-colors cursor-pointer inline-flex items-center gap-2"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Open Assigned Coach Protocol</span>
+              </button>
+            )}
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   const isPreviewMode = displayedTrack.id !== effectiveActiveTrackId;
 

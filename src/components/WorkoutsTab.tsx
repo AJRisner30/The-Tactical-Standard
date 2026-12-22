@@ -38,6 +38,9 @@ interface WorkoutsTabProps {
   onDeleteCoachProgram?: (programId: string) => Promise<void>;
   workoutLogs?: WorkoutSessionLog[];
   userId?: string;
+  hasOfficerProgram?: boolean;
+  onNavigateToFitnessTest?: () => void;
+  onNavigateToOfficerPortal?: () => void;
 }
 
 export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
@@ -60,6 +63,9 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
   onDeleteCoachProgram,
   workoutLogs = [],
   userId,
+  hasOfficerProgram = false,
+  onNavigateToFitnessTest,
+  onNavigateToOfficerPortal,
 }) => {
   const isMasterExempt = Boolean(
     (currentAthlete?.email && isMasterExemptAccount(currentAthlete.email)) ||
@@ -114,10 +120,13 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
       <ProgramFamiliesSection
         onStartWorkout={onStartWorkout}
         onOpenProfileSettings={onOpenAthleteModal}
+        currentAthlete={currentAthlete}
       />
 
       <DashboardView
         userId={userId || auth.currentUser?.uid}
+        currentAthlete={currentAthlete}
+        hasOfficerProgram={hasOfficerProgram}
         workoutLogs={workoutLogs}
         activeProgramKey={activeProgramKey}
         activeCustomProgram={activeCustomProgram}
@@ -130,6 +139,8 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
         onAdaptCustomProgram={onAdaptCustomProgram}
         onOpenSingleDayWorkout={onOpenSingleDayWorkout}
         onOpenQuestionnaire={onOpenQuestionnaire}
+        onNavigateToFitnessTest={onNavigateToFitnessTest}
+        onNavigateToOfficerPortal={onNavigateToOfficerPortal}
         onOpenCoachBuilder={onOpenCoachBuilder}
         onDeleteCoachProgram={onDeleteCoachProgram}
         onClearCustomProgram={onClearCustomProgram}

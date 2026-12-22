@@ -304,6 +304,13 @@ export function subscribeToUserAthlete(
             subscription: data.subscription || undefined,
             trialActivation: data.trialActivation || undefined,
             trialState: data.trialState || undefined,
+            assignedTrackIds: Array.isArray(data.assignedTrackIds)
+              ? data.assignedTrackIds.filter((id: unknown): id is string => typeof id === 'string')
+              : [],
+            fitnessTestRecommendedTrackId:
+              typeof data.fitnessTestRecommendedTrackId === 'string' && data.fitnessTestRecommendedTrackId.trim()
+                ? data.fitnessTestRecommendedTrackId.trim()
+                : undefined,
           });
         } else {
           onAthlete(null);
@@ -367,11 +374,58 @@ export async function saveAthleteToFirestore(
     if (athlete.trialState) {
       cleanAthlete.trialState = athlete.trialState;
     }
+    if (Array.isArray(athlete.assignedTrackIds)) {
+      cleanAthlete.assignedTrackIds = athlete.assignedTrackIds.slice(0, 50);
+    }
+    if (athlete.fitnessTestRecommendedTrackId) {
+      cleanAthlete.fitnessTestRecommendedTrackId = athlete.fitnessTestRecommendedTrackId.slice(0, 100);
+    }
 
     const sanitizedAthlete = sanitizeForFirestore(cleanAthlete);
     await setDoc(doc(db, 'athletes', userId), sanitizedAthlete, { merge: true });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+/**
+ * Admin-only helper: Updates the list of assigned training track/program IDs for a target member.
+ * Includes required athlete fields so Firestore security rules (`isValidAthlete`) validate cleanly.
+ */
+export async function saveAthleteAssignedTracksToFirestore(
+  targetAthlete: AthleteProfile,
+  assignedTrackIds: string[]
+): Promise<void> {
+  if (!auth.currentUser) return;
+  const email = (auth.currentUser.email || '').trim().toLowerCase();
+  if (email !== 'risneraryan@gmail.com') {
+    throw new Error('Only the administrator can assign programs to members.');
+  }
+  const targetUserId = targetAthlete.id;
+  const path = `athletes/${targetUserId}`;
+  try {
+    const cleanIds = Array.from(
+      new Set(
+        assignedTrackIds
+          .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+          .map((id) => id.trim().slice(0, 100))
+      )
+    ).slice(0, 50);
+
+    const payload = sanitizeForFirestore({
+      id: targetUserId,
+      userId: targetUserId,
+      name: (targetAthlete.name || 'Service Member').slice(0, 100),
+      email: (targetAthlete.email || '').slice(0, 150),
+      experienceLevel: targetAthlete.experienceLevel || 'Intermediate',
+      primaryGoal: targetAthlete.primaryGoal || 'Hybrid Athlete',
+      assignedTrackIds: cleanIds,
+      updatedAt: new Date().toISOString(),
+    });
+    await setDoc(doc(db, 'athletes', targetUserId), payload, { merge: true });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+    throw error;
   }
 }
 
@@ -556,6 +610,13 @@ export function subscribeToAllAthletes(
             weightHistory: data.weightHistory || [],
             recoveryHistory: data.recoveryHistory || [],
             lastRecoveryCheckIn: data.lastRecoveryCheckIn,
+            assignedTrackIds: Array.isArray(data.assignedTrackIds)
+              ? data.assignedTrackIds.filter((id: unknown): id is string => typeof id === 'string')
+              : [],
+            fitnessTestRecommendedTrackId:
+              typeof data.fitnessTestRecommendedTrackId === 'string' && data.fitnessTestRecommendedTrackId.trim()
+                ? data.fitnessTestRecommendedTrackId.trim()
+                : undefined,
           });
         });
         onAthletes(list);
