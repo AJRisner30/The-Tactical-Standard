@@ -6,11 +6,10 @@ const JSON_HEADERS = {
 };
 
 function jsonResponse(statusCode, payload) {
-  return {
-    statusCode,
+  return new Response(JSON.stringify(payload), {
+    status: statusCode,
     headers: JSON_HEADERS,
-    body: JSON.stringify(payload),
-  };
+  });
 }
 
 function callWithTimeout(promise, ms = 20000) {
@@ -22,27 +21,27 @@ function callWithTimeout(promise, ms = 20000) {
   ]);
 }
 
-export const handler = async (event) => {
-  if (event.httpMethod === 'OPTIONS') {
-    return {
-      statusCode: 204,
+export default async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response(null, {
+      status: 204,
       headers: {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'POST, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type, Accept',
       },
-      body: '',
-    };
+    });
   }
 
-  if (event.httpMethod !== 'POST') {
+  if (req.method !== 'POST') {
     return jsonResponse(405, { error: 'Method not allowed. Use POST.' });
   }
 
   try {
     let body = {};
     try {
-      body = event.body ? JSON.parse(event.body) : {};
+      const rawBody = await req.text();
+      body = rawBody ? JSON.parse(rawBody) : {};
     } catch {
       return jsonResponse(400, { error: 'Invalid JSON request body.' });
     }
