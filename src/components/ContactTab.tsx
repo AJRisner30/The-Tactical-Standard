@@ -370,7 +370,7 @@ Sent via The Tactical Standard (Tactical Readiness for the Modern Warfighter)`;
                 'ISSA Certified Fitness & Tactical Conditioning Specialist',
                 'Body armor, combat kit & heavy ruck structural load adaptation',
                 'Sprint velocity, anaerobic power, and sustained combat work capacity',
-                'ACFT / PFT / CFT Military Physical Readiness preparation & benchmarks',
+                'AFT / PFT / CFT Military Physical Readiness preparation & benchmarks',
               ].map((point, idx) => (
                 <div key={idx} className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />

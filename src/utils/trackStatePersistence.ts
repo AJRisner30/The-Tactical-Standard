@@ -21,6 +21,93 @@ const LEGACY_ACTIVE_PROGRAM_STORAGE_KEY = 'tts_user_active_program_v1';
 const BENCHMARKS_STORAGE_KEY = 'tts_user_benchmarks_and_logs_v2';
 const LEGACY_BENCHMARKS_STORAGE_KEY = 'tts_user_benchmarks_and_logs_v1';
 
+export const PROGRAM_STATE_UPDATED_EVENT = 'tts:user-active-program-updated';
+
+export function makeDayCompletionKey(weekNumber: number, dayInWeek: number): string {
+  const safeWeek = Math.max(1, Math.round(weekNumber));
+  const safeDay = Math.max(1, Math.round(dayInWeek));
+  return `w${safeWeek}-d${safeDay}`;
+}
+
+export function makeFamilyDayCompletionKey(
+  familyId: string,
+  weekNumber: number,
+  dayNumber: number
+): string {
+  const safeFamily = String(familyId || 'program').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60);
+  const safeWeek = Math.max(1, Math.round(weekNumber));
+  const safeDay = Math.max(1, Math.round(dayNumber));
+  return `family:${safeFamily}:w${safeWeek}-d${safeDay}`;
+}
+
+export function sanitizeCompletedDayKeys(keys: unknown): string[] {
+  if (!Array.isArray(keys)) return [];
+  const unique = new Set<string>();
+  for (const item of keys) {
+    if (typeof item === 'string') {
+      const trimmed = item.trim().slice(0, 100);
+      if (trimmed.length > 0) {
+        unique.add(trimmed);
+      }
+    }
+    if (unique.size >= 400) break;
+  }
+  return Array.from(unique);
+}
+
+export type ParsedWorkoutCompletionTarget =
+  | {
+      kind: 'track';
+      trackId: TrackId;
+      weekNumber: number;
+      dayInWeek: number;
+      dayKey: string;
+    }
+  | {
+      kind: 'family';
+      familyId: string;
+      weekNumber: number;
+      dayInWeek: number;
+      dayKey: string;
+    };
+
+export function parseCompletedWorkoutProgramId(
+  programId?: string
+): ParsedWorkoutCompletionTarget | null {
+  if (!programId || typeof programId !== 'string') return null;
+  const trimmed = programId.trim();
+
+  const trackMatch = trimmed.match(/^(?:session|flex)-(.+)-w(\d+)-d(\d+)(?:-\d+)?$/);
+  if (trackMatch) {
+    const trackId = normalizeTrackId(trackMatch[1]);
+    const weekNumber = Math.max(1, parseInt(trackMatch[2], 10));
+    const dayInWeek = Math.max(1, parseInt(trackMatch[3], 10));
+    return {
+      kind: 'track',
+      trackId,
+      weekNumber,
+      dayInWeek,
+      dayKey: makeDayCompletionKey(weekNumber, dayInWeek),
+    };
+  }
+
+  const familyMatch = trimmed.match(/^family-(.+)-w(\d+)-d(\d+)$/);
+  if (familyMatch) {
+    const familyId = familyMatch[1];
+    const weekNumber = Math.max(1, parseInt(familyMatch[2], 10));
+    const dayInWeek = Math.max(1, parseInt(familyMatch[3], 10));
+    return {
+      kind: 'family',
+      familyId,
+      weekNumber,
+      dayInWeek,
+      dayKey: makeFamilyDayCompletionKey(familyId, weekNumber, dayInWeek),
+    };
+  }
+
+  return null;
+}
+
 export function getDefaultUserProgramState(userId: string, preferredTrackId?: TrackId): UserProgramState {
   return {
     user_id: userId,
@@ -29,6 +116,7 @@ export function getDefaultUserProgramState(userId: string, preferredTrackId?: Tr
     constraint_mode: 'full_duty',
     sequential_day_index: 1,
     completed_sessions_count: 0,
+    completed_day_keys: [],
     updated_at: new Date().toISOString(),
   };
 }
@@ -46,6 +134,7 @@ export function loadLocalUserProgramState(userId: string, fallbackTrackId?: Trac
           ...getDefaultUserProgramState(userId, fallbackTrackId),
           ...parsed,
           active_track_id: normalizeTrackId(parsed.active_track_id),
+          completed_day_keys: sanitizeCompletedDayKeys(parsed.completed_day_keys),
           user_id: userId,
         };
       }
@@ -54,11 +143,27 @@ export function loadLocalUserProgramState(userId: string, fallbackTrackId?: Trac
   return getDefaultUserProgramState(userId, fallbackTrackId);
 }
 
-export function saveLocalUserProgramState(state: UserProgramState): void {
+export function saveLocalUserProgramState(state: UserProgramState, broadcast = true): void {
   if (typeof window === 'undefined') return;
+  const normalizedState: UserProgramState = {
+    ...state,
+    completed_day_keys: sanitizeCompletedDayKeys(state.completed_day_keys),
+  };
   try {
-    localStorage.setItem(`${ACTIVE_PROGRAM_STORAGE_KEY}_${state.user_id}`, JSON.stringify(state));
+    localStorage.setItem(
+      `${ACTIVE_PROGRAM_STORAGE_KEY}_${normalizedState.user_id}`,
+      JSON.stringify(normalizedState)
+    );
   } catch {}
+  if (broadcast) {
+    try {
+      window.dispatchEvent(
+        new CustomEvent<UserProgramState>(PROGRAM_STATE_UPDATED_EVENT, {
+          detail: normalizedState,
+        })
+      );
+    } catch {}
+  }
 }
 
 export function loadLocalGlobalBenchmarks(userId: string): GlobalBenchmarkLog[] {
@@ -94,7 +199,14 @@ export function saveLocalGlobalBenchmarks(userId: string, benchmarks: GlobalBenc
  * Persists `user_active_program` to Firestore (decoupled from user performance history).
  */
 export async function saveUserActiveProgramToFirestore(state: UserProgramState): Promise<void> {
-  saveLocalUserProgramState(state);
+  const cleanCompletedKeys = sanitizeCompletedDayKeys(state.completed_day_keys);
+  const normalizedState: UserProgramState = {
+    ...state,
+    active_track_id: normalizeTrackId(state.active_track_id),
+    completed_day_keys: cleanCompletedKeys,
+    updated_at: state.updated_at || new Date().toISOString(),
+  };
+  saveLocalUserProgramState(normalizedState, true);
   if (!auth.currentUser || auth.currentUser.uid !== state.user_id) {
     return;
   }
@@ -108,13 +220,107 @@ export async function saveUserActiveProgramToFirestore(state: UserProgramState):
       constraint_mode: state.constraint_mode,
       sequential_day_index: Math.max(1, Math.min(3650, Math.round(state.sequential_day_index))),
       completed_sessions_count: Math.max(0, Math.min(10000, Math.round(state.completed_sessions_count || 0))),
+      completed_day_keys: cleanCompletedKeys,
       last_completed_date: state.last_completed_date || null,
-      updated_at: new Date().toISOString(),
+      updated_at: normalizedState.updated_at,
     });
     await setDoc(doc(db, 'user_active_program', state.user_id), payload, { merge: true });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
+}
+
+/**
+ * Marks a specific workout day as done on the user's active program state.
+ */
+export async function markWorkoutDayCompleted(
+  userId: string,
+  params: {
+    dayKey: string;
+    trackId?: TrackId;
+    weekNumber?: number;
+    dayInWeek?: number;
+    fallbackTrackId?: TrackId;
+  }
+): Promise<UserProgramState> {
+  const current = loadLocalUserProgramState(userId, params.fallbackTrackId);
+  if (
+    params.trackId &&
+    normalizeTrackId(params.trackId) !== normalizeTrackId(current.active_track_id)
+  ) {
+    return current;
+  }
+
+  const existingKeys = sanitizeCompletedDayKeys(current.completed_day_keys);
+  const alreadyCompleted = existingKeys.includes(params.dayKey);
+  const nextKeys = alreadyCompleted
+    ? existingKeys
+    : sanitizeCompletedDayKeys([...existingKeys, params.dayKey]);
+
+  let nextSeqDay = current.sequential_day_index;
+  if (params.weekNumber && params.dayInWeek) {
+    const completedSeq = (Math.max(1, params.weekNumber) - 1) * 7 + Math.max(1, params.dayInWeek);
+    if (completedSeq >= current.sequential_day_index) {
+      nextSeqDay = completedSeq + 1;
+    }
+  }
+
+  const nextState: UserProgramState = {
+    ...current,
+    user_id: userId,
+    sequential_day_index: nextSeqDay,
+    completed_sessions_count: alreadyCompleted
+      ? current.completed_sessions_count || 0
+      : (current.completed_sessions_count || 0) + 1,
+    completed_day_keys: nextKeys,
+    last_completed_date: new Date().toISOString().split('T')[0],
+    updated_at: new Date().toISOString(),
+  };
+
+  await saveUserActiveProgramToFirestore(nextState);
+  return nextState;
+}
+
+/**
+ * Switches the user's active program and clears (undoes) all completed workout marks.
+ */
+export async function switchProgramAndClearCompletedMarks(
+  userId: string,
+  nextTrackId: TrackId,
+  forceReset = false
+): Promise<UserProgramState> {
+  const normalizedTarget = normalizeTrackId(nextTrackId);
+  const current = loadLocalUserProgramState(userId, normalizedTarget);
+  const isChangingProgram = forceReset || current.active_track_id !== normalizedTarget;
+
+  const nextState: UserProgramState = {
+    ...current,
+    user_id: userId,
+    active_track_id: normalizedTarget,
+    sequential_day_index: isChangingProgram ? 1 : current.sequential_day_index,
+    completed_day_keys: isChangingProgram ? [] : sanitizeCompletedDayKeys(current.completed_day_keys),
+    updated_at: new Date().toISOString(),
+  };
+
+  await saveUserActiveProgramToFirestore(nextState);
+  return nextState;
+}
+
+/**
+ * Clears (undoes) all completed workout marks on the current active program
+ * (e.g. when switching the user's master training track or replacing a custom program).
+ */
+export async function resetCompletedMarksForCurrentProgram(userId: string): Promise<UserProgramState> {
+  const current = loadLocalUserProgramState(userId);
+  const nextState: UserProgramState = {
+    ...current,
+    user_id: userId,
+    sequential_day_index: 1,
+    completed_day_keys: [],
+    updated_at: new Date().toISOString(),
+  };
+  await saveUserActiveProgramToFirestore(nextState);
+  return nextState;
 }
 
 /**
@@ -144,10 +350,11 @@ export function subscribeToUserActiveProgram(
                 : 'full_duty',
             sequential_day_index: typeof data.sequential_day_index === 'number' ? data.sequential_day_index : 1,
             completed_sessions_count: typeof data.completed_sessions_count === 'number' ? data.completed_sessions_count : 0,
+            completed_day_keys: sanitizeCompletedDayKeys(data.completed_day_keys),
             last_completed_date: data.last_completed_date || undefined,
             updated_at: data.updated_at || new Date().toISOString(),
           };
-          saveLocalUserProgramState(hydrated);
+          saveLocalUserProgramState(hydrated, false);
           onState(hydrated);
         }
       },

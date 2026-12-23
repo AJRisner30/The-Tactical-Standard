@@ -3624,19 +3624,32 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                         : null;
 
                     const supersetPeak1RM =
-                      currentExercise.format === 'superset'
+                      currentExercise.format === 'superset' && currentExCompletedSets.length > 0
                         ? Math.max(
                             0,
-                            ...currentExercise.sets.flatMap((s) =>
+                            ...currentExCompletedSets.flatMap((s) =>
                               (s.supersetEntries || [])
-                                .filter((e) => !e.isBodyweight)
+                                .filter((e) => !e.isBodyweight && e.weightLbs > 0 && e.reps > 0)
                                 .map((entry) => calculate1RM(entry.weightLbs, entry.reps))
                             )
                           )
                         : 0;
 
-                    const showSuperset1RM = currentExercise.format === 'superset' && !currentExercise.isBodyweight && supersetPeak1RM > 0;
-                    const showStraight1RM = currentExercise.format !== 'superset' && !currentExercise.isTimed && !currentExercise.isBodyweight;
+                    const straightPeak1RM =
+                      currentExercise.format !== 'superset' &&
+                      !currentExercise.isTimed &&
+                      !currentExercise.isBodyweight &&
+                      currentExCompletedSets.length > 0
+                        ? Math.max(
+                            0,
+                            ...currentExCompletedSets
+                              .filter((s) => s.weightLbs > 0 && s.reps > 0)
+                              .map((s) => calculate1RM(s.weightLbs, s.reps))
+                          )
+                        : 0;
+
+                    const showSuperset1RM = supersetPeak1RM > 0;
+                    const showStraight1RM = straightPeak1RM > 0;
 
                     return (
                       <div className="text-xs text-zinc-400 flex flex-wrap items-center gap-2.5 font-mono tabular-nums">
@@ -3650,11 +3663,7 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                           <div className="flex items-center gap-1.5">
                             <span className="text-zinc-500">Peak 1RM:</span>
                             <span className="font-bold text-amber-400">
-                              {Math.max(
-                                0,
-                                ...currentExercise.sets.map((s) => calculate1RM(s.weightLbs, s.reps))
-                              )}{' '}
-                              lbs
+                              {straightPeak1RM} lbs
                             </span>
                           </div>
                         )}

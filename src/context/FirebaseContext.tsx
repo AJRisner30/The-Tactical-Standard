@@ -8,13 +8,13 @@ import {
   updatePassword,
   updateProfile,
   linkWithCredential,
+  reauthenticateWithCredential,
+  deleteUser,
   EmailAuthProvider,
   signOut, 
   testFirestoreConnection,
   getFallbackAuthUser,
   setFallbackAuthSession,
-  getStoredLocalAuthUsers,
-  upsertLocalUserCredentials
 } from '../firebase';
 
 export interface AuthErrorInfo {
@@ -36,8 +36,9 @@ interface FirebaseContextType {
   clearAuthError: () => void;
   signInWithEmail: (email: string, password: string) => Promise<User | null>;
   signUpWithEmail: (email: string, password: string, displayName?: string) => Promise<User | null>;
-  sendPasswordSetupEmail: (email: string, directNewPassword?: string) => Promise<User | null>;
-  setUserPassword: (newPassword: string) => Promise<void>;
+  sendPasswordSetupEmail: (email: string) => Promise<void>;
+  setUserPassword: (newPassword: string, currentPassword?: string) => Promise<void>;
+  deleteUserAccount: (currentPassword?: string) => Promise<void>;
   signOutUser: () => Promise<void>;
 }
 
@@ -63,17 +64,21 @@ export function parseAuthError(err: any): AuthErrorInfo {
   const isInvalidEmail = code === 'auth/invalid-email';
 
   if (isAccountExists) {
-    message = 'An account already exists with this email. Please sign in or use "Set Password" to update your password.';
+    message = 'An account already exists with this email. Please sign in or use "Reset Password" to receive a reset link by email.';
   } else if (isInvalidCredential) {
-    message = 'Incorrect password or account credentials. Use "Set Password" if you need to set or reset your password.';
+    message = 'Incorrect email or password. Use "Reset Password" if you need to reset your password via email.';
   } else if (isUserNotFound) {
     message = 'No account found with this email. If this is your first time, please create an account.';
   } else if (isWeakPassword) {
     message = 'Password must be at least 6 characters long.';
   } else if (isInvalidEmail) {
     message = 'Please enter a valid email address.';
+  } else if (code === 'auth/requires-recent-login') {
+    message = 'For your security, please enter your current password or sign in again to complete this action.';
   } else if (code === 'auth/too-many-requests') {
     message = 'Access temporarily restricted due to multiple failed login attempts. Please reset your password or wait a few minutes.';
+  } else if (isOperationNotAllowedError(err)) {
+    message = 'Email/password authentication is currently disabled on the Firebase project. Please contact risnerathletics@gmail.com.';
   }
 
   return {
@@ -96,8 +101,9 @@ const FirebaseContext = createContext<FirebaseContextType>({
   clearAuthError: () => {},
   signInWithEmail: async () => null,
   signUpWithEmail: async () => null,
-  sendPasswordSetupEmail: async () => null,
+  sendPasswordSetupEmail: async () => {},
   setUserPassword: async () => {},
+  deleteUserAccount: async () => {},
   signOutUser: async () => {},
 });
 
@@ -161,38 +167,18 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
   }, []);
 
-  // Sign In with Email & Password (with automatic fallback if Email/Password provider is disabled in Firebase Console)
+  // Sign In with Email & Password via Firebase Auth (no unverified local bypass)
   const handleSignInWithEmail = async (email: string, password: string): Promise<User | null> => {
     setIsAuthenticating(true);
     setAuthError(null);
     const cleanEmail = email.trim();
     try {
       const userCredential = await signInWithEmailAndPassword(auth, cleanEmail, password);
-      upsertLocalUserCredentials(cleanEmail, password, userCredential.user.displayName || undefined);
       setFallbackAuthSession(null);
       setUser(userCredential.user);
       setIsCloudConnected(true);
       return userCredential.user;
     } catch (err: any) {
-      if (isOperationNotAllowedError(err)) {
-        // Firebase Console has Email/Password provider disabled; authenticate seamlessly via verified local store
-        const existingUsers = getStoredLocalAuthUsers();
-        const existingRecord = existingUsers[cleanEmail.toLowerCase()];
-        if (existingRecord && existingRecord.password && existingRecord.password !== password) {
-          const invalidErr = {
-            code: 'auth/invalid-credential',
-            message: 'Incorrect password for this account. Please try again or use "Set Password" to reset it.',
-          };
-          setAuthError(parseAuthError(invalidErr));
-          throw invalidErr;
-        }
-        const record = upsertLocalUserCredentials(cleanEmail, password);
-        const fallbackUser = setFallbackAuthSession(record);
-        setUser(fallbackUser);
-        setAuthError(null);
-        return fallbackUser;
-      }
-
       console.warn('[Firebase] Email sign-in error:', err);
       const parsed = parseAuthError(err);
       setAuthError(parsed);
@@ -202,7 +188,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   };
 
-  // Sign Up / Create Account with Email & Password
+  // Sign Up / Create Account with Email & Password via Firebase Auth
   const handleSignUpWithEmail = async (
     email: string, 
     password: string, 
@@ -220,20 +206,11 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           console.warn('[Firebase] Profile display name set error:', profileErr);
         }
       }
-      upsertLocalUserCredentials(cleanEmail, password, displayName);
       setFallbackAuthSession(null);
       setUser(userCredential.user);
       setIsCloudConnected(true);
       return userCredential.user;
     } catch (err: any) {
-      if (isOperationNotAllowedError(err)) {
-        const record = upsertLocalUserCredentials(cleanEmail, password, displayName);
-        const fallbackUser = setFallbackAuthSession(record);
-        setUser(fallbackUser);
-        setAuthError(null);
-        return fallbackUser;
-      }
-
       console.warn('[Firebase] Email sign-up error:', err);
       const parsed = parseAuthError(err);
       setAuthError(parsed);
@@ -243,50 +220,24 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   };
 
-  // Send Password Setup / Reset Email OR Set Password Directly
-  const handleSendPasswordSetupEmail = async (email: string, directNewPassword?: string): Promise<User | null> => {
+  // Secure Password Reset: ALWAYS sends a Firebase Auth verified email reset link.
+  // Never allows direct unverified password overwrites or account takeover by email alone.
+  const handleSendPasswordSetupEmail = async (email: string): Promise<void> => {
     setIsAuthenticating(true);
     setAuthError(null);
     const cleanEmail = email.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      const invalidErr = { code: 'auth/invalid-email', message: 'Please enter a valid email address.' };
+      setAuthError(parseAuthError(invalidErr));
+      setIsAuthenticating(false);
+      throw invalidErr;
+    }
     try {
-      if (directNewPassword && directNewPassword.length >= 6) {
-        const record = upsertLocalUserCredentials(cleanEmail, directNewPassword);
-        try {
-          await createUserWithEmailAndPassword(auth, cleanEmail, directNewPassword);
-          if (auth.currentUser) {
-            setFallbackAuthSession(null);
-            setUser(auth.currentUser);
-            return auth.currentUser;
-          }
-        } catch (createErr: any) {
-          if (!isOperationNotAllowedError(createErr) && createErr?.code === 'auth/email-already-in-use') {
-            try {
-              const signedIn = await signInWithEmailAndPassword(auth, cleanEmail, directNewPassword);
-              setFallbackAuthSession(null);
-              setUser(signedIn.user);
-              return signedIn.user;
-            } catch {
-              await sendPasswordResetEmail(auth, cleanEmail);
-              return null;
-            }
-          }
-        }
-        const fallbackUser = setFallbackAuthSession(record);
-        setUser(fallbackUser);
-        return fallbackUser;
-      }
-
       await sendPasswordResetEmail(auth, cleanEmail);
-      return null;
     } catch (err: any) {
-      if (isOperationNotAllowedError(err)) {
-        const record = upsertLocalUserCredentials(cleanEmail, directNewPassword);
-        if (directNewPassword && directNewPassword.length >= 6) {
-          const fallbackUser = setFallbackAuthSession(record);
-          setUser(fallbackUser);
-          return fallbackUser;
-        }
-        return null;
+      // Do not leak whether an email address is registered (prevent account enumeration)
+      if (err?.code === 'auth/user-not-found') {
+        return;
       }
       console.warn('[Firebase] Password reset email error:', err);
       const parsed = parseAuthError(err);
@@ -297,38 +248,59 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   };
 
-  // Set / Update Password directly on current user
-  const handleSetUserPassword = async (newPassword: string): Promise<void> => {
-    const activeUser = auth.currentUser || user;
-    if (!activeUser) {
-      throw new Error('No user is currently authenticated.');
+  // Authenticated password change — requires current password verification when user has password auth
+  const handleSetUserPassword = async (newPassword: string, currentPassword?: string): Promise<void> => {
+    const activeUser = auth.currentUser;
+    if (!activeUser || !activeUser.email) {
+      const err = new Error('You must be signed in with a verified cloud account to change your password.');
+      setAuthError(parseAuthError(err));
+      throw err;
     }
     setIsAuthenticating(true);
     setAuthError(null);
     try {
-      if (activeUser.email) {
-        upsertLocalUserCredentials(activeUser.email, newPassword, activeUser.displayName || undefined);
-      }
-      if (auth.currentUser) {
-        try {
-          await updatePassword(auth.currentUser, newPassword);
-        } catch (err: any) {
-          if (isOperationNotAllowedError(err)) {
-            return;
-          }
-          if (auth.currentUser.email) {
-            const cred = EmailAuthProvider.credential(auth.currentUser.email, newPassword);
-            await linkWithCredential(auth.currentUser, cred);
-          } else {
-            throw err;
-          }
+      const hasPasswordProvider = activeUser.providerData?.some((p) => p.providerId === 'password');
+      if (hasPasswordProvider) {
+        if (!currentPassword) {
+          throw new Error('Please enter your current password to verify your identity.');
         }
+        const credential = EmailAuthProvider.credential(activeUser.email, currentPassword);
+        await reauthenticateWithCredential(activeUser, credential);
+        await updatePassword(activeUser, newPassword);
+      } else {
+        const credential = EmailAuthProvider.credential(activeUser.email, newPassword);
+        await linkWithCredential(activeUser, credential);
       }
     } catch (err: any) {
-      if (isOperationNotAllowedError(err)) {
-        return;
+      console.warn('[Firebase] Update user password error:', err);
+      const parsed = parseAuthError(err);
+      setAuthError(parsed);
+      throw err;
+    } finally {
+      setIsAuthenticating(false);
+    }
+  };
+
+  // Authenticated account deletion — re-authenticates with password if provided, then deletes Firebase Auth account
+  const handleDeleteUserAccount = async (currentPassword?: string): Promise<void> => {
+    const activeUser = auth.currentUser;
+    if (!activeUser) {
+      setFallbackAuthSession(null);
+      setUser(null);
+      return;
+    }
+    setIsAuthenticating(true);
+    setAuthError(null);
+    try {
+      if (currentPassword && activeUser.email) {
+        const credential = EmailAuthProvider.credential(activeUser.email, currentPassword);
+        await reauthenticateWithCredential(activeUser, credential);
       }
-      console.warn('[Firebase] Set user password error:', err);
+      await deleteUser(activeUser);
+      setFallbackAuthSession(null);
+      setUser(null);
+    } catch (err: any) {
+      console.warn('[Firebase] Delete user account error:', err);
       const parsed = parseAuthError(err);
       setAuthError(parsed);
       throw err;
@@ -366,6 +338,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         signUpWithEmail: handleSignUpWithEmail,
         sendPasswordSetupEmail: handleSendPasswordSetupEmail,
         setUserPassword: handleSetUserPassword,
+        deleteUserAccount: handleDeleteUserAccount,
         signOutUser: handleSignOut,
       }}
     >

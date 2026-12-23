@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   X, User, ShieldCheck, Dumbbell, Award, Plus, LogIn, 
   Check, ChevronRight, Lock, Mail, Activity, Download, ArrowRight,
   Trash2, AlertTriangle, Cloud, LogOut, CheckCircle2, RefreshCw, Copy, ExternalLink, KeyRound,
-  Compass
+  Compass, CreditCard, Calendar
 } from 'lucide-react';
 import { AthleteProfile, WorkoutSessionLog } from '../types';
 import { ReadinessScoreCard } from './ReadinessScoreCard';
@@ -19,12 +19,16 @@ import {
 } from '../utils/athleteAuth';
 import { 
   getStoredWorkoutLogs, 
+  getStoredPtTestLogs,
+  getStoredRuckLogs,
+  extractPersonalRecords,
   clearAllWorkoutLogs, 
   clearAthleteWorkoutLogs, 
   clearHybridStrengthLogs
 } from '../utils/storage';
 import { useFirebase } from '../context/FirebaseContext';
-import { saveAthleteToFirestore } from '../utils/firebaseSync';
+import { useUserTier } from '../hooks/useUserTier';
+import { saveAthleteToFirestore, deleteAllUserDataFromFirestore } from '../utils/firebaseSync';
 import { MasterProfileSelectors } from './MasterProfileSelectors';
 
 interface AthleteLoginModalProps {
@@ -33,6 +37,8 @@ interface AthleteLoginModalProps {
   onAthleteChanged: (athlete: AthleteProfile) => void;
   onOpenQuestionnaire?: () => void;
   onOpenGuidedTour?: () => void;
+  onOpenPricingModal?: () => void;
+  workoutLogs?: WorkoutSessionLog[];
 }
 
 export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
@@ -41,6 +47,8 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
   onAthleteChanged,
   onOpenQuestionnaire,
   onOpenGuidedTour,
+  onOpenPricingModal,
+  workoutLogs,
 }) => {
   const { 
     user, 
@@ -52,8 +60,20 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
     signUpWithEmail,
     sendPasswordSetupEmail,
     setUserPassword,
+    deleteUserAccount,
     signOutUser 
   } = useFirebase();
+  const {
+    tier,
+    status: subStatus,
+    trialEnd,
+    trialDaysRemaining,
+    isTrialActive,
+    isTrialExpired,
+    isActiveSubscriber,
+    isExempt,
+    cancelSubscription,
+  } = useUserTier();
   const isCoach = Boolean(
     user?.email && user.email.trim().toLowerCase() === 'risneraryan@gmail.com'
   );
@@ -67,8 +87,9 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
   const [cloudError, setCloudError] = useState<string | null>(null);
   const [cloudSuccessMsg, setCloudSuccessMsg] = useState<string | null>(null);
 
-  // Set/Update Password for authenticated user
+  // Set/Update Password for authenticated user (requires current password when password auth is enabled)
   const [showSetPasswordForm, setShowSetPasswordForm] = useState(false);
+  const [currentPasswordVal, setCurrentPasswordVal] = useState('');
   const [newPasswordVal, setNewPasswordVal] = useState('');
   const [newPasswordConfirm, setNewPasswordConfirm] = useState('');
   const [passwordMsg, setPasswordMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -78,7 +99,7 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
   const [currentAthlete, setCurrentAthleteState] = useState<AthleteProfile>(() => getCurrentAthlete());
   const [viewMode, setViewMode] = useState<'switch' | 'register' | 'login' | 'profile'>(() => isCoach ? 'switch' : 'profile');
 
-  // Registration Form State
+  // Edit Profile / Registration Form State
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPin, setRegPin] = useState('');
@@ -86,6 +107,19 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
   const [regLevel, setRegLevel] = useState<AthleteProfile['experienceLevel']>('Intermediate');
   const [regWeight, setRegWeight] = useState('185');
   const [formError, setFormError] = useState('');
+  const [profileSaveSuccess, setProfileSaveSuccess] = useState<string | null>(null);
+
+  // Subscription Cancel Confirmation State
+  const [confirmCancelSub, setConfirmCancelSub] = useState(false);
+  const [cancelSubMsg, setCancelSubMsg] = useState<string | null>(null);
+  const [isCancelingSub, setIsCancelingSub] = useState(false);
+
+  // Account Deletion State
+  const [showDeleteAccount, setShowDeleteAccount] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
   // Login Query State
   const [loginQuery, setLoginQuery] = useState('');
@@ -96,14 +130,39 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
   const [confirmClearAction, setConfirmClearAction] = useState<'none' | 'current' | 'all'>('none');
   const [clearSuccessMsg, setClearSuccessMsg] = useState<string | null>(null);
 
+  // Keep local state synchronized with active athlete whenever modal opens
+  useEffect(() => {
+    if (!isOpen) return;
+    const latest = getCurrentAthlete();
+    setCurrentAthleteState(latest);
+    setAthletes(getSelectableAthletes(isCoach));
+    setProfileSaveSuccess(null);
+    setFormError('');
+    setConfirmCancelSub(false);
+    setShowDeleteAccount(false);
+    setDeleteConfirmText('');
+    setDeletePassword('');
+    setDeleteError(null);
+    if (!isCoach) {
+      setRegName(latest.name || user?.displayName || '');
+      setRegEmail(latest.email || user?.email || '');
+      setRegGoal(latest.primaryGoal || 'Hybrid Athlete');
+      setRegLevel(latest.experienceLevel || 'Intermediate');
+      setRegWeight(String(latest.weightLbs || 185));
+    }
+  }, [isOpen, isCoach, user?.displayName, user?.email]);
+
   if (!isOpen) return null;
 
-  const allLogs: WorkoutSessionLog[] = getStoredWorkoutLogs();
-  const athleteLogs = allLogs.filter(
-    (l) => l.athleteId === currentAthlete.id || (!l.athleteId && (currentAthlete.id === 'athlete-default' || currentAthlete.id === 'athlete-aj-risner'))
-  );
+  const allLogs: WorkoutSessionLog[] = workoutLogs && workoutLogs.length > 0 ? workoutLogs : getStoredWorkoutLogs();
+  const athleteLogs = !isCoach
+    ? allLogs
+    : allLogs.filter(
+        (l) => l.athleteId === currentAthlete.id || (!l.athleteId && (currentAthlete.id === 'athlete-default' || currentAthlete.id === 'athlete-aj-risner'))
+      );
   const totalVolume = athleteLogs.reduce((acc, l) => acc + (l.totalVolumeLbs || 0), 0);
   const totalSessions = athleteLogs.length;
+  const personalRecords = extractPersonalRecords(athleteLogs);
 
   const handleExecuteAthleteClear = (scope: 'current' | 'all') => {
     if (scope === 'all') {
@@ -143,6 +202,7 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
   const handleRegister = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
+    setProfileSaveSuccess(null);
 
     if (!regName.trim()) {
       setFormError('Please enter your full name.');
@@ -150,6 +210,24 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
     }
     if (!regEmail.trim() || !regEmail.includes('@')) {
       setFormError('Please enter a valid email address.');
+      return;
+    }
+
+    // For signed-in standard users, "Edit Profile" updates their existing profile in place instead of creating a duplicate
+    if (!isCoach) {
+      const updatedProfile: AthleteProfile = {
+        ...currentAthlete,
+        name: regName.trim(),
+        email: regEmail.trim(),
+        experienceLevel: regLevel,
+        primaryGoal: regGoal,
+        weightLbs: parseFloat(regWeight) || currentAthlete.weightLbs || 185,
+      };
+      handleUpdateCurrentAthlete(updatedProfile);
+      setProfileSaveSuccess('Profile updated and synced to your account.');
+      setTimeout(() => {
+        setViewMode('profile');
+      }, 900);
       return;
     }
 
@@ -163,7 +241,7 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
         weightLbs: parseFloat(regWeight) || 180,
       });
 
-      setAthletes(getSelectableAthletes());
+      setAthletes(getSelectableAthletes(isCoach));
       setCurrentAthleteState(newAthlete);
       onAthleteChanged(newAthlete);
       onClose();
@@ -265,33 +343,39 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
       return;
     }
     try {
-      await sendPasswordSetupEmail(cloudEmail.trim(), cloudPassword.length >= 6 ? cloudPassword : undefined);
-      setCloudSuccessMsg(`Password updated / setup link processed for ${cloudEmail.trim()}!`);
+      await sendPasswordSetupEmail(cloudEmail.trim());
+      setCloudSuccessMsg(`If an account exists for ${cloudEmail.trim()}, a verified password reset link has been sent to your email.`);
     } catch (err: any) {
-      setCloudError(authError?.message || 'Could not process password setup.');
+      setCloudError(authError?.message || 'Could not send password reset email.');
     }
   };
 
   const handleUpdateUserPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setPasswordMsg(null);
+    const hasPasswordProvider = user?.providerData?.some((p) => p.providerId === 'password');
+    if (hasPasswordProvider && !currentPasswordVal) {
+      setPasswordMsg({ type: 'error', text: 'Please enter your current password to verify your identity.' });
+      return;
+    }
     if (newPasswordVal.length < 6) {
-      setPasswordMsg({ type: 'error', text: 'Password must be at least 6 characters long.' });
+      setPasswordMsg({ type: 'error', text: 'New password must be at least 6 characters long.' });
       return;
     }
     if (newPasswordVal !== newPasswordConfirm) {
-      setPasswordMsg({ type: 'error', text: 'Passwords do not match.' });
+      setPasswordMsg({ type: 'error', text: 'New passwords do not match.' });
       return;
     }
     setIsUpdatingPassword(true);
     try {
-      await setUserPassword(newPasswordVal);
-      setPasswordMsg({ type: 'success', text: 'Password set successfully! You can now log in using this password and your email.' });
+      await setUserPassword(newPasswordVal, currentPasswordVal || undefined);
+      setPasswordMsg({ type: 'success', text: 'Password updated successfully.' });
+      setCurrentPasswordVal('');
       setNewPasswordVal('');
       setNewPasswordConfirm('');
-      setTimeout(() => setShowSetPasswordForm(false), 3500);
+      setTimeout(() => setShowSetPasswordForm(false), 3000);
     } catch (err: any) {
-      setPasswordMsg({ type: 'error', text: err?.message || 'Failed to update password.' });
+      setPasswordMsg({ type: 'error', text: err?.message || 'Failed to update password. Verify your current password and try again.' });
     } finally {
       setIsUpdatingPassword(false);
     }
@@ -303,18 +387,81 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
     setShowSetPasswordForm(false);
   };
 
+  const handleCancelSubscriptionConfirm = async () => {
+    setIsCancelingSub(true);
+    setCancelSubMsg(null);
+    try {
+      await cancelSubscription();
+      setConfirmCancelSub(false);
+      setCancelSubMsg(
+        'Your in-app membership has been marked canceled. To stop recurring Square billing immediately, use the Manage Subscription link on your Square receipt email or email risnerathletics@gmail.com.'
+      );
+    } catch {
+      setCancelSubMsg('Could not update subscription status. Please email risnerathletics@gmail.com.');
+    } finally {
+      setIsCancelingSub(false);
+    }
+  };
+
+  const handleDeleteAccountConfirm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDeleteError(null);
+    if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') {
+      setDeleteError('Please type DELETE in all caps to confirm permanent account deletion.');
+      return;
+    }
+    if (isCoach) {
+      setDeleteError('The primary administrator account cannot be deleted from inside the app.');
+      return;
+    }
+    setIsDeletingAccount(true);
+    try {
+      const uid = user?.uid;
+      if (uid) {
+        await deleteAllUserDataFromFirestore(uid);
+      }
+      await deleteUserAccount(deletePassword || undefined);
+      try {
+        clearAthleteWorkoutLogs(currentAthlete.id);
+      } catch {}
+      onClose();
+    } catch (err: any) {
+      setDeleteError(
+        err?.code === 'auth/requires-recent-login'
+          ? 'Please enter your current password below to verify your identity before deleting your account.'
+          : err?.message || 'Could not delete account. Verify your current password and try again.'
+      );
+    } finally {
+      setIsDeletingAccount(false);
+    }
+  };
+
   const exportAthleteData = () => {
+    const ptTests = getStoredPtTestLogs();
+    const ruckLogs = getStoredRuckLogs();
     const data = {
-      athlete: currentAthlete,
-      sessions: athleteLogs,
-      exportedAt: new Date().toISOString(),
       platform: 'The Tactical Standard',
+      exportedAt: new Date().toISOString(),
+      accountEmail: user?.email || currentAthlete.email,
+      profile: currentAthlete,
+      summary: {
+        totalWorkouts: athleteLogs.length,
+        totalVolumeLbs: totalVolume,
+        personalRecordsCount: personalRecords.length,
+        ptTestsCount: ptTests.length,
+        ruckLogsCount: ruckLogs.length,
+      },
+      personalRecords,
+      workoutSessions: athleteLogs,
+      ptTestLogs: ptTests,
+      ruckLogs,
+      recoveryHistory: currentAthlete.recoveryHistory || [],
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `tactical_standard_${currentAthlete.name.toLowerCase().replace(/\s+/g, '_')}_logs.json`;
+    a.download = `tactical_standard_${currentAthlete.name.toLowerCase().replace(/\s+/g, '_')}_export.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -331,14 +478,18 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base sm:text-lg font-black text-white font-athletic tracking-wide">
-                  Service Member Profile &amp; Progress
+                  Account, Profile &amp; Membership
                 </h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35 uppercase tracking-wider">
-                  Live Sync
-                </span>
+                {user && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 uppercase tracking-wider">
+                    Synced
+                  </span>
+                )}
               </div>
               <p className="text-xs text-zinc-400">
-                Sign in to save workouts, auto-overload progression, and personal records.
+                {user
+                  ? `Signed in as ${user.email} · Manage profile, membership, and training data.`
+                  : 'Sign in to save workouts, auto-overload progression, and personal records.'}
               </p>
             </div>
           </div>
@@ -461,15 +612,15 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
               </div>
             </div>
 
-            {/* Set Password Form for Currently Logged-in User */}
+            {/* Change Password Form for Currently Logged-in User */}
             {user && showSetPasswordForm && (
               <form onSubmit={handleUpdateUserPassword} className="p-3 bg-[#090b0d] border border-amber-500/30 rounded-xl space-y-2.5 animate-in fade-in duration-150">
                 <div className="flex items-center gap-2 text-amber-300 font-bold text-xs">
                   <KeyRound className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Set / Update Account Password</span>
+                  <span>Change Account Password</span>
                 </div>
                 <p className="text-[11px] text-zinc-400">
-                  Update the password for your account (<strong className="text-white">{user.email}</strong>).
+                  Verify your current password before setting a new password for <strong className="text-white">{user.email}</strong>.
                 </p>
 
                 {passwordMsg && (
@@ -482,9 +633,22 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
                   </div>
                 )}
 
+                {user.providerData?.some((p) => p.providerId === 'password') && (
+                  <input
+                    type="password"
+                    required
+                    placeholder="Current password"
+                    value={currentPasswordVal}
+                    onChange={(e) => setCurrentPasswordVal(e.target.value)}
+                    className="w-full bg-[#090b0d] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none focus:border-amber-500"
+                  />
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     type="password"
+                    required
+                    minLength={6}
                     placeholder="New password (min 6 chars)"
                     value={newPasswordVal}
                     onChange={(e) => setNewPasswordVal(e.target.value)}
@@ -492,6 +656,8 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
                   />
                   <input
                     type="password"
+                    required
+                    minLength={6}
                     placeholder="Confirm new password"
                     value={newPasswordConfirm}
                     onChange={(e) => setNewPasswordConfirm(e.target.value)}
@@ -513,7 +679,7 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
                     className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-black text-xs font-black rounded-lg cursor-pointer disabled:opacity-50 flex items-center gap-1.5 whitespace-nowrap shrink-0"
                   >
                     {isUpdatingPassword ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-                    <span>Save Password</span>
+                    <span>Update Password</span>
                   </button>
                 </div>
               </form>
@@ -548,7 +714,7 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
                       cloudAuthMode === 'reset' ? 'bg-amber-500 text-black font-black' : 'text-zinc-400 hover:text-white'
                     }`}
                   >
-                    Set Password
+                    Reset Password
                   </button>
                 </div>
 
@@ -590,7 +756,7 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
                         onClick={() => setCloudAuthMode('reset')}
                         className="text-[11px] text-amber-400 hover:text-amber-300 underline font-semibold cursor-pointer"
                       >
-                        Set / Reset password &rarr;
+                        Forgot password? &rarr;
                       </button>
                       <button
                         type="submit"
@@ -645,12 +811,12 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
                 {cloudAuthMode === 'reset' && (
                   <form onSubmit={handleCloudPasswordReset} className="space-y-2.5">
                     <p className="text-[11px] text-zinc-400">
-                      Enter the email address you previously used with Google Sign-In or your account. We will send a link so you can set your password:
+                      Enter your account email and we will send a verified password reset link to your inbox.
                     </p>
                     <input
                       type="email"
                       required
-                      placeholder="Enter previous Google sign-in email"
+                      placeholder="Enter your account email"
                       value={cloudEmail}
                       onChange={(e) => setCloudEmail(e.target.value)}
                       className="w-full bg-[#090b0d] border border-zinc-700 rounded-lg px-3 py-2 text-white text-xs focus:outline-none focus:border-amber-500"
@@ -662,7 +828,7 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
                         className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-black text-xs font-black rounded-lg cursor-pointer disabled:opacity-50 flex items-center gap-1.5 whitespace-nowrap shrink-0"
                       >
                         {isAuthenticating ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
-                        <span>Send Password Setup Link</span>
+                        <span>Send Reset Email</span>
                       </button>
                     </div>
                   </form>
@@ -816,22 +982,31 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
             </div>
           )}
 
-          {/* VIEW: REGISTER NEW MEMBER */}
+          {/* VIEW: EDIT PROFILE (members) / CREATE MEMBER (admin) */}
           {viewMode === 'register' && (
             <form onSubmit={handleRegister} className="space-y-3.5">
               <div className="bg-[#090b0d] p-3.5 rounded-2xl border border-zinc-800">
                 <div className="flex items-center gap-2 text-amber-400 font-bold uppercase tracking-wider text-[11px] mb-1">
                   <User className="w-3.5 h-3.5" />
-                  Create Your Personal Warfighter Account
+                  {isCoach ? 'Create New Roster Profile' : 'Edit Your Athlete Profile'}
                 </div>
                 <p className="text-zinc-400 text-xs">
-                  Saves your complete lifting logs, running paces, and automatically calculates next week's progressive overload weights.
+                  {isCoach
+                    ? 'Create an additional roster profile for tracking or coaching.'
+                    : 'Update your display name, training goal, experience level, and bodyweight. Changes sync automatically to your account.'}
                 </p>
               </div>
 
               {formError && (
                 <div className="p-3 bg-red-950/40 border border-red-500/50 rounded-xl text-red-300 text-xs font-semibold">
                   {formError}
+                </div>
+              )}
+
+              {profileSaveSuccess && (
+                <div className="p-3 bg-emerald-950/40 border border-emerald-500/50 rounded-xl text-emerald-300 text-xs font-semibold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>{profileSaveSuccess}</span>
                 </div>
               )}
 
@@ -857,10 +1032,11 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
                   <input
                     type="email"
                     required
-                    placeholder="member@tacticalstandard.com"
+                    disabled={!isCoach && Boolean(user?.email)}
+                    placeholder="you@email.com"
                     value={regEmail}
                     onChange={(e) => setRegEmail(e.target.value)}
-                    className="w-full bg-[#090b0d] border border-zinc-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-amber-500"
+                    className="w-full bg-[#090b0d] border border-zinc-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-amber-500 disabled:opacity-60 disabled:cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -912,25 +1088,27 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
                 </div>
               </div>
 
-              <div>
-                <label className="block text-zinc-400 text-xs font-bold mb-1 uppercase tracking-wider flex items-center justify-between">
-                  <span>Quick Access PIN (Optional)</span>
-                  <span className="text-[10px] text-zinc-500">4 digits</span>
-                </label>
-                <input
-                  type="password"
-                  maxLength={4}
-                  placeholder="e.g. 1234"
-                  value={regPin}
-                  onChange={(e) => setRegPin(e.target.value)}
-                  className="w-full bg-[#090b0d] border border-zinc-700 rounded-xl px-3 py-2 text-white text-xs font-mono tracking-widest focus:outline-none focus:border-amber-500"
-                />
-              </div>
+              {isCoach && (
+                <div>
+                  <label className="block text-zinc-400 text-xs font-bold mb-1 uppercase tracking-wider flex items-center justify-between">
+                    <span>Quick Access PIN (Optional, Local Roster Only)</span>
+                    <span className="text-[10px] text-zinc-500">4 digits</span>
+                  </label>
+                  <input
+                    type="password"
+                    maxLength={4}
+                    placeholder="e.g. 1234"
+                    value={regPin}
+                    onChange={(e) => setRegPin(e.target.value)}
+                    className="w-full bg-[#090b0d] border border-zinc-700 rounded-xl px-3 py-2 text-white text-xs font-mono tracking-widest focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+              )}
 
               <div className="pt-2 flex items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setViewMode('switch')}
+                  onClick={() => setViewMode(isCoach ? 'switch' : 'profile')}
                   className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold rounded-xl text-xs transition-colors cursor-pointer"
                 >
                   Cancel
@@ -940,7 +1118,7 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
                   className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-black font-black rounded-xl text-xs shadow-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <Check className="w-4 h-4" />
-                  Save &amp; Activate Member
+                  {isCoach ? 'Save & Activate Member' : 'Save Profile Changes'}
                 </button>
               </div>
             </form>
@@ -1057,20 +1235,140 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
                 </div>
 
                 <div className="p-3 bg-[#0e1217] border border-zinc-800 rounded-xl">
-                  <div className="text-[10px] text-zinc-400 font-bold uppercase">Bodyweight</div>
-                  <div className="text-lg font-black text-white font-mono tabular-nums mt-0.5">
-                    {currentAthlete.weightLbs} <span className="text-xs">lbs</span>
+                  <div className="text-[10px] text-zinc-400 font-bold uppercase">Logged PRs</div>
+                  <div className="text-lg font-black text-emerald-400 font-mono tabular-nums mt-0.5">
+                    {personalRecords.length}
                   </div>
                 </div>
 
                 <div className="p-3 bg-[#0e1217] border border-zinc-800 rounded-xl">
-                  <div className="text-[10px] text-zinc-400 font-bold uppercase">Auto-Overload</div>
-                  <div className="text-xs font-black text-emerald-400 font-mono mt-1 flex items-center gap-1">
-                    <Check className="w-3.5 h-3.5" />
-                    Active
+                  <div className="text-[10px] text-zinc-400 font-bold uppercase">Bodyweight</div>
+                  <div className="text-lg font-black text-white font-mono tabular-nums mt-0.5">
+                    {currentAthlete.weightLbs || 185} <span className="text-xs">lbs</span>
                   </div>
                 </div>
               </div>
+
+              {/* MEMBERSHIP & BILLING MANAGEMENT (Square) */}
+              {user && (
+                <div className="p-4 bg-[#0e1217] border border-zinc-800 rounded-2xl space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-white">
+                      <CreditCard className="w-4 h-4 text-amber-400" />
+                      <span>Membership &amp; Billing</span>
+                    </div>
+                    <span className={`text-[10px] font-mono uppercase font-bold px-2 py-0.5 rounded-full border ${
+                      isExempt
+                        ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                        : isActiveSubscriber
+                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                        : isTrialActive
+                        ? 'bg-sky-500/15 text-sky-300 border-sky-500/40'
+                        : 'bg-red-500/15 text-red-300 border-red-500/40'
+                    }`}>
+                      {isExempt
+                        ? 'Owner / Admin Access'
+                        : isActiveSubscriber
+                        ? `${tier.toUpperCase()} · Active`
+                        : isTrialActive
+                        ? `14-Day Free Trial (${trialDaysRemaining}d left)`
+                        : subStatus === 'canceled'
+                        ? 'Canceled'
+                        : 'Trial Expired'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div className="p-2.5 rounded-xl bg-[#141a21] border border-zinc-800/80">
+                      <div className="text-[10px] text-zinc-500 uppercase font-bold">Current Plan</div>
+                      <div className="text-zinc-100 font-semibold mt-0.5">
+                        {isExempt
+                          ? 'Full Admin Access'
+                          : isActiveSubscriber
+                          ? tier === 'standard'
+                            ? 'Standard — $15/month'
+                            : tier === 'enterprise'
+                            ? 'Unit / Command Plan'
+                            : 'Pro — $30/month'
+                          : isTrialActive
+                          ? '14-Day Free Trial ($0 today)'
+                          : 'No Active Paid Plan'}
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 rounded-xl bg-[#141a21] border border-zinc-800/80">
+                      <div className="text-[10px] text-zinc-500 uppercase font-bold">Billing &amp; Renewal</div>
+                      <div className="text-zinc-100 font-semibold mt-0.5">
+                        {isExempt
+                          ? 'No recurring charge'
+                          : isActiveSubscriber
+                          ? 'Billed monthly via Square'
+                          : trialEnd
+                          ? `Trial ${isTrialExpired ? 'ended' : 'ends'} ${new Date(trialEnd).toLocaleDateString()} · No auto-charge`
+                          : 'No card on file'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {cancelSubMsg && (
+                    <div className="p-2.5 rounded-xl bg-amber-950/35 border border-amber-500/40 text-amber-200 text-[11px] leading-relaxed">
+                      {cancelSubMsg}
+                    </div>
+                  )}
+
+                  {!isExempt && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {onOpenPricingModal && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onOpenPricingModal();
+                          }}
+                          className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs transition cursor-pointer"
+                        >
+                          {isActiveSubscriber ? 'Switch Plan' : 'Choose Standard ($15) or Pro ($30)'}
+                        </button>
+                      )}
+
+                      {isActiveSubscriber && !confirmCancelSub && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmCancelSub(true)}
+                          className="px-3.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-red-950/50 text-zinc-300 hover:text-red-300 border border-zinc-700 hover:border-red-500/40 font-bold text-xs transition cursor-pointer"
+                        >
+                          Cancel Subscription
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {confirmCancelSub && (
+                    <div className="p-3 rounded-xl bg-red-950/30 border border-red-500/40 space-y-2 text-xs">
+                      <p className="text-red-200 leading-relaxed">
+                        Cancel your monthly membership? This updates your in-app status immediately. Because payments are processed via Square Hosted Checkout, please also click <strong>Manage Subscription</strong> in your Square receipt email (or email <a href="mailto:risnerathletics@gmail.com" className="underline text-amber-300">risnerathletics@gmail.com</a>) to ensure recurring Square billing stops.
+                      </p>
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmCancelSub(false)}
+                          className="px-3 py-1 rounded-lg bg-zinc-800 text-zinc-300 font-bold text-xs cursor-pointer"
+                        >
+                          Keep Plan
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isCancelingSub}
+                          onClick={handleCancelSubscriptionConfirm}
+                          className="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold text-xs cursor-pointer disabled:opacity-50"
+                        >
+                          {isCancelingSub ? 'Updating...' : 'Confirm Cancel'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Physical Ability Assessment & Recommended Track */}
               <div className="p-3.5 bg-[#0e1217] border border-zinc-800 rounded-2xl space-y-2">
@@ -1207,7 +1505,7 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
                   className="w-full sm:w-auto px-3.5 py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Download className="w-3.5 h-3.5 text-zinc-400" />
-                  Export Member Logbook (JSON)
+                  Export All Account Data (JSON)
                 </button>
 
                 {isCoach ? (
@@ -1228,6 +1526,80 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
                   </button>
                 )}
               </div>
+
+              {/* Account Deletion (Non-Admin Members) */}
+              {user && !isCoach && (
+                <div className="p-3.5 bg-[#0e1217] border border-red-900/40 rounded-2xl space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-xs font-bold text-red-300">
+                      <AlertTriangle className="w-3.5 h-3.5 text-red-400" />
+                      <span>Delete Account</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowDeleteAccount(!showDeleteAccount);
+                        setDeleteError(null);
+                      }}
+                      className="text-[11px] font-bold text-red-400 hover:text-red-300 underline cursor-pointer"
+                    >
+                      {showDeleteAccount ? 'Hide' : 'Request Permanent Deletion'}
+                    </button>
+                  </div>
+
+                  {showDeleteAccount && (
+                    <form onSubmit={handleDeleteAccountConfirm} className="space-y-2.5 pt-1">
+                      <p className="text-[11px] text-zinc-400 leading-relaxed">
+                        This permanently deletes your account, workout logs, PR history, PT test records, and ruck logs. Export your JSON data above first if you want a copy. If you have an active Square subscription, cancel it in your Square receipt email first.
+                      </p>
+
+                      {deleteError && (
+                        <div className="p-2.5 rounded-lg bg-red-950/60 border border-red-500/50 text-red-200 text-[11px]">
+                          {deleteError}
+                        </div>
+                      )}
+
+                      <input
+                        type="password"
+                        placeholder="Current password (required for security verification)"
+                        value={deletePassword}
+                        onChange={(e) => setDeletePassword(e.target.value)}
+                        className="w-full bg-[#090b0d] border border-zinc-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-red-500"
+                      />
+
+                      <input
+                        type="text"
+                        placeholder='Type DELETE to confirm'
+                        value={deleteConfirmText}
+                        onChange={(e) => setDeleteConfirmText(e.target.value)}
+                        className="w-full bg-[#090b0d] border border-zinc-700 rounded-xl px-3 py-2 text-white text-xs font-mono focus:outline-none focus:border-red-500"
+                      />
+
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowDeleteAccount(false);
+                            setDeleteConfirmText('');
+                            setDeletePassword('');
+                            setDeleteError(null);
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-zinc-800 text-zinc-300 text-xs font-bold cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={isDeletingAccount || deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
+                          className="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white text-xs font-black cursor-pointer"
+                        >
+                          {isDeletingAccount ? 'Deleting Account...' : 'Permanently Delete Account'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>

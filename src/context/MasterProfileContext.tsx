@@ -9,6 +9,7 @@ import {
   MilitaryBranch,
   Track,
 } from '../types/programFamilies';
+import { resetCompletedMarksForCurrentProgram } from '../utils/trackStatePersistence';
 
 const STORAGE_KEY_PREFIX = 'tts_master_user_profile_v1';
 
@@ -174,6 +175,7 @@ export const MasterProfileProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const updateProfile = useCallback(
     async (patch: Partial<MasterUserProfile>) => {
+      const prevTrack = profileRef.current.track;
       const next = sanitizeMasterProfile({
         ...profileRef.current,
         ...patch,
@@ -181,6 +183,9 @@ export const MasterProfileProvider: React.FC<{ children: React.ReactNode }> = ({
       });
       setProfile(next);
       saveLocalMasterProfile(next, uid);
+      if (patch.track && next.track !== prevTrack) {
+        resetCompletedMarksForCurrentProgram(uid || 'local-operator').catch(() => {});
+      }
       if (uid) {
         await persistToFirestore(next, uid);
       }

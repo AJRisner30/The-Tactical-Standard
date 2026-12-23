@@ -577,7 +577,7 @@ function buildLawEnforcement52Track(): TrainingTrack | null {
         isRestDay: isRest,
         warmup: isRest
           ? 'Rest & Shift Recovery: Focus on 7–9 hours of dark, cool sleep and meal prep for upcoming shifts.'
-          : 'Mandatory 10-Minute DIME Warm-Up (9 Moves): 1. Bodyweight Squats (10 reps), 2. Squat Jumps (8 reps), 3. Forward Lunges (8 reps / leg), 4. Side Plank (20 sec / side), 5. Push-Ups (10 reps), 6. Single-Leg Reach (6 reps / leg), 7. Side Hop to Balance (6 hops / side), 8. Ice Skaters (Lateral) (8 / side), 9. "L" Hops (Forward/Side) (5 hops / leg).',
+          : 'Recommended 10-Minute DIME Warm-Up (9 Moves): 1. Bodyweight Squats (10 reps), 2. Squat Jumps (8 reps), 3. Forward Lunges (8 reps / leg), 4. Side Plank (20 sec / side), 5. Push-Ups (10 reps), 6. Single-Leg Reach (6 reps / leg), 7. Side Hop to Balance (6 hops / side), 8. Ice Skaters (Lateral) (8 / side), 9. "L" Hops (Forward/Side) (5 hops / leg).',
         exercises: isRest
           ? []
           : d.exercises.map((ex) => ({
@@ -788,7 +788,7 @@ export function buildAllProgramTracks(
           cp.description
         )
           ? cp.description
-          : 'Published directly by Coach Aryan Risner.'),
+          : 'Published directly by Coach AJ Risner.'),
       frequencyLabel:
         cp.programKind === 'single_workout'
           ? 'Single Session'

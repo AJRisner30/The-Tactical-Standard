@@ -384,7 +384,7 @@ export const TacticalCoachChatbox: React.FC<TacticalCoachChatboxProps> = ({ cont
     : 'Personalized Coaching · Ask Any Question';
 
   return (
-    <div className="fixed bottom-20 sm:bottom-5 right-4 sm:right-6 z-40 flex flex-col items-end">
+    <div className="fixed bottom-24 md:bottom-5 right-4 sm:right-6 z-40 flex flex-col items-end">
       {/* Expanded Multi-Turn Coaching Chat Window */}
       {isOpen && (
         <div

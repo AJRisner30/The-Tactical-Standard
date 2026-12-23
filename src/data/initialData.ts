@@ -1054,7 +1054,7 @@ export const INITIAL_PROGRAMS: WorkoutProgram[] = [
             targetReps: '8-10',
             targetRpe: 8,
             restPeriodSeconds: 120,
-            notes: 'Direct ACFT carryover and high-output lower-body force. Double Progression: +10 lbs lower at top reps w/ 1-2 RIR.',
+            notes: 'Direct AFT carryover and high-output lower-body force. Double Progression: +10 lbs lower at top reps w/ 1-2 RIR.',
             progression_rules: { metric: 'weight_lbs', trigger: 'complete_max_reps', increment_value: 10, action: '+10 lbs lower next week' }
           },
           {
@@ -1417,7 +1417,7 @@ export const INITIAL_PROGRAMS: WorkoutProgram[] = [
 export const INITIAL_WARMUPS: WarmUpRoutine[] = [
   {
     id: 'warmup-dime-mandatory',
-    title: 'Mandatory 10-Minute DIME Warm-Up (Recommended for All Programs)',
+    title: 'Recommended 10-Minute DIME Warm-Up (All Programs)',
     category: 'Full Body / CNS',
     durationMinutes: 10,
     description:

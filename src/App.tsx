@@ -80,13 +80,17 @@ import {
 } from './utils/firebaseSync';
 import {
   loadLocalUserProgramState,
-  saveUserActiveProgramToFirestore
+  markWorkoutDayCompleted,
+  parseCompletedWorkoutProgramId,
+  switchProgramAndClearCompletedMarks,
 } from './utils/trackStatePersistence';
 import { normalizeTrackId } from './data/programTrackAdapter';
 import { useMasterProfile } from './context/MasterProfileContext';
 import { useTrackConfig } from './hooks/useTrackConfig';
 import { MasterProfileOnboardingModal } from './components/MasterProfileOnboardingModal';
 import { MilitaryFitnessTestCalculator } from './components/MilitaryFitnessTestCalculator';
+import { LandingPage } from './components/LandingPage';
+import { LegalModal, LegalDocTab } from './components/LegalModal';
 
 export default function App() {
   const { user, loading } = useFirebase();
@@ -111,6 +115,8 @@ export default function App() {
   const [isAndroidModalOpen, setIsAndroidModalOpen] = useState<boolean>(false);
   const [isSquareSuccessModalOpen, setIsSquareSuccessModalOpen] = useState<boolean>(false);
   const [isCodeModalOpen, setIsCodeModalOpen] = useState<boolean>(false);
+  const [authModalMode, setAuthModalMode] = useState<'signup' | 'signin' | 'reset' | null>(null);
+  const [legalModalTab, setLegalModalTab] = useState<LegalDocTab | null>(null);
   const [shareableWorkout, setShareableWorkout] = useState<ShareableWorkout | null>(null);
   const [confirmedSquareTier, setConfirmedSquareTier] = useState<'standard' | 'pro' | 'enterprise'>('pro');
   const [squareSubRecord, setSquareSubRecord] = useState<SubscriptionRecord | null>(null);
@@ -243,11 +249,22 @@ export default function App() {
     isPricingModalOpen || 
     isAndroidModalOpen ||
     isSquareSuccessModalOpen ||
-    isCodeModalOpen;
+    isCodeModalOpen ||
+    legalModalTab !== null;
+
+  const dismissGuidedTour = () => {
+    try {
+      localStorage.setItem('patrol_ready_tour_completed_v1', 'true');
+      localStorage.removeItem('patrol_ready_show_tour');
+    } catch {}
+    setIsGuidedTourOpen(false);
+  };
 
   const handleCloseTopModal = () => {
     if (activeLiveProgram !== null) {
       setActiveLiveProgram(null);
+    } else if (legalModalTab !== null) {
+      setLegalModalTab(null);
     } else if (isDailyReadinessOpen) {
       markDailyReadinessCompletedToday(currentAthlete, user?.uid, user?.email);
       setIsDailyReadinessOpen(false);
@@ -255,7 +272,7 @@ export default function App() {
       setIsCoachBuilderOpen(false);
       setEditingCoachProgram(null);
     } else if (isGuidedTourOpen) {
-      setIsGuidedTourOpen(false);
+      dismissGuidedTour();
     } else if (isSingleDayModalOpen) {
       setIsSingleDayModalOpen(false);
     } else if (isAIGeneratorOpen) {
@@ -575,7 +592,7 @@ export default function App() {
       ...newLog,
       isCoachLog: isCoachUser,
       userEmail: isCoachUser ? 'risneraryan@gmail.com' : (user?.email || undefined),
-      athleteName: isCoachUser ? 'Aryan "AJ" Risner' : (currentAthlete?.name || 'Tactical Warfighter'),
+      athleteName: isCoachUser ? 'Coach AJ Risner' : (currentAthlete?.name || 'Tactical Warfighter'),
     };
 
     setLogs((prev) => [stampedLog, ...prev]);
@@ -587,6 +604,32 @@ export default function App() {
 
     if (openShareAfterSave) {
       setShareableWorkout(workoutLogToShareable(stampedLog, stampedLog.athleteName));
+    }
+
+    // Automatically mark this program workout day as Done when completed (skip if ended early)
+    if (!stampedLog.workoutTitle.includes('(Ended Early)')) {
+      const effectiveUserId = user?.uid || 'local-operator';
+      const parsedTarget = parseCompletedWorkoutProgramId(stampedLog.programId);
+      if (parsedTarget?.kind === 'track') {
+        markWorkoutDayCompleted(effectiveUserId, {
+          dayKey: parsedTarget.dayKey,
+          trackId: parsedTarget.trackId,
+          weekNumber: parsedTarget.weekNumber,
+          dayInWeek: parsedTarget.dayInWeek,
+          fallbackTrackId:
+            activeProgramKey !== 'custom_ai' ? normalizeTrackId(activeProgramKey) : 'custom_ai',
+        }).catch((err) => {
+          console.warn('[Firebase] Background workout completion mark note:', err);
+        });
+      } else if (parsedTarget?.kind === 'family') {
+        markWorkoutDayCompleted(effectiveUserId, {
+          dayKey: parsedTarget.dayKey,
+          fallbackTrackId:
+            activeProgramKey !== 'custom_ai' ? normalizeTrackId(activeProgramKey) : 'custom_ai',
+        }).catch((err) => {
+          console.warn('[Firebase] Background family workout completion mark note:', err);
+        });
+      }
     }
 
     if (user) {
@@ -620,15 +663,7 @@ export default function App() {
         return nextAthlete;
       });
 
-      const currentTrackState = loadLocalUserProgramState(effectiveUserId, normalizedTrack);
-      const isSwitchingTrack = currentTrackState.active_track_id !== normalizedTrack;
-      saveUserActiveProgramToFirestore({
-        ...currentTrackState,
-        user_id: effectiveUserId,
-        active_track_id: normalizedTrack,
-        sequential_day_index: isSwitchingTrack ? 1 : currentTrackState.sequential_day_index,
-        updated_at: new Date().toISOString(),
-      }).catch((err) => {
+      switchProgramAndClearCompletedMarks(effectiveUserId, normalizedTrack).catch((err) => {
         console.warn('[Firebase] Background active program sync note:', err);
       });
     } else {
@@ -715,14 +750,31 @@ export default function App() {
     return <LoadingSplash />;
   }
 
-  // 2. Strict Authentication Gate: Direct all visitors to the Activate Free Trial & Sign Up screen
+  // 2. Public Logged-Out Homepage + Auth/Pricing/Legal Modals
   if (!user) {
     return (
       <>
-        <SignInGate 
+        <LandingPage
+          onOpenAuthModal={(mode) => setAuthModalMode(mode)}
           onOpenPricingModal={() => setIsPricingModalOpen(true)}
           onOpenCodeModal={() => setIsCodeModalOpen(true)}
+          onOpenLegalModal={(tab) => setLegalModalTab(tab)}
         />
+        {authModalMode !== null && (
+          <SignInGate
+            compactModal
+            initialMode={authModalMode}
+            onCloseModal={() => setAuthModalMode(null)}
+            onOpenPricingModal={() => {
+              setAuthModalMode(null);
+              setIsPricingModalOpen(true);
+            }}
+            onOpenCodeModal={() => {
+              setAuthModalMode(null);
+              setIsCodeModalOpen(true);
+            }}
+          />
+        )}
         <PricingTiersModal
           isOpen={isPricingModalOpen}
           onClose={() => setIsPricingModalOpen(false)}
@@ -732,6 +784,11 @@ export default function App() {
           isOpen={isCodeModalOpen}
           onClose={() => setIsCodeModalOpen(false)}
           onCodeActivated={() => setIsCodeModalOpen(false)}
+        />
+        <LegalModal
+          isOpen={legalModalTab !== null}
+          initialTab={legalModalTab || 'privacy'}
+          onClose={() => setLegalModalTab(null)}
         />
       </>
     );
@@ -971,7 +1028,7 @@ export default function App() {
                       <span className="text-xs font-mono bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded font-black tabular-nums">$30/mo</span>
                     </div>
                     <h4 className="text-base font-black text-white font-athletic uppercase">Full Auto-Overload Engine</h4>
-                    <p className="text-xs text-zinc-400 mt-1">Complete 52-week military periodization, automated double progression (+2.5 to +10 lbs), Universal Military PT (ACFT/PFT/CFT), and readiness telemetry.</p>
+                    <p className="text-xs text-zinc-400 mt-1">Complete 52-week military periodization, automated double progression (+2.5 to +10 lbs), Universal Military PT (AFT/PFT/CFT), and readiness tracking.</p>
                   </div>
                   <button
                     type="button"
@@ -991,7 +1048,7 @@ export default function App() {
                       <span className="text-xs font-mono bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded font-bold tabular-nums">$15/mo</span>
                     </div>
                     <h4 className="text-base font-black text-white font-athletic uppercase">Core Workout Logging</h4>
-                    <p className="text-xs text-zinc-400 mt-1">Access all military training protocols and core workout logs without automated telemetry.</p>
+                    <p className="text-xs text-zinc-400 mt-1">Access assigned tactical training protocols, off-program split library, PT calculators, and core workout logs.</p>
                   </div>
                   <button
                     type="button"
@@ -1067,7 +1124,7 @@ export default function App() {
               </h2>
 
               <p className="text-xs sm:text-sm text-zinc-300 max-w-xl mx-auto mt-2 leading-relaxed">
-                Welcome to The Tactical Standard. Access to all military training protocols, the Universal Military PT (ACFT/PFT/CFT) 8-week protocol, automated progressive overload engine, and combat readiness scoring requires activating your 14-day risk-free trial or selecting a membership plan.
+                Welcome to The Tactical Standard. Access to assigned military training protocols, the Universal Military PT (AFT/PFT/CFT) 8-week protocol, automated progressive overload engine, and combat readiness scoring requires activating your 14-day risk-free trial or selecting a membership plan.
               </p>
 
               {/* Primary 1-Click Action Card */}
@@ -1152,6 +1209,12 @@ export default function App() {
                   clearActiveCustomAIProgram();
                   setActiveCustomAIProgram(null);
                   const fallback = currentAthlete.questionnaire?.recommendedProgramKey || 'apex_protocol';
+                  const effectiveUserId = user?.uid || 'local-operator';
+                  switchProgramAndClearCompletedMarks(
+                    effectiveUserId,
+                    normalizeTrackId(fallback),
+                    true
+                  ).catch(() => {});
                   setActiveProgramKey(fallback);
                   saveActiveProgramKey(fallback);
                 }}
@@ -1168,6 +1231,7 @@ export default function App() {
                 hasOfficerProgram={hasOfficerProgram}
                 onNavigateToFitnessTest={() => setActiveTab('calculator')}
                 onNavigateToOfficerPortal={() => setActiveTab('officer_portal')}
+                onOpenDailyReadiness={() => setIsDailyReadinessOpen(true)}
               />
             )}
 
@@ -1254,8 +1318,10 @@ export default function App() {
           setCurrentAthlete(athlete);
           setLogs(getStoredWorkoutLogs());
         }}
+        workoutLogs={logs}
         onOpenQuestionnaire={() => setIsQuestionnaireOpen(true)}
         onOpenGuidedTour={() => setIsGuidedTourOpen(true)}
+        onOpenPricingModal={() => setIsPricingModalOpen(true)}
       />
 
       {/* Physical Ability & Program Matcher Modal */}
@@ -1329,6 +1395,22 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-3 flex-wrap justify-center">
+            <button
+              type="button"
+              onClick={() => setLegalModalTab('privacy')}
+              className="hover:text-white transition-colors cursor-pointer"
+            >
+              Privacy Policy
+            </button>
+            <span aria-hidden="true" className="text-slate-700">·</span>
+            <button
+              type="button"
+              onClick={() => setLegalModalTab('terms')}
+              className="hover:text-white transition-colors cursor-pointer"
+            >
+              Terms of Service
+            </button>
+            <span aria-hidden="true" className="text-slate-700">·</span>
             <a
               href="mailto:risnerathletics@gmail.com"
               className="hover:text-white transition-colors"
@@ -1361,6 +1443,13 @@ export default function App() {
         </div>
       </footer>
 
+      {/* Privacy Policy & Terms of Service Modal */}
+      <LegalModal
+        isOpen={legalModalTab !== null}
+        initialTab={legalModalTab || 'privacy'}
+        onClose={() => setLegalModalTab(null)}
+      />
+
       {/* Real-time Network Offline Detection Status */}
       <OfflineIndicator />
 
@@ -1389,10 +1478,12 @@ export default function App() {
           setAdapterCustomProgram(null);
         }}
         onActivateProgram={(program) => {
+          const effectiveUserId = user?.uid || 'local-operator';
           saveActiveCustomAIProgram(program);
           setActiveCustomAIProgram(program);
           setActiveProgramKey('custom_ai');
           saveActiveProgramKey('custom_ai');
+          switchProgramAndClearCompletedMarks(effectiveUserId, 'custom_ai', true).catch(() => {});
           setActiveTab('workouts');
           if (user) {
             saveCustomProgramToFirestore(program, user.uid).catch((err) => {
@@ -1401,10 +1492,12 @@ export default function App() {
           }
         }}
         onStartWorkout={(program) => {
+          const effectiveUserId = user?.uid || 'local-operator';
           saveActiveCustomAIProgram(program);
           setActiveCustomAIProgram(program);
           setActiveProgramKey('custom_ai');
           saveActiveProgramKey('custom_ai');
+          switchProgramAndClearCompletedMarks(effectiveUserId, 'custom_ai', true).catch(() => {});
           setActiveTab('workouts');
           if (user) {
             saveCustomProgramToFirestore(program, user.uid).catch((err) => {
@@ -1467,7 +1560,7 @@ export default function App() {
       {/* Guided App Tour & Feature Showcase Modal (Onboarding & Promotional Demo) */}
       <GuidedTourModal
         isOpen={isGuidedTourOpen}
-        onClose={() => setIsGuidedTourOpen(false)}
+        onClose={dismissGuidedTour}
         onNavigateTab={(tab) => {
           setActiveTab(tab);
           if (tab !== 'warmups') setTargetWarmupId(null);

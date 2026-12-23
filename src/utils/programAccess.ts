@@ -46,7 +46,7 @@ export const ASSIGNABLE_BUILTIN_PROGRAMS: AssignableProgramOption[] = [
     id: 'universal_pat',
     title: 'Universal Military PT (8-Week)',
     trackGroup: 'Military',
-    subtitle: 'ACFT / PFT / CFT broad readiness protocol',
+    subtitle: 'AFT / PFT / CFT broad readiness protocol',
   },
   {
     id: 'military_prep',

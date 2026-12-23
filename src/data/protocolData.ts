@@ -38,7 +38,7 @@ export const PROTOCOL_DATA: Record<string, ProtocolPhase> = {
       {
         day: 'Day 1',
         focus: "Lower Strength + Base",
-        warmup: "Mandatory 10-Minute DIME Warm-Up (Recommended): 1) Bodyweight Squats (10), 2) Squat Jumps (8), 3) Forward Lunges (8/leg), 4) Side Plank (20s/side), 5) Push-Ups (10), 6) Single-Leg Reach (6/leg), 7) Side Hop to Balance (6/side), 8) Ice Skaters (8/side), 9) 'L' Hops (5/leg).",
+        warmup: "Recommended 10-Minute DIME Warm-Up: 1) Bodyweight Squats (10), 2) Squat Jumps (8), 3) Forward Lunges (8/leg), 4) Side Plank (20s/side), 5) Push-Ups (10), 6) Single-Leg Reach (6/leg), 7) Side Hop to Balance (6/side), 8) Ice Skaters (8/side), 9) 'L' Hops (5/leg).",
         strength: [
           "Barbell Back Squat (4x8) [Overload: +10 lbs on 8 reps]",
           "RDLs (3x10) [Overload: +10 lbs on 10 reps]",
@@ -51,7 +51,7 @@ export const PROTOCOL_DATA: Record<string, ProtocolPhase> = {
       {
         day: 'Day 2',
         focus: "Upper Hypertrophy",
-        warmup: "Mandatory 10-Minute DIME Warm-Up (Recommended) + band pull-aparts and thoracic rotations.",
+        warmup: "Recommended 10-Minute DIME Warm-Up + band pull-aparts and thoracic rotations.",
         strength: [
           "Barbell Bench (4x8) [Overload: +5 lbs on 8 reps]",
           "Weighted Pull-Ups (4x6-8) [Overload: +2.5-5 lbs on 8 reps]",
@@ -64,7 +64,7 @@ export const PROTOCOL_DATA: Record<string, ProtocolPhase> = {
       {
         day: 'Day 3',
         focus: "Interval Speed Work",
-        warmup: "Mandatory 10-Minute DIME Warm-Up (Recommended) + 3 short progressive strides.",
+        warmup: "Recommended 10-Minute DIME Warm-Up + 3 short progressive strides.",
         strength: [
           "Planks (3x60s) [Overload: +15s per set]",
           "Russian Twists (3x20)",
@@ -77,7 +77,7 @@ export const PROTOCOL_DATA: Record<string, ProtocolPhase> = {
       {
         day: 'Day 4',
         focus: "Full Body + Tempo",
-        warmup: "Mandatory 10-Minute DIME Warm-Up (Recommended) + light kettlebell swings and hip openers.",
+        warmup: "Recommended 10-Minute DIME Warm-Up + light kettlebell swings and hip openers.",
         strength: [
           "Deadlift (4x5 Heavy) [Overload: +10 lbs on 5 reps]",
           "Push Press (4x6) [Overload: +5 lbs on 6 reps]",
@@ -99,7 +99,7 @@ export const PROTOCOL_DATA: Record<string, ProtocolPhase> = {
       {
         day: 'Day 6',
         focus: "Long Endurance",
-        warmup: "Mandatory 10-Minute DIME Warm-Up (Recommended) + calf and hip flexor activation.",
+        warmup: "Recommended 10-Minute DIME Warm-Up + calf and hip flexor activation.",
         strength: ["Pre-hab exercises (glute bridges, clamshells)."],
         run: "Long Run (6-10 Miles)",
         pace: "6-10 Miles in Zone 2 / RPE 3-4. Time on feet is the goal.",
@@ -126,7 +126,7 @@ export const PROTOCOL_DATA: Record<string, ProtocolPhase> = {
       {
         day: 'Day 1',
         focus: "Lower Power + Recovery",
-        warmup: "Mandatory 10-Minute DIME Warm-Up (Recommended) + empty bar warm-up sets.",
+        warmup: "Recommended 10-Minute DIME Warm-Up + empty bar warm-up sets.",
         strength: [
           "Back Squat (5x5) [Overload: +10 lbs on 5 reps]",
           "Front Squat (3x8) [Overload: +5-10 lbs on 8 reps]",
@@ -139,7 +139,7 @@ export const PROTOCOL_DATA: Record<string, ProtocolPhase> = {
       {
         day: 'Day 2',
         focus: "Upper Body Strength",
-        warmup: "Mandatory 10-Minute DIME Warm-Up (Recommended) + band dislocates and scapular pull-ups.",
+        warmup: "Recommended 10-Minute DIME Warm-Up + band dislocates and scapular pull-ups.",
         strength: [
           "Incline Bench (4x6) [Overload: +5 lbs on 6 reps]",
           "Bent Over Row (4x6) [Overload: +5 lbs on 6 reps]",
@@ -152,7 +152,7 @@ export const PROTOCOL_DATA: Record<string, ProtocolPhase> = {
       {
         day: 'Day 3',
         focus: "Threshold Intervals",
-        warmup: "Mandatory 10-Minute DIME Warm-Up (Recommended) + 3-4 tempo buildups.",
+        warmup: "Recommended 10-Minute DIME Warm-Up + 3-4 tempo buildups.",
         strength: [
           "Hanging Leg Raises (3x12)",
           "Ab Wheel Rollouts (3x10) [Overload: +2 reps/set]"
@@ -164,7 +164,7 @@ export const PROTOCOL_DATA: Record<string, ProtocolPhase> = {
       {
         day: 'Day 4',
         focus: "Full Body Volume",
-        warmup: "Mandatory 10-Minute DIME Warm-Up (Recommended) + bird-dogs and kettlebell halos.",
+        warmup: "Recommended 10-Minute DIME Warm-Up + bird-dogs and kettlebell halos.",
         strength: [
           "Deadlift (4x4) [Overload: +10 lbs on 4 reps]",
           "DB Bench Press (3x10) [Overload: +5 lbs on 10 reps]",
@@ -186,7 +186,7 @@ export const PROTOCOL_DATA: Record<string, ProtocolPhase> = {
       {
         day: 'Day 6',
         focus: "Long Endurance",
-        warmup: "Mandatory 10-Minute DIME Warm-Up (Recommended) + ankle circles and dynamic stretching.",
+        warmup: "Recommended 10-Minute DIME Warm-Up + ankle circles and dynamic stretching.",
         strength: ["None."],
         run: "Long Run (8-14 Miles)",
         pace: "Zone 2. Add 2-3 surges in final miles.",
@@ -213,7 +213,7 @@ export const PROTOCOL_DATA: Record<string, ProtocolPhase> = {
       {
         day: 'Day 1',
         focus: "Lower Max Strength",
-        warmup: "Mandatory 10-Minute DIME Warm-Up (Recommended) + CNS Prep box jumps (3x3).",
+        warmup: "Recommended 10-Minute DIME Warm-Up + CNS Prep box jumps (3x3).",
         strength: [
           "Back Squat (3x3 Heavy) [Overload: +10 lbs on 3 reps]",
           "Speed Deadlifts (3x3) [Overload: Max bar speed]",
@@ -226,7 +226,7 @@ export const PROTOCOL_DATA: Record<string, ProtocolPhase> = {
       {
         day: 'Day 2',
         focus: "Upper Max Strength",
-        warmup: "Mandatory 10-Minute DIME Warm-Up (Recommended) + rotator cuff warm-up.",
+        warmup: "Recommended 10-Minute DIME Warm-Up + rotator cuff warm-up.",
         strength: [
           "Bench Press (3x3) [Overload: +5 lbs on 3 reps]",
           "Weighted Pull-Ups (3x4) [Overload: +5 lbs on 4 reps]",
@@ -239,7 +239,7 @@ export const PROTOCOL_DATA: Record<string, ProtocolPhase> = {
       {
         day: 'Day 3',
         focus: "Speed Endurance",
-        warmup: "Mandatory 10-Minute DIME Warm-Up (Recommended) + 3x50m progressive sprints.",
+        warmup: "Recommended 10-Minute DIME Warm-Up + 3x50m progressive sprints.",
         strength: [
           "Weighted Planks (3x45s) [Overload: +5-10 lbs plate]",
           "Cable Woodchoppers (3x12/side)"
@@ -251,7 +251,7 @@ export const PROTOCOL_DATA: Record<string, ProtocolPhase> = {
       {
         day: 'Day 4',
         focus: "Race Pace Sim",
-        warmup: "Mandatory 10-Minute DIME Warm-Up (Recommended) + dial into race pace for 1 min.",
+        warmup: "Recommended 10-Minute DIME Warm-Up + dial into race pace for 1 min.",
         strength: [
           "Trap Bar Deadlift (3x5) [Overload: +10 lbs on 5 reps]",
           "DB Overhead Press (3x8) [Overload: +5 lbs on 8 reps]"
@@ -272,7 +272,7 @@ export const PROTOCOL_DATA: Record<string, ProtocolPhase> = {
       {
         day: 'Day 6',
         focus: "Long Endurance (Taper)",
-        warmup: "Mandatory 10-Minute DIME Warm-Up (Recommended) + light walk and mental visualization.",
+        warmup: "Recommended 10-Minute DIME Warm-Up + light walk and mental visualization.",
         strength: ["None."],
         run: "Long Run (10-15+ Miles)",
         pace: "Zone 2. (Reduce mileage by 50% in Week 12).",
@@ -695,7 +695,7 @@ export function parseExerciseString(exerciseStr: string): ParsedExercise {
 // A Year-Long Guide to Building Strength, Endurance, Power & Injury Resilience
 // ---------------------------------------------------------------------------
 export const DIME_WARMUP_TEXT =
-  'Mandatory 10-Minute DIME Warm-Up (Do Before Every Workout): 1) Bodyweight Squats (10 reps), 2) Squat Jumps (8 reps), 3) Forward Lunges (8 reps/leg), 4) Side Plank (20 sec/side), 5) Push-Ups (10 reps), 6) Single-Leg Reach (6 reps/leg), 7) Side Hop to Balance (6 hops/side), 8) Ice Skaters Lateral (8/side), 9) "L" Hops Forward/Side (5 hops/leg). Cool-Down (5–10 Mins): Light walking + 20–30s static stretches for calves, hamstrings, hips, and chest.';
+  'Recommended 10-Minute DIME Warm-Up (Optional Skip Available): 1) Bodyweight Squats (10 reps), 2) Squat Jumps (8 reps), 3) Forward Lunges (8 reps/leg), 4) Side Plank (20 sec/side), 5) Push-Ups (10 reps), 6) Single-Leg Reach (6 reps/leg), 7) Side Hop to Balance (6 hops/side), 8) Ice Skaters Lateral (8/side), 9) "L" Hops Forward/Side (5 hops/leg). Cool-Down (5–10 Mins): Light walking + 20–30s static stretches for calves, hamstrings, hips, and chest.';
 
 export const APEX_PROTOCOL_PHASES: Record<string, ProtocolPhase> = {
   apex_phase1: {
@@ -1271,7 +1271,7 @@ function buildTacticalBodybuildingPhase(phaseNum: 1 | 2 | 3): ProtocolPhase {
         focus: 'Lower Body — Quad Drive & Ruck Stability',
         warmup: TACTICAL_BB_DIME_WARMUP_TEXT,
         strength: [
-          `Trap Bar Deadlift (4x${mainReps}) [Overload: Double progression (+10 lbs lower at top reps, 1-2 RIR) - Effort: RPE 8 - Rest: ${compoundRest}s - Direct ACFT carryover and high-output lower-body force]`,
+          `Trap Bar Deadlift (4x${mainReps}) [Overload: Double progression (+10 lbs lower at top reps, 1-2 RIR) - Effort: RPE 8 - Rest: ${compoundRest}s - Direct AFT carryover and high-output lower-body force]`,
           `Rear-Foot Elevated Split Squats (Dumbbells) (3x${lowerAccSingleReps}) [Overload: +5-10 lbs DBs when hitting top reps - Effort: RPE 8 - Rest: ${accessoryRest}s - Bulletproofs knees and hips for uneven terrain under a ruck]`,
           `Front Squat or Hack Squat (3x${upperAccReps}) [Overload: +10 lbs at crisp eccentric control - Effort: RPE 8 - Rest: ${accessoryRest}s - Anterior core bracing and quad hypertrophy without spinal shear]`,
           `Seated-to-Box Jump (from 90-degree bench) (4x4) [Overload: Step down and fully reset each rep - Effort: Explosive Power (RPE 8.5) - Rest: 90s - Eliminates stretch reflex; trains explosive get-up from cover (All Phases)]`,
@@ -2507,7 +2507,7 @@ export function getExpressDbWeekData(weekNumber: number): ProtocolPhase {
 // ============================================================================
 
 const MILITARY_PREP_DIME_WARMUP =
-  'Mandatory 10-Minute DIME Warm-Up (Optional Skip Available): 1) Bodyweight Squats (10), 2) Squat Jumps (8), 3) Forward Lunges (8/leg), 4) Side Plank (20s/side), 5) Push-Ups (10), 6) Single-Leg Reach (6/leg), 7) Side Hop to Balance (6/side), 8) Ice Skaters (8/side), 9) "L" Hops (5/leg).';
+  'Recommended 10-Minute DIME Warm-Up (Optional Skip Available): 1) Bodyweight Squats (10), 2) Squat Jumps (8), 3) Forward Lunges (8/leg), 4) Side Plank (20s/side), 5) Push-Ups (10), 6) Single-Leg Reach (6/leg), 7) Side Hop to Balance (6/side), 8) Ice Skaters (8/side), 9) "L" Hops (5/leg).';
 
 export function getMilitaryPrepWeekData(weekNumber: number): ProtocolPhase {
   const week = Math.max(1, Math.min(8, weekNumber));

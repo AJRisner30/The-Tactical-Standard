@@ -150,19 +150,27 @@ export const PricingTiersModal: React.FC<PricingTiersModalProps> = ({
                 <h2 className="text-base sm:text-lg font-black uppercase tracking-wider text-white font-athletic">
                   Membership Plans &amp; 14-Day Free Trial
                 </h2>
-                <span className="text-[11px] font-mono font-bold text-amber-400 uppercase tabular-nums">
-                  {tier} Tier
-                </span>
-                <span className="text-zinc-600" aria-hidden="true">·</span>
-                <span className={`text-[11px] font-mono font-bold uppercase tabular-nums ${
-                  isActiveSubscriber
-                    ? 'text-emerald-400'
-                    : isTrialActive
-                    ? 'text-amber-300'
-                    : 'text-red-400'
-                }`}>
-                  {isActiveSubscriber ? 'Active Subscriber' : isTrialActive ? `Trial (${trialDaysRemaining}d left)` : 'Trial Expired'}
-                </span>
+                {user ? (
+                  <>
+                    <span className="text-[11px] font-mono font-bold text-amber-400 uppercase tabular-nums">
+                      {tier} Tier
+                    </span>
+                    <span className="text-zinc-600" aria-hidden="true">·</span>
+                    <span className={`text-[11px] font-mono font-bold uppercase tabular-nums ${
+                      isActiveSubscriber
+                        ? 'text-emerald-400'
+                        : isTrialActive
+                        ? 'text-amber-300'
+                        : 'text-red-400'
+                    }`}>
+                      {isActiveSubscriber ? 'Active Subscriber' : isTrialActive ? `Trial (${trialDaysRemaining}d left)` : 'Trial Expired'}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-[11px] font-mono font-bold uppercase text-emerald-400">
+                    14-Day Free Trial Available · $0 Today
+                  </span>
+                )}
 
                 {isAdmin ? (
                   <span className={`text-[10px] font-mono uppercase font-bold ${
@@ -475,11 +483,11 @@ export const PricingTiersModal: React.FC<PricingTiersModalProps> = ({
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>Centralized ACFT / PFT Readiness Analytics</span>
+                    <span>Centralized AFT / PFT Readiness Analytics</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>Direct Unit Coaching Access</span>
+                    <span>Custom Unit Onboarding &amp; Command Setup</span>
                   </li>
                 </ul>
               </div>
@@ -490,7 +498,7 @@ export const PricingTiersModal: React.FC<PricingTiersModalProps> = ({
                   className="w-full py-2.5 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-amber-300 hover:text-amber-200 text-xs font-bold rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <Mail className="w-3.5 h-3.5" />
-                  <span>Contact Coach Aryan Directly</span>
+                  <span>Contact Coach AJ Directly</span>
                 </a>
               </div>
             </div>
@@ -519,7 +527,7 @@ export const PricingTiersModal: React.FC<PricingTiersModalProps> = ({
                 type="text"
                 value={trialCodeInput}
                 onChange={(e) => setTrialCodeInput(e.target.value.toUpperCase())}
-                placeholder="E.G. PATROLREADY, DUTY30"
+                placeholder="Enter your unit or promo code"
                 className="flex-1 bg-[#141a21] border border-zinc-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-600 focus:outline-none font-mono font-bold tracking-wider"
               />
               <button
@@ -552,23 +560,10 @@ export const PricingTiersModal: React.FC<PricingTiersModalProps> = ({
               </div>
             )}
 
-            {/* Quick Presets - Admin Only */}
+            {/* Admin Code Management Hint */}
             {isAdmin && (
               <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono text-zinc-400">
-                <span>Popular Codes:</span>
-                {['PATROLREADY', 'DUTY30', 'ACADEMY2026', 'SWATPRO'].map((code) => (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => {
-                      setTrialCodeInput(code);
-                      setTrialCodeFeedback(null);
-                    }}
-                    className="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-amber-300 border border-zinc-700 text-[10px] cursor-pointer"
-                  >
-                    {code}
-                  </button>
-                ))}
+                <span>Admin: Create, track, or revoke promo/unit codes in Admin Portal → Trial Codes.</span>
               </div>
             )}
           </div>

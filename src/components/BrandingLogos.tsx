@@ -219,7 +219,7 @@ export const IssaCertifiedBadge: React.FC<{ compact?: boolean }> = ({ compact = 
                   </div>
                   <div className="flex items-center gap-1.5 bg-[#090b0d] p-2 rounded-lg border border-zinc-800">
                     <ShieldCheck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>ACFT / PFT / CFT Readiness</span>
+                    <span>AFT / PFT / CFT Readiness</span>
                   </div>
                 </div>
               </div>

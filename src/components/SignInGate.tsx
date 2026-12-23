@@ -14,13 +14,19 @@ import { saveAthleteToFirestore } from '../utils/firebaseSync';
 interface SignInGateProps {
   onOpenPricingModal?: () => void;
   onOpenCodeModal?: () => void;
+  initialMode?: 'signin' | 'signup' | 'reset';
+  compactModal?: boolean;
+  onCloseModal?: () => void;
 }
 
-type AuthMode = 'signin' | 'signup' | 'set_password';
+type AuthMode = 'signin' | 'signup' | 'reset';
 
 export const SignInGate: React.FC<SignInGateProps> = ({
   onOpenPricingModal,
   onOpenCodeModal,
+  initialMode = 'signin',
+  compactModal = false,
+  onCloseModal,
 }) => {
   const {
     signInWithEmail,
@@ -31,7 +37,7 @@ export const SignInGate: React.FC<SignInGateProps> = ({
     clearAuthError
   } = useFirebase();
 
-  const [mode, setMode] = useState<AuthMode>('signin');
+  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [resetSuccessEmail, setResetSuccessEmail] = useState<string | null>(null);
@@ -135,6 +141,7 @@ export const SignInGate: React.FC<SignInGateProps> = ({
     if (e) e.preventDefault();
     clearAuthError();
     setLocalError(null);
+    setResetSuccessEmail(null);
 
     const cleanEmail = email.trim();
     if (!cleanEmail || !cleanEmail.includes('@')) {
@@ -142,18 +149,9 @@ export const SignInGate: React.FC<SignInGateProps> = ({
       return;
     }
 
-    if (password && password.length > 0 && password.length < 6) {
-      setLocalError('New password must be at least 6 characters long.');
-      return;
-    }
-
     try {
-      await sendPasswordSetupEmail(cleanEmail, password.length >= 6 ? password : undefined);
-      if (password.length >= 6) {
-        syncAthleteAfterAuth(cleanEmail);
-      } else {
-        setResetSuccessEmail(cleanEmail);
-      }
+      await sendPasswordSetupEmail(cleanEmail);
+      setResetSuccessEmail(cleanEmail);
     } catch {
       // Handled by context
     }
@@ -171,7 +169,8 @@ export const SignInGate: React.FC<SignInGateProps> = ({
         }}
       />
 
-      {/* Top Banner & Brand Rail */}
+      {/* Top Banner & Brand Rail (hidden in compactModal mode) */}
+      {!compactModal && (
       <header className="relative z-10 border-b border-amber-500/25 bg-[#0e1217]/95 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <TacticalStandardCompanyEmblem size="sm" />
@@ -182,9 +181,6 @@ export const SignInGate: React.FC<SignInGateProps> = ({
               </span>
               <span className="font-athletic font-black text-sm sm:text-base tracking-wider text-amber-400 uppercase whitespace-nowrap">
                 Standard
-              </span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/35 font-mono">
-                MILITARY v2.6
               </span>
             </div>
             <span className="text-[11px] text-amber-300/90 font-bold block tracking-wider uppercase font-athletic">
@@ -201,10 +197,12 @@ export const SignInGate: React.FC<SignInGateProps> = ({
           </div>
         </div>
       </header>
+      )}
 
       {/* Main Authentication Card */}
-      <main className="relative z-10 max-w-4xl w-full mx-auto px-4 py-8 sm:py-12 my-auto flex flex-col items-center">
+      <main className={`relative z-10 w-full mx-auto flex flex-col items-center ${compactModal ? 'p-0 max-w-lg' : 'max-w-4xl px-4 py-8 sm:py-12 my-auto'}`}>
         {/* Emblem Hero Badge */}
+        {!compactModal && (
         <div className="flex flex-col items-center text-center mb-6 sm:mb-8">
           <div className="relative mb-3">
             <div className="p-1.5 bg-gradient-to-b from-amber-500/25 via-zinc-800 to-zinc-950 rounded-2xl shadow-2xl border border-amber-500/35">
@@ -214,28 +212,39 @@ export const SignInGate: React.FC<SignInGateProps> = ({
 
           <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500/10 border border-amber-500/35 rounded-full text-[11px] font-bold text-amber-300 uppercase tracking-widest font-mono mb-2">
             <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
-            <span>14-Day Risk-Free Trial · $0 Today · No Commitment</span>
+            <span>14-Day Free Trial · $0 Today · No Card Required</span>
           </div>
 
           <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-white font-athletic">
             {mode === 'signin' && 'Sign In to The Tactical Standard'}
-            {mode === 'signup' && 'Activate 14-Day Free Trial & Sign Up'}
-            {mode === 'set_password' && 'Set / Reset Account Password'}
+            {mode === 'signup' && 'Start Your 14-Day Free Trial'}
+            {mode === 'reset' && 'Reset Your Password'}
           </h1>
 
           <p className="mt-2 text-xs sm:text-base text-zinc-300 max-w-xl leading-relaxed">
-            {mode === 'signin' && 'Welcome back, Service Member. Enter your email and password to access your military training protocols, progressive overload logs, and readiness scores.'}
-            {mode === 'signup' && 'Sign up to start your 14-day free trial. Instant access to the 52-Week Military Combat Fitness Program, 12-Week Tactical Bodybuilding, 12-Week Hybrid Protocol, Universal Military PT (ACFT/PFT/CFT), and the Adaptive Program Engine.'}
-            {mode === 'set_password' && 'Set a new password directly for your account.'}
+            {mode === 'signin' && 'Welcome back. Enter your email and password to access your training tracks, workout logs, and readiness tools.'}
+            {mode === 'signup' && 'Create your account to start your 14-day free trial. Full access to structured military, law enforcement, and hybrid strength programs, AFT/PFT/CFT scoring, and ruck pacing.'}
+            {mode === 'reset' && 'Enter your account email and we will send a verified password reset link to your inbox.'}
           </p>
         </div>
+        )}
 
         {/* Primary Action Box */}
         <div className="w-full max-w-lg bg-[#0e1217]/95 border border-amber-500/35 hover:border-amber-400/55 rounded-3xl p-6 sm:p-8 shadow-2xl backdrop-blur-xl relative transition-all">
+          {compactModal && onCloseModal && (
+            <button
+              type="button"
+              onClick={onCloseModal}
+              aria-label="Close sign in dialog"
+              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white flex items-center justify-center transition cursor-pointer"
+            >
+              ×
+            </button>
+          )}
           <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-500 text-black px-3.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider font-athletic shadow-md whitespace-nowrap">
-            {mode === 'signin' && 'Service Member Sign-In'}
-            {mode === 'signup' && '14-Day Free Trial Gateway'}
-            {mode === 'set_password' && 'Account Password Setup'}
+            {mode === 'signin' && 'Member Sign-In'}
+            {mode === 'signup' && '14-Day Free Trial'}
+            {mode === 'reset' && 'Verified Password Reset'}
           </div>
 
           {/* Mode Switcher Tabs */}
@@ -246,6 +255,7 @@ export const SignInGate: React.FC<SignInGateProps> = ({
                 setMode('signin');
                 clearAuthError();
                 setLocalError(null);
+                setResetSuccessEmail(null);
               }}
               className={`py-2 px-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                 mode === 'signin'
@@ -263,6 +273,7 @@ export const SignInGate: React.FC<SignInGateProps> = ({
                 setMode('signup');
                 clearAuthError();
                 setLocalError(null);
+                setResetSuccessEmail(null);
               }}
               className={`py-2 px-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                 mode === 'signup'
@@ -277,18 +288,19 @@ export const SignInGate: React.FC<SignInGateProps> = ({
             <button
               type="button"
               onClick={() => {
-                setMode('set_password');
+                setMode('reset');
                 clearAuthError();
                 setLocalError(null);
+                setResetSuccessEmail(null);
               }}
               className={`py-2 px-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                mode === 'set_password'
+                mode === 'reset'
                   ? 'bg-amber-500 text-black shadow-md font-black'
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
               <KeyRound className="w-3.5 h-3.5" />
-              <span>Set Password</span>
+              <span>Reset Password</span>
             </button>
           </div>
 
@@ -298,24 +310,24 @@ export const SignInGate: React.FC<SignInGateProps> = ({
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[11px] font-mono font-black uppercase text-amber-400 flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
-                  Full Pro Access Included
+                  14-Day Full Access Trial
                 </span>
                 <span className="text-xs font-mono font-black text-black bg-amber-500 px-2 py-0.5 rounded">
-                  $0 / 14 Days
+                  $0 Today · No Card
                 </span>
               </div>
               <div className="space-y-1.5 text-xs text-zinc-300">
                 <div className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>52-Week Military Program, Tactical Bodybuilding, Hybrid &amp; ACFT/PFT</span>
+                  <span>Structured Military, Law Enforcement &amp; Hybrid Programs + AFT/PFT/CFT Scorers</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Automated Double Progression (+2.5 to +10 lbs)</span>
+                  <span>Automated Double Progression (+2.5 to +10 lbs) &amp; Ruck Pacer</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Adaptive Injury &amp; Equipment Program Engine</span>
+                  <span>No automatic charge when your trial ends — choose Standard or Pro only if you want to continue</span>
                 </div>
               </div>
             </div>
@@ -343,17 +355,17 @@ export const SignInGate: React.FC<SignInGateProps> = ({
                   {authError.isAccountExists && (
                     <div className="mt-2 pt-2 border-t border-red-800/60 flex items-center justify-between gap-2">
                       <span className="text-[11px] text-amber-300">
-                        Previously signed in with Google? Set a password for this email now:
+                        Need to reset your password via email?
                       </span>
                       <button
                         type="button"
                         onClick={() => {
-                          setMode('set_password');
+                          setMode('reset');
                           clearAuthError();
                         }}
                         className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-black font-black rounded-lg text-[11px] cursor-pointer shrink-0 shadow"
                       >
-                        Set Password
+                        Reset Password
                       </button>
                     </div>
                   )}
@@ -363,12 +375,12 @@ export const SignInGate: React.FC<SignInGateProps> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          setMode('set_password');
+                          setMode('reset');
                           clearAuthError();
                         }}
                         className="text-[11px] text-amber-400 hover:text-amber-300 underline font-semibold cursor-pointer"
                       >
-                        Need to set or reset your password? Click here &rarr;
+                        Forgot your password? Send a reset link &rarr;
                       </button>
                     </div>
                   )}
@@ -382,11 +394,10 @@ export const SignInGate: React.FC<SignInGateProps> = ({
             <div className="mb-5 p-4 bg-emerald-950/50 border border-emerald-500/60 rounded-2xl text-left animate-in fade-in duration-150 space-y-2">
               <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs sm:text-sm">
                 <CheckCircle2 className="w-5 h-5 shrink-0" />
-                <span>Password Setup Updated!</span>
+                <span>Check Your Email</span>
               </div>
               <p className="text-xs text-zinc-300 leading-relaxed">
-                Password configuration processed for <strong className="text-white">{resetSuccessEmail}</strong>.
-                You can now return to Sign In using your email and password.
+                If an account exists for <strong className="text-white">{resetSuccessEmail}</strong>, a verified password reset link has been sent. Open the link in your inbox (or spam folder) to choose a new password, then return here to sign in.
               </p>
               <div className="pt-1">
                 <button
@@ -415,7 +426,7 @@ export const SignInGate: React.FC<SignInGateProps> = ({
                   <input
                     type="email"
                     required
-                    placeholder="service.member@military.mil or personal email"
+                    placeholder="you@email.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full bg-[#090b0d] border border-zinc-700 rounded-xl pl-9 pr-3 py-2.5 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-500 transition-colors"
@@ -431,13 +442,13 @@ export const SignInGate: React.FC<SignInGateProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      setMode('set_password');
+                      setMode('reset');
                       clearAuthError();
                       setLocalError(null);
                     }}
                     className="text-[11px] text-amber-400 hover:text-amber-300 underline font-semibold cursor-pointer"
                   >
-                    Forgot / Set Password?
+                    Forgot Password?
                   </button>
                 </div>
                 <div className="relative">
@@ -570,16 +581,16 @@ export const SignInGate: React.FC<SignInGateProps> = ({
             </form>
           )}
 
-          {/* MODE: SET / RESET PASSWORD */}
-          {mode === 'set_password' && (
+          {/* MODE: VERIFIED EMAIL PASSWORD RESET */}
+          {mode === 'reset' && (
             <form onSubmit={handleSendResetEmail} className="space-y-4">
               <div className="p-3.5 bg-[#141a21] border border-amber-500/30 rounded-2xl text-left space-y-2">
                 <div className="flex items-center gap-2 text-amber-300 font-bold text-xs">
                   <KeyRound className="w-4 h-4 text-amber-400" />
-                  <span>Set or Reset Account Password</span>
+                  <span>Reset Password via Verified Email</span>
                 </div>
                 <p className="text-xs text-zinc-300 leading-relaxed">
-                  Enter your account email and choose a new password below to set your password and sign in immediately.
+                  Enter your account email below. We will email you a one-time secure reset link so only the verified account owner can change the password.
                 </p>
               </div>
 
@@ -600,31 +611,6 @@ export const SignInGate: React.FC<SignInGateProps> = ({
                 </div>
               </div>
 
-              <div>
-                <label className="block text-zinc-300 text-xs font-bold mb-1 uppercase tracking-wider">
-                  New Password (min 6 chars)
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    minLength={6}
-                    placeholder="Choose your new password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-[#090b0d] border border-zinc-700 rounded-xl pl-9 pr-10 py-2.5 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-500 transition-colors"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-2.5 text-zinc-400 hover:text-zinc-200 cursor-pointer p-0.5"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
               <div className="flex items-center gap-2 pt-2">
                 <button
                   type="button"
@@ -635,7 +621,7 @@ export const SignInGate: React.FC<SignInGateProps> = ({
                   }}
                   className="px-4 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold rounded-xl text-xs transition-colors cursor-pointer"
                 >
-                  Cancel
+                  Back
                 </button>
                 <button
                   type="submit"
@@ -645,12 +631,12 @@ export const SignInGate: React.FC<SignInGateProps> = ({
                   {isAuthenticating ? (
                     <>
                       <RefreshCw className="w-4 h-4 text-black animate-spin" />
-                      <span>Setting Password...</span>
+                      <span>Sending Reset Link...</span>
                     </>
                   ) : (
                     <>
-                      <KeyRound className="w-4 h-4" />
-                      <span>Set Password &amp; Sign In</span>
+                      <Mail className="w-4 h-4" />
+                      <span>Send Password Reset Email</span>
                     </>
                   )}
                 </button>
@@ -689,7 +675,9 @@ export const SignInGate: React.FC<SignInGateProps> = ({
           </div>
         </div>
 
-        {/* Military Performance Pillars Grid */}
+        {/* Military Performance Pillars Grid (hidden in compactModal mode) */}
+        {!compactModal && (
+        <>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 w-full mt-8 sm:mt-12 text-left">
           <div className="p-4 bg-[#0e1217] border border-zinc-800 rounded-2xl shadow-sm">
             <div className="flex items-center gap-2 text-amber-400 mb-1.5">
@@ -735,7 +723,7 @@ export const SignInGate: React.FC<SignInGateProps> = ({
               </span>
             </div>
             <p className="text-xs text-zinc-300 leading-relaxed">
-              ACFT, PFT, and CFT physical readiness intervals, 2-mile run standards, and combat casualty drag work capacity.
+              AFT, PFT, and CFT physical readiness intervals, 2-mile run standards, and combat casualty drag work capacity.
             </p>
           </div>
         </div>
@@ -746,12 +734,15 @@ export const SignInGate: React.FC<SignInGateProps> = ({
             &ldquo;In combat, you don&apos;t rise to the occasion — you fall back to the level of your training. Build your combat chassis before deployment.&rdquo;
           </blockquote>
           <span className="text-[11px] font-bold text-amber-400 font-athletic uppercase tracking-wider block mt-1">
-            — Coach Aryan Risner · The Tactical Standard
+            — Coach AJ Risner · The Tactical Standard
           </span>
         </div>
+        </>
+        )}
       </main>
 
-      {/* Footer */}
+      {/* Footer (hidden in compactModal mode) */}
+      {!compactModal && (
       <footer className="relative z-10 border-t border-zinc-800 bg-[#0e1217] py-4 px-4 sm:px-8 text-xs text-zinc-500">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
           <div className="flex items-center gap-3 flex-wrap justify-center sm:justify-start">
@@ -786,6 +777,7 @@ export const SignInGate: React.FC<SignInGateProps> = ({
           </span>
         </div>
       </footer>
+      )}
     </div>
   );
 };

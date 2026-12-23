@@ -392,13 +392,35 @@ export const TrackSwitcherCarousel: React.FC<TrackSwitcherCarouselProps> = ({
                     )}
 
                     {track.isCustom && onClearCustomProgram && (
-                      <button
-                        type="button"
-                        onClick={onClearCustomProgram}
-                        className="text-[11px] font-sans text-slate-400 hover:text-red-400 underline underline-offset-2 cursor-pointer"
-                      >
-                        Remove
-                      </button>
+                      confirmDeleteId === track.id ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClearCustomProgram();
+                              setConfirmDeleteId(null);
+                            }}
+                            className="px-1.5 py-0.5 rounded bg-red-600 hover:bg-red-500 text-white text-[10px] font-semibold cursor-pointer"
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[10px] font-semibold cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(track.id)}
+                          className="text-[11px] font-sans text-slate-400 hover:text-red-400 underline underline-offset-2 cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      )
                     )}
                   </div>
                 </div>

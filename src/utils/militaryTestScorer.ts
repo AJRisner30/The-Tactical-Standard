@@ -48,6 +48,7 @@ export interface MilitaryTestsDataset {
   lastUpdated: string;
   notes: string;
   branches: Record<MilitaryBranch, BranchTestConfig>;
+  extraTests?: Record<string, BranchTestConfig>;
 }
 
 export interface EventScoreResult {
@@ -83,6 +84,13 @@ export const MILITARY_TESTS_DATASET = militaryTestsData as unknown as MilitaryTe
 
 export function getBranchTestConfig(branch: MilitaryBranch): BranchTestConfig {
   return MILITARY_TESTS_DATASET.branches[branch] || MILITARY_TESTS_DATASET.branches.army;
+}
+
+export function getMarineCftConfig(): BranchTestConfig {
+  return (
+    MILITARY_TESTS_DATASET.extraTests?.marine_corps_cft ||
+    MILITARY_TESTS_DATASET.branches.marine_corps
+  );
 }
 
 /**
@@ -176,13 +184,12 @@ function interpolateAnchorPoints(
   }
 }
 
-export function evaluateBranchFitnessTest(
-  branch: MilitaryBranch,
+export function evaluateTestConfig(
+  config: BranchTestConfig,
   sex: MilitaryTestSex,
   ageGroup: string,
   inputs: Record<string, string>
 ): BranchTestEvaluation {
-  const config = getBranchTestConfig(branch);
   const effectiveAgeGroup = config.ageGroups.includes(ageGroup)
     ? ageGroup
     : config.ageGroups[0];
@@ -274,4 +281,13 @@ export function evaluateBranchFitnessTest(
     events: eventResults,
     weakestEvent,
   };
+}
+
+export function evaluateBranchFitnessTest(
+  branch: MilitaryBranch,
+  sex: MilitaryTestSex,
+  ageGroup: string,
+  inputs: Record<string, string>
+): BranchTestEvaluation {
+  return evaluateTestConfig(getBranchTestConfig(branch), sex, ageGroup, inputs);
 }

@@ -1570,7 +1570,7 @@ export const AISingleDayWorkoutModal: React.FC<AISingleDayWorkoutModalProps> = (
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                         {[
                           '1.5 Miles (Military PT Standard)',
-                          '2.0 Miles (ACFT Standard)',
+                          '2.0 Miles (AFT Standard)',
                           'Combat Sprint Intervals (400m-800m Repeats)',
                           '3.0 - 5.0 Miles (Aerobic Endurance)',
                         ].map((dist) => (

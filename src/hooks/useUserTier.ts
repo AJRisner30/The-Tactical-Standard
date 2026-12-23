@@ -45,6 +45,7 @@ export interface UserTierState {
   refreshClaims: () => Promise<IdTokenResult | null>;
   setSimulatedOverride: (override: Partial<{ tier: UserTier; status: UserAccountStatus; trialEndOffsetDays: number; trialEndMs?: number }> | null) => void;
   activateSubscription: (tier: UserTier, providerDetails?: Record<string, any>) => Promise<void>;
+  cancelSubscription: () => Promise<void>;
   activateTrialWithCode: (code: string) => Promise<{ success: boolean; message: string; daysGranted?: number }>;
   startFreeTrial: (days?: number) => Promise<void>;
   simulateTrialDaysRemaining: (days: number) => void;
@@ -597,6 +598,46 @@ export function useUserTier(): UserTierState {
     await evaluateClaims(getEffectiveCurrentUser(), true);
   }, [evaluateClaims]);
 
+  const cancelSubscription = useCallback(async () => {
+    const canceledAt = new Date().toISOString();
+    const record = {
+      tier,
+      status: 'canceled' as const,
+      provider: 'square' as const,
+      canceledAt,
+      note: 'Canceled from Account Settings — confirm recurring billing stop in your Square receipt or email risnerathletics@gmail.com.',
+    };
+
+    try {
+      localStorage.removeItem(STORAGE_SIMULATION_KEY);
+      setSimOverride(null);
+      setStatus('canceled');
+      const currentAthlete = getCurrentAthlete();
+      if (currentAthlete) {
+        updateAthleteProfile(currentAthlete.id, {
+          subscription: {
+            ...(currentAthlete.subscription || {}),
+            ...record,
+          } as any,
+        });
+      }
+      if (auth.currentUser?.uid) {
+        await setDoc(
+          doc(db, 'athletes', auth.currentUser.uid),
+          {
+            subscription: record,
+            updatedAt: canceledAt,
+          },
+          { merge: true }
+        );
+      }
+    } catch (err) {
+      console.warn('[useUserTier] Cancel subscription sync note:', err);
+    }
+
+    await evaluateClaims(getEffectiveCurrentUser(), true);
+  }, [tier, evaluateClaims]);
+
   // Payment exempt account calculation (Coach AJ + explicitly exempted UIDs)
   const isExempt = Boolean(
     isPaymentExemptAccount(user?.email, user?.uid)
@@ -615,7 +656,7 @@ export function useUserTier(): UserTierState {
   const isTrialExpiringSoon = isTrialActive && trialDaysRemaining <= 3;
 
   // Access validation:
-  // 1. Coach Aryan Risner (risneraryan@gmail.com) -> Always true
+  // 1. Coach AJ Risner (risneraryan@gmail.com) -> Always true
   // 2. Active paying subscriber -> Always true
   // 3. User with active unexpired trial -> True
   // 4. Otherwise (expired or plan not selected) -> FALSE (Locked)
@@ -647,6 +688,7 @@ export function useUserTier(): UserTierState {
     refreshClaims,
     setSimulatedOverride,
     activateSubscription,
+    cancelSubscription,
     activateTrialWithCode,
     startFreeTrial,
     simulateTrialDaysRemaining,

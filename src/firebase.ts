@@ -7,6 +7,8 @@ import {
   updatePassword,
   updateProfile,
   linkWithCredential,
+  reauthenticateWithCredential,
+  deleteUser,
   EmailAuthProvider,
   signOut,
   setPersistence,
@@ -55,7 +57,6 @@ export interface LocalAuthUserRecord {
   uid: string;
   email: string;
   displayName: string;
-  password?: string;
   createdAt: string;
 }
 
@@ -128,7 +129,26 @@ export function buildFallbackUserObject(record: LocalAuthUserRecord): User {
 export function getStoredLocalAuthUsers(): Record<string, LocalAuthUserRecord> {
   try {
     const raw = localStorage.getItem(LOCAL_AUTH_USERS_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Record<string, Record<string, unknown>>;
+      const sanitized: Record<string, LocalAuthUserRecord> = {};
+      let hadLegacyPassword = false;
+      Object.entries(parsed).forEach(([key, val]) => {
+        if (val && typeof val === 'object') {
+          if ('password' in val) hadLegacyPassword = true;
+          sanitized[key] = {
+            uid: String(val.uid || ''),
+            email: String(val.email || ''),
+            displayName: String(val.displayName || ''),
+            createdAt: String(val.createdAt || new Date().toISOString()),
+          };
+        }
+      });
+      if (hadLegacyPassword) {
+        localStorage.setItem(LOCAL_AUTH_USERS_KEY, JSON.stringify(sanitized));
+      }
+      return sanitized;
+    }
   } catch {}
   return {};
 }
@@ -186,7 +206,7 @@ export function setFallbackAuthSession(record: LocalAuthUserRecord | null): User
 
 export function upsertLocalUserCredentials(
   email: string,
-  password?: string,
+  _password?: string,
   displayName?: string
 ): LocalAuthUserRecord {
   const cleanEmail = email.trim().toLowerCase();
@@ -201,7 +221,6 @@ export function upsertLocalUserCredentials(
     uid: existing?.uid || generateDeterministicUid(cleanEmail),
     email: email.trim(),
     displayName: defaultName,
-    password: password !== undefined ? password : existing?.password,
     createdAt: existing?.createdAt || new Date().toISOString(),
   };
 
@@ -325,6 +344,8 @@ export {
   updatePassword,
   updateProfile,
   linkWithCredential,
+  reauthenticateWithCredential,
+  deleteUser,
   EmailAuthProvider,
   signOut, 
   setPersistence, 

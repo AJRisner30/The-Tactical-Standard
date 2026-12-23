@@ -1,14 +1,16 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
-  LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, 
+  LineChart, Line, BarChart, Bar, ComposedChart, XAxis, YAxis, CartesianGrid, 
   Tooltip, ResponsiveContainer, Legend, AreaChart, Area 
 } from 'recharts';
 import { 
   TrendingUp, Award, Dumbbell, Calendar, Flame, 
-  Zap, Trophy, ShieldCheck, ChevronDown, History 
+  Zap, Trophy, ShieldCheck, ChevronDown, History, Compass 
 } from 'lucide-react';
-import { WorkoutSessionLog, PersonalRecord, AthleteProfile } from '../types';
-import { extractPersonalRecords, calculate1RM } from '../utils/storage';
+import { WorkoutSessionLog, PersonalRecord, AthleteProfile, RuckSessionLog } from '../types';
+import { extractPersonalRecords, calculate1RM, getStoredRuckLogs, saveStoredRuckLogs } from '../utils/storage';
+import { subscribeToUserRuckLogs } from '../utils/firebaseSync';
+import { formatSecondsToClock } from '../utils/aftScoringEngine';
 import { useFirebase } from '../context/FirebaseContext';
 import { isCoachSession } from '../utils/athleteAuth';
 
@@ -35,6 +37,39 @@ export const ProgressGraphsTab: React.FC<ProgressGraphsTabProps> = ({
 
   const [athleteFilter, setAthleteFilter] = useState<'current' | 'all'>('current');
   const [viewSource, setViewSource] = useState<'personal' | 'coach'>('personal');
+  const [ruckLogs, setRuckLogs] = useState<RuckSessionLog[]>(() => getStoredRuckLogs());
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    const unsub = subscribeToUserRuckLogs(user.uid, (cloudLogs) => {
+      if (cloudLogs.length > 0) {
+        setRuckLogs(cloudLogs);
+        saveStoredRuckLogs(cloudLogs);
+      }
+    });
+    return () => unsub();
+  }, [user?.uid]);
+
+  const ruckProgressionData = useMemo(() => {
+    const sorted = [...ruckLogs].sort((a, b) => a.date.localeCompare(b.date));
+    return sorted.slice(-15).map((r) => ({
+      date: r.date.slice(5),
+      fullDate: r.date,
+      title: r.title,
+      workload: r.workloadIndex,
+      pace: Number(r.paceMinPerMile.toFixed(2)),
+      distance: r.distanceMiles,
+      weight: r.weightLbs,
+    }));
+  }, [ruckLogs]);
+
+  const ruckSummary = useMemo(() => {
+    if (ruckLogs.length === 0) return null;
+    const totalMiles = ruckLogs.reduce((acc, r) => acc + (r.distanceMiles || 0), 0);
+    const avgPace = ruckLogs.reduce((acc, r) => acc + (r.paceMinPerMile || 0), 0) / ruckLogs.length;
+    const peakWorkload = Math.max(...ruckLogs.map((r) => r.workloadIndex || 0));
+    return { totalMiles, avgPace, peakWorkload };
+  }, [ruckLogs]);
 
   const effectiveCoachLogs = useMemo(() => {
     return (coachLogs || []).filter(
@@ -440,6 +475,85 @@ export const ProgressGraphsTab: React.FC<ProgressGraphsTabProps> = ({
           ) : (
             <div className="h-full flex items-center justify-center text-zinc-500 text-xs">
               No volume data recorded yet.
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Main Chart 3: Ruck March Progression (Workload Index & Pace) */}
+      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 shadow-xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-800">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+              <Compass className="w-4 h-4" />
+              Loaded March Progression
+            </span>
+            <h2 className="text-2xl font-black text-white font-athletic tracking-wide mt-0.5">
+              Ruck Workload &amp; Mile Pace
+            </h2>
+            <p className="text-xs text-zinc-400 mt-1">
+              Tracks distance × pack weight (Workload Index) alongside min/mi pace across logged rucks.
+            </p>
+          </div>
+          {ruckSummary && (
+            <div className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums text-zinc-300">
+              <div className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800">
+                <span className="text-zinc-500 text-[10px] block uppercase">Total Miles</span>
+                <strong className="text-white">{ruckSummary.totalMiles.toFixed(1)} mi</strong>
+              </div>
+              <div className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800">
+                <span className="text-zinc-500 text-[10px] block uppercase">Avg Pace</span>
+                <strong className="text-emerald-400">{formatSecondsToClock(ruckSummary.avgPace * 60)}/mi</strong>
+              </div>
+              <div className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800">
+                <span className="text-zinc-500 text-[10px] block uppercase">Peak Load</span>
+                <strong className="text-amber-400">{ruckSummary.peakWorkload}</strong>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-6 h-64 sm:h-72 w-full">
+          {ruckProgressionData.length > 0 ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={ruckProgressionData} margin={{ top: 10, right: 12, left: -10, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
+                <XAxis dataKey="date" stroke="#71717a" tick={{ fill: '#a1a1aa', fontSize: 11 }} />
+                <YAxis yAxisId="left" stroke="#f59e0b" tick={{ fill: '#f59e0b', fontSize: 11 }} />
+                <YAxis yAxisId="right" orientation="right" stroke="#10b981" tick={{ fill: '#10b981', fontSize: 11 }} unit="m" />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#18181b',
+                    borderColor: '#3f3f46',
+                    borderRadius: '0.75rem',
+                    color: '#f4f4f5',
+                    fontSize: '12px',
+                  }}
+                  formatter={(val: unknown, name: string) => {
+                    const num = Number(val);
+                    if (name === 'pace') return [`${formatSecondsToClock(num * 60)}/mi`, 'Pace'];
+                    return [`${num} mi·lb`, 'Workload Index'];
+                  }}
+                  labelFormatter={(label, payload) => {
+                    const item = payload[0]?.payload;
+                    return item ? `${item.fullDate} • ${item.title} (${item.distance} mi @ ${item.weight} lb)` : label;
+                  }}
+                />
+                <Legend
+                  wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }}
+                  formatter={(val) => (val === 'workload' ? 'Workload Index (mi × lb)' : 'Pace (min/mi)')}
+                />
+                <Bar yAxisId="left" dataKey="workload" fill="#f59e0b" fillOpacity={0.8} radius={[6, 6, 0, 0]} maxBarSize={42} name="workload" />
+                <Line yAxisId="right" type="monotone" dataKey="pace" stroke="#10b981" strokeWidth={2.5} dot={{ r: 4, fill: '#10b981' }} name="pace" />
+              </ComposedChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="h-full flex flex-col items-center justify-center text-zinc-500 text-xs text-center">
+              <Compass className="w-8 h-8 mb-2 opacity-40 text-amber-400" />
+              <span>No ruck marches logged yet.</span>
+              <span className="text-[11px] text-zinc-600 mt-1">
+                Log marches in Calculators → Ruck Pacer to track load &amp; pace progression here.
+              </span>
             </div>
           )}
         </div>

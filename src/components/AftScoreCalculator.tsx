@@ -44,6 +44,7 @@ import { useFirebase } from '../context/FirebaseContext';
 import { getCurrentAthlete } from '../utils/athleteAuth';
 import { soundManager } from '../utils/audio';
 import { isOwnerAdminEmail } from '../utils/programAccess';
+import { getLocalTodayDateStr } from '../utils/dateUtils';
 
 const TAG_LABELS: Record<PtTestTag, string> = {
   baseline: 'Week 0 Baseline',
@@ -82,9 +83,12 @@ export const AftScoreCalculator: React.FC<AftScoreCalculatorProps> = ({
   const [pftPlankClock, setPftPlankClock] = useState<string>('3:20');
   const [threeMileClock, setThreeMileClock] = useState<string>('21:15');
 
+  // Sample preview state so users never confuse pre-filled sample inputs with saved personal scores
+  const [isSamplePreview, setIsSamplePreview] = useState<boolean>(true);
+
   // Logging Controls
   const [logTag, setLogTag] = useState<PtTestTag>('baseline');
-  const [logDate, setLogDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
+  const [logDate, setLogDate] = useState<string>(() => getLocalTodayDateStr());
   const [logNotes, setLogNotes] = useState<string>('');
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -197,7 +201,7 @@ export const AftScoreCalculator: React.FC<AftScoreCalculatorProps> = ({
       standard,
       sex,
       ageBracket,
-      date: logDate || nowIso.split('T')[0],
+      date: logDate || getLocalTodayDateStr(),
       tag: logTag,
       events: activeEvents.map((ev) => ({
         key: ev.key,
@@ -252,6 +256,7 @@ export const AftScoreCalculator: React.FC<AftScoreCalculatorProps> = ({
   };
 
   const handleResetDefaults = () => {
+    setIsSamplePreview(true);
     if (testType === 'aft') {
       setMdlLbs(280);
       setHrpReps(46);
@@ -395,6 +400,11 @@ export const AftScoreCalculator: React.FC<AftScoreCalculatorProps> = ({
                 Female
               </button>
             </div>
+            {testType === 'aft' && standard === 'combat' && (
+              <p className="text-[10px] text-zinc-400 mt-1.5 leading-snug">
+                Combat MOS uses the official sex-neutral AFT scoring table. Switch to <strong className="text-zinc-300">General (&ge;300)</strong> above for sex-normed scoring.
+              </p>
+            )}
           </div>
 
           <div>
@@ -497,14 +507,52 @@ export const AftScoreCalculator: React.FC<AftScoreCalculatorProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {/* Event Inputs Table */}
         <div className="lg:col-span-2 bg-[#0e1217] border border-zinc-800 rounded-2xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-zinc-800 flex items-center justify-between gap-2">
-            <h3 className="text-sm font-black uppercase tracking-wider text-white font-athletic">
-              {testType === 'aft' ? '5 Official AFT Events' : '3 General PFT Events'}
-            </h3>
-            <span className="text-xs font-mono text-zinc-400">
-              Enter raw weight, reps, or mm:ss time
-            </span>
+          <div className="px-5 py-3.5 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-black uppercase tracking-wider text-white font-athletic">
+                {testType === 'aft' ? '5 Official AFT Events' : '3 General PFT Events'}
+              </h3>
+              {isSamplePreview && (
+                <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-[10px] font-mono font-bold text-amber-300 uppercase">
+                  Sample Preview
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSamplePreview(false);
+                  if (testType === 'aft') {
+                    setMdlLbs(0);
+                    setHrpReps(0);
+                    setSdcClock('');
+                    setPlkClock('');
+                    setTwoMileClock('');
+                  } else {
+                    setPullUps(0);
+                    setPftPlankClock('');
+                    setThreeMileClock('');
+                  }
+                }}
+                className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-zinc-300 hover:text-white cursor-pointer"
+              >
+                Clear Inputs
+              </button>
+              <button
+                type="button"
+                onClick={handleResetDefaults}
+                className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-amber-300 hover:text-amber-200 cursor-pointer"
+              >
+                Load Sample
+              </button>
+            </div>
           </div>
+          {isSamplePreview && (
+            <div className="px-5 py-2 bg-amber-950/25 border-b border-amber-500/25 text-[11px] text-amber-200/90">
+              Showing example scores so you can preview how points calculate. Edit any event or click <strong>Clear Inputs</strong> to enter your real test numbers before saving.
+            </div>
+          )}
 
           <div className="divide-y divide-zinc-800/80">
             {testType === 'aft' ? (
@@ -522,7 +570,7 @@ export const AftScoreCalculator: React.FC<AftScoreCalculatorProps> = ({
                         max={500}
                         step={10}
                         value={mdlLbs}
-                        onChange={(e) => setMdlLbs(Number(e.target.value))}
+                        onChange={(e) => { setIsSamplePreview(false); setMdlLbs(Number(e.target.value)); }}
                         aria-label="3RM Deadlift pounds"
                         className="w-24 px-3 py-1.5 rounded-lg bg-[#090b0d] border border-zinc-700 text-right font-mono font-bold text-white tabular-nums focus:outline-none focus:border-amber-500"
                       />
@@ -542,7 +590,7 @@ export const AftScoreCalculator: React.FC<AftScoreCalculatorProps> = ({
                         min={0}
                         max={120}
                         value={hrpReps}
-                        onChange={(e) => setHrpReps(Number(e.target.value))}
+                        onChange={(e) => { setIsSamplePreview(false); setHrpReps(Number(e.target.value)); }}
                         aria-label="Hand-Release Push-Ups reps"
                         className="w-24 px-3 py-1.5 rounded-lg bg-[#090b0d] border border-zinc-700 text-right font-mono font-bold text-white tabular-nums focus:outline-none focus:border-amber-500"
                       />
@@ -560,7 +608,7 @@ export const AftScoreCalculator: React.FC<AftScoreCalculatorProps> = ({
                       <input
                         type="text"
                         value={sdcClock}
-                        onChange={(e) => setSdcClock(e.target.value)}
+                        onChange={(e) => { setIsSamplePreview(false); setSdcClock(e.target.value); }}
                         placeholder="1:44"
                         aria-label="Sprint-Drag-Carry time mm:ss"
                         className="w-24 px-3 py-1.5 rounded-lg bg-[#090b0d] border border-zinc-700 text-right font-mono font-bold text-white tabular-nums focus:outline-none focus:border-amber-500"
@@ -579,7 +627,7 @@ export const AftScoreCalculator: React.FC<AftScoreCalculatorProps> = ({
                       <input
                         type="text"
                         value={plkClock}
-                        onChange={(e) => setPlkClock(e.target.value)}
+                        onChange={(e) => { setIsSamplePreview(false); setPlkClock(e.target.value); }}
                         placeholder="3:15"
                         aria-label="Plank duration mm:ss"
                         className="w-24 px-3 py-1.5 rounded-lg bg-[#090b0d] border border-zinc-700 text-right font-mono font-bold text-white tabular-nums focus:outline-none focus:border-amber-500"
@@ -598,7 +646,7 @@ export const AftScoreCalculator: React.FC<AftScoreCalculatorProps> = ({
                       <input
                         type="text"
                         value={twoMileClock}
-                        onChange={(e) => setTwoMileClock(e.target.value)}
+                        onChange={(e) => { setIsSamplePreview(false); setTwoMileClock(e.target.value); }}
                         placeholder="14:45"
                         aria-label="Two-mile run time mm:ss"
                         className="w-24 px-3 py-1.5 rounded-lg bg-[#090b0d] border border-zinc-700 text-right font-mono font-bold text-white tabular-nums focus:outline-none focus:border-amber-500"

@@ -41,6 +41,7 @@ interface WorkoutsTabProps {
   hasOfficerProgram?: boolean;
   onNavigateToFitnessTest?: () => void;
   onNavigateToOfficerPortal?: () => void;
+  onOpenDailyReadiness?: () => void;
 }
 
 export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
@@ -55,6 +56,8 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
   onOpenSingleDayWorkout,
   activeCustomProgram,
   onClearCustomProgram,
+  readinessScore,
+  readinessTier,
   latestCoachLog,
   onNavigateToLogs,
   coachPublishedPrograms = [],
@@ -66,6 +69,7 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
   hasOfficerProgram = false,
   onNavigateToFitnessTest,
   onNavigateToOfficerPortal,
+  onOpenDailyReadiness,
 }) => {
   const isMasterExempt = Boolean(
     (currentAthlete?.email && isMasterExemptAccount(currentAthlete.email)) ||
@@ -144,6 +148,9 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
         onOpenCoachBuilder={onOpenCoachBuilder}
         onDeleteCoachProgram={onDeleteCoachProgram}
         onClearCustomProgram={onClearCustomProgram}
+        readinessScore={readinessScore}
+        readinessTier={readinessTier}
+        onOpenDailyReadiness={onOpenDailyReadiness}
       />
 
       {/* Compact Single-Line Coach AJ Latest Mission Strip */}

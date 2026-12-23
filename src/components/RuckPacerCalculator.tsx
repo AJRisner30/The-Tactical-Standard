@@ -7,7 +7,18 @@ import {
   ShieldCheck,
   CheckCircle2,
   Mountain,
+  TrendingUp,
 } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  ComposedChart,
+  Bar,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from 'recharts';
 import { RuckSessionLog } from '../types';
 import { parseClockToSeconds, formatSecondsToClock } from '../utils/aftScoringEngine';
 import { getStoredRuckLogs, saveStoredRuckLogs } from '../utils/storage';
@@ -19,6 +30,7 @@ import {
 import { useFirebase } from '../context/FirebaseContext';
 import { getCurrentAthlete } from '../utils/athleteAuth';
 import { soundManager } from '../utils/audio';
+import { getLocalTodayDateStr } from '../utils/dateUtils';
 
 interface RuckPreset {
   label: string;
@@ -69,7 +81,7 @@ export const RuckPacerCalculator: React.FC = () => {
   const [terrain, setTerrain] = useState<string>('Road / Garrison Loop');
   const [rpe, setRpe] = useState<number>(7);
   const [ruckTitle, setRuckTitle] = useState<string>('12-Mile Qualification Ruck');
-  const [ruckDate, setRuckDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
+  const [ruckDate, setRuckDate] = useState<string>(() => getLocalTodayDateStr());
   const [ruckNotes, setRuckNotes] = useState<string>('');
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
@@ -517,6 +529,63 @@ export const RuckPacerCalculator: React.FC = () => {
             </p>
           </div>
         ) : (
+          <div className="space-y-5">
+            {/* Ruck Progression Chart (Workload Index + Pace Trend) */}
+            {ruckLogs.length >= 1 && (() => {
+              const sortedAsc = [...ruckLogs].sort((a, b) => a.date.localeCompare(b.date));
+              const totalMiles = sortedAsc.reduce((acc, r) => acc + (r.distanceMiles || 0), 0);
+              const avgPace = sortedAsc.reduce((acc, r) => acc + (r.paceMinPerMile || 0), 0) / sortedAsc.length;
+              const peakWorkload = Math.max(...sortedAsc.map((r) => r.workloadIndex || 0));
+              const chartSeries = sortedAsc.slice(-12).map((log) => ({
+                dateLabel: log.date.slice(5),
+                workload: log.workloadIndex,
+                pace: Number(log.paceMinPerMile.toFixed(2)),
+                distance: log.distanceMiles,
+                weight: log.weightLbs,
+              }));
+              return (
+                <div className="rounded-xl bg-[#090b0d] border border-zinc-800 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4 text-amber-400" />
+                      <span className="text-xs font-black uppercase tracking-wider text-white font-athletic">
+                        Ruck Progression (Workload Index &amp; Pace)
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums text-zinc-400">
+                      <span>Total: <strong className="text-white">{totalMiles.toFixed(1)} mi</strong></span>
+                      <span>Avg Pace: <strong className="text-emerald-400">{formatSecondsToClock(avgPace * 60)}/mi</strong></span>
+                      <span>Peak Load: <strong className="text-amber-400">{peakWorkload}</strong></span>
+                    </div>
+                  </div>
+                  <div className="h-52 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <ComposedChart data={chartSeries} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
+                        <XAxis dataKey="dateLabel" stroke="#a1a1aa" fontSize={11} />
+                        <YAxis yAxisId="left" stroke="#f59e0b" fontSize={11} />
+                        <YAxis yAxisId="right" orientation="right" stroke="#34d399" fontSize={11} unit="m" />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: '#0e1217',
+                            borderColor: '#3f3f46',
+                            borderRadius: '10px',
+                            fontSize: '12px',
+                          }}
+                          formatter={(value: unknown, name: string) => {
+                            const num = Number(value);
+                            if (name === 'pace') return [`${formatSecondsToClock(num * 60)}/mi`, 'Pace'];
+                            return [`${num} mi·lb`, 'Workload Index'];
+                          }}
+                        />
+                        <Bar yAxisId="left" dataKey="workload" fill="#f59e0b" fillOpacity={0.75} radius={[4, 4, 0, 0]} maxBarSize={36} />
+                        <Line yAxisId="right" type="monotone" dataKey="pace" stroke="#34d399" strokeWidth={2.5} dot={{ r: 4, fill: '#34d399' }} />
+                      </ComposedChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              );
+            })()}
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
@@ -565,6 +634,7 @@ export const RuckPacerCalculator: React.FC = () => {
                 ))}
               </tbody>
             </table>
+          </div>
           </div>
         )}
       </div>

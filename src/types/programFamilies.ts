@@ -128,10 +128,10 @@ export const MILITARY_BRANCH_OPTIONS: Array<{
   shortLabel: string;
   testName: string;
 }> = [
-  { value: 'army', label: 'U.S. Army', shortLabel: 'Army', testName: 'Army Fitness Test (AFT / ACFT)' },
+  { value: 'army', label: 'U.S. Army', shortLabel: 'Army', testName: 'Army Fitness Test (AFT)' },
   { value: 'air_force', label: 'U.S. Air Force', shortLabel: 'Air Force', testName: 'Air Force PFA' },
   { value: 'navy', label: 'U.S. Navy', shortLabel: 'Navy', testName: 'Navy PRT' },
-  { value: 'marine_corps', label: 'U.S. Marine Corps', shortLabel: 'Marine Corps', testName: 'Marine Corps PFT' },
+  { value: 'marine_corps', label: 'U.S. Marine Corps', shortLabel: 'Marine Corps', testName: 'Marine Corps PFT / CFT' },
   { value: 'space_force', label: 'U.S. Space Force', shortLabel: 'Space Force', testName: 'Space Force PFA' },
   { value: 'coast_guard', label: 'U.S. Coast Guard', shortLabel: 'Coast Guard', testName: 'Coast Guard PFT' },
 ];

@@ -54,6 +54,9 @@ import {
   subscribeToUserActiveProgram,
   saveGlobalBenchmarkToFirestore,
   subscribeToUserGlobalBenchmarks,
+  PROGRAM_STATE_UPDATED_EVENT,
+  makeDayCompletionKey,
+  sanitizeCompletedDayKeys,
 } from '../utils/trackStatePersistence';
 import { TrackSwitcherCarousel } from './TrackSwitcherCarousel';
 import { VolumeConstraintToggles } from './VolumeConstraintToggles';
@@ -119,6 +122,9 @@ export interface DashboardViewProps {
   onOpenCoachBuilder?: (programToEdit?: WorkoutProgram | null) => void;
   onDeleteCoachProgram?: (programId: string) => Promise<void>;
   onClearCustomProgram?: () => void;
+  readinessScore?: number;
+  readinessTier?: string;
+  onOpenDailyReadiness?: () => void;
 }
 
 const QUICK_FLEX_PRESETS = [
@@ -158,8 +164,8 @@ function formatBenchmarkValue(
   isIntervalRun?: boolean
 ): string {
   if (!bm) {
-    if (isEasyRun || isIntervalRun) return 'Best: 0:00';
-    return isBodyweight ? 'PR: 0 reps' : 'PR: 0 lb';
+    if (isEasyRun || isIntervalRun) return 'No time logged';
+    return 'No PR yet';
   }
   if (
     (isEasyRun || isIntervalRun || bm.metric_type === 'time_trial' || bm.metric_type === 'erg_split') &&
@@ -187,8 +193,8 @@ function formatBenchmarkValue(
   if (bm.metric_type === 'bodyweight_reps' && bm.best_reps && bm.best_reps > 0) {
     return `PR: ${bm.best_reps} reps`;
   }
-  if (isEasyRun || isIntervalRun) return 'Best: 0:00';
-  return isBodyweight ? 'PR: 0 reps' : 'PR: 0 lb';
+  if (isEasyRun || isIntervalRun) return 'No time logged';
+  return 'No PR yet';
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -212,6 +218,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenCoachBuilder,
   onDeleteCoachProgram,
   onClearCustomProgram,
+  readinessScore,
+  readinessTier,
+  onOpenDailyReadiness,
 }) => {
   const { profile } = useMasterProfile();
   const effectiveUserId = propUserId || auth.currentUser?.uid || 'local-operator';
@@ -351,7 +360,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       });
     });
 
+    const handleProgramStateEvent = (evt: Event) => {
+      const incoming = (evt as CustomEvent<UserProgramState>).detail;
+      if (!incoming || incoming.user_id !== effectiveUserId) return;
+      setProgramState((prev) => {
+        if (prev.active_track_id !== incoming.active_track_id) {
+          setPreviewTrackId(incoming.active_track_id);
+        }
+        return incoming;
+      });
+    };
+    window.addEventListener(PROGRAM_STATE_UPDATED_EVENT, handleProgramStateEvent);
+
     return () => {
+      window.removeEventListener(PROGRAM_STATE_UPDATED_EVENT, handleProgramStateEvent);
       unsubProgram();
       unsubBenchmarks();
     };
@@ -655,9 +677,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const handleActivateTrack = (trackId: TrackId) => {
     const track = allTracks.find((t) => t.id === trackId) || allTracks[0];
+    const isProgramChanging = track.id !== programState.active_track_id;
     const next: UserProgramState = {
       ...programState,
       active_track_id: track.id,
+      sequential_day_index: isProgramChanging ? 1 : programState.sequential_day_index,
+      completed_day_keys: isProgramChanging
+        ? []
+        : sanitizeCompletedDayKeys(programState.completed_day_keys),
       updated_at: new Date().toISOString(),
     };
     persistProgramState(next);
@@ -667,7 +694,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       onSyncLegacyProgramKey(track.linkedProgramKey);
     }
     showTransientNotice(
-      `Activated ${track.title}. ${globalBenchmarks.length} saved PRs and Day ${next.sequential_day_index} preserved.`
+      isProgramChanging
+        ? `Activated ${track.title}. Completed workout marks reset for your new program (${globalBenchmarks.length} saved PRs preserved).`
+        : `${track.title} is already active.`
     );
   };
 
@@ -707,20 +736,54 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     });
   };
 
-  const handleCompleteSequentialDay = () => {
+  const completedDayKeySet = useMemo(
+    () => new Set(sanitizeCompletedDayKeys(programState.completed_day_keys)),
+    [programState.completed_day_keys]
+  );
+
+  const handleToggleDayCompleted = (
+    weekNum: number,
+    dayNum: number,
+    advanceAfterComplete = false
+  ) => {
+    const dayKey = makeDayCompletionKey(weekNum, dayNum);
+    const existingKeys = sanitizeCompletedDayKeys(programState.completed_day_keys);
+    const wasCompleted = existingKeys.includes(dayKey);
+    const nextKeys = wasCompleted
+      ? existingKeys.filter((k) => k !== dayKey)
+      : sanitizeCompletedDayKeys([...existingKeys, dayKey]);
+
     const todayIso = new Date().toISOString().split('T')[0];
-    const nextDay = programState.sequential_day_index + 1;
+    const nextSeqDay =
+      !wasCompleted && advanceAfterComplete
+        ? programState.sequential_day_index + 1
+        : programState.sequential_day_index;
+
     persistProgramState({
       ...programState,
-      sequential_day_index: nextDay,
-      completed_sessions_count: (programState.completed_sessions_count || 0) + 1,
-      last_completed_date: todayIso,
+      sequential_day_index: nextSeqDay,
+      completed_sessions_count: wasCompleted
+        ? Math.max(0, (programState.completed_sessions_count || 0) - 1)
+        : (programState.completed_sessions_count || 0) + 1,
+      completed_day_keys: nextKeys,
+      last_completed_date: wasCompleted ? programState.last_completed_date : todayIso,
       updated_at: new Date().toISOString(),
     });
-    setActiveFlexAdaptation(null);
-    showTransientNotice(
-      `Week ${currentWeekNumber} Day ${currentDayInWeek} completed. Advanced to Day ${nextDay}.`
-    );
+
+    if (!wasCompleted && advanceAfterComplete) {
+      setActiveFlexAdaptation(null);
+      showTransientNotice(
+        `Week ${weekNum} Day ${dayNum} marked Done. Advanced to Day ${nextSeqDay}.`
+      );
+    } else if (wasCompleted) {
+      showTransientNotice(`Undid completed mark for Week ${weekNum} Day ${dayNum}.`);
+    } else {
+      showTransientNotice(`Week ${weekNum} Day ${dayNum} marked Done.`);
+    }
+  };
+
+  const handleCompleteSequentialDay = () => {
+    handleToggleDayCompleted(currentWeekNumber, currentDayInWeek, true);
   };
 
   const handleOpenQuickBenchmark = (ex: TransformedExercise) => {
@@ -1233,6 +1296,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }
 
   const isPreviewMode = displayedTrack.id !== effectiveActiveTrackId;
+  const currentDayKey = makeDayCompletionKey(currentWeekNumber, currentDayInWeek);
+  const isCurrentDayCompleted = !isPreviewMode && completedDayKeySet.has(currentDayKey);
+  const weekTrainableSessions = weekSessions.filter((s) => !s.isRestDay);
+  const weekCompletedCount = isPreviewMode
+    ? 0
+    : weekTrainableSessions.filter((s) =>
+        completedDayKeySet.has(makeDayCompletionKey(s.weekNumber, s.dayInWeek))
+      ).length;
 
   return (
     <div className="space-y-4">
@@ -1261,6 +1332,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         onChangeOperationalCondition={setOperationalCondition}
         volumeReductionPct={transformed.volumeReductionPct}
         swappedCount={transformed.swappedCount}
+        readinessScore={readinessScore}
+        readinessTier={readinessTier}
+        onOpenDailyReadiness={onOpenDailyReadiness}
       />
 
       {/* Transient Confirmation Toast */}
@@ -1375,27 +1449,37 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="px-4 sm:px-5 border-b border-[#1E2635] flex items-center gap-1 overflow-x-auto no-scrollbar">
             {weekSessions.map((daySess) => {
               const isSelected = daySess.dayInWeek === currentDayInWeek;
+              const isDayDone =
+                !isPreviewMode &&
+                completedDayKeySet.has(makeDayCompletionKey(daySess.weekNumber, daySess.dayInWeek));
               return (
                 <button
                   key={daySess.session.id}
                   type="button"
                   onClick={() => handleJumpToWeekDay(currentWeekNumber, daySess.dayInWeek)}
-                  className={`relative py-2.5 px-3 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  className={`relative py-2.5 px-3 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                     isSelected
                       ? 'text-white font-semibold'
+                      : isDayDone
+                      ? 'text-emerald-300 hover:text-emerald-200'
                       : daySess.isRestDay
                       ? 'text-slate-500 hover:text-slate-300'
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
+                  {isDayDone && (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-label="Done" />
+                  )}
                   <span className="font-mono tabular-nums">Day {daySess.dayInWeek}</span>
                   {daySess.isRestDay && (
-                    <span className="ml-1 text-[10px] text-slate-500">· Rest</span>
+                    <span className="text-[10px] text-slate-500">· Rest</span>
                   )}
                   {isSelected && (
                     <span
                       aria-hidden="true"
-                      className="absolute bottom-0 left-2 right-2 h-0.5 bg-amber-400 rounded-full"
+                      className={`absolute bottom-0 left-2 right-2 h-0.5 rounded-full ${
+                        isDayDone ? 'bg-emerald-400' : 'bg-amber-400'
+                      }`}
                     />
                   )}
                 </button>
@@ -1412,6 +1496,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400 font-mono tabular-nums">
                   <span className="text-amber-400 font-semibold">{displayedTrack.title}</span>
+                  {isCurrentDayCompleted && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>Done</span>
+                      </span>
+                    </>
+                  )}
                   <span aria-hidden="true">·</span>
                   <span>~{activeFlexAdaptation ? activeFlexAdaptation.estimatedMinutes : transformed.estimatedMinutes} min</span>
                   {!transformed.isRestDay && (
@@ -1458,10 +1551,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleLaunchSession(transformed, Boolean(activeFlexAdaptation))}
-                    className="min-h-[44px] px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0B0E14] text-xs font-bold transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap active:scale-[0.98]"
+                    className={`min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap active:scale-[0.98] ${
+                      isCurrentDayCompleted
+                        ? 'bg-emerald-500 hover:bg-emerald-400 text-[#0B0E14]'
+                        : 'bg-amber-400 hover:bg-amber-300 text-[#0B0E14]'
+                    }`}
                   >
-                    <Play className="w-3.5 h-3.5 fill-current shrink-0" />
-                    <span>Start Session</span>
+                    {isCurrentDayCompleted ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+                    )}
+                    <span>{isCurrentDayCompleted ? 'Redo Session' : 'Start Session'}</span>
                   </button>
                 )}
 
@@ -2414,22 +2515,51 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             {/* Quiet Workspace Footer */}
             <div className="px-4 sm:px-6 py-3.5 border-t border-[#1E2635] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="text-xs text-slate-400 font-mono tabular-nums">
-                Completed:{' '}
-                <span className="text-white font-semibold">
-                  {programState.completed_sessions_count + workoutLogs.length}
-                </span>{' '}
-                sessions
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 font-mono tabular-nums">
+                {!isPreviewMode && weekTrainableSessions.length > 0 && (
+                  <span>
+                    Week {currentWeekNumber}:{' '}
+                    <span className="text-emerald-400 font-semibold">
+                      {weekCompletedCount}/{weekTrainableSessions.length} done
+                    </span>
+                  </span>
+                )}
+                <span>
+                  Total:{' '}
+                  <span className="text-white font-semibold">
+                    {programState.completed_sessions_count + workoutLogs.length}
+                  </span>{' '}
+                  sessions
+                </span>
               </div>
 
-              <button
-                type="button"
-                onClick={handleCompleteSequentialDay}
-                className="min-h-[40px] px-4 py-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                <span>Mark Day {currentDayInWeek} Complete</span>
-              </button>
+              {!isPreviewMode && (
+                isCurrentDayCompleted ? (
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>Day {currentDayInWeek} Done</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleDayCompleted(currentWeekNumber, currentDayInWeek, false)}
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[#262F40] hover:border-slate-500 text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <RotateCcw className="w-3 h-3 shrink-0" />
+                      <span>Undo</span>
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleCompleteSequentialDay}
+                    className="min-h-[40px] px-4 py-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Mark Day {currentDayInWeek} Done</span>
+                  </button>
+                )
+              )}
             </div>
           </>
         )}
@@ -2437,24 +2567,48 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* VIEW B: FULL WEEK OVERVIEW */}
         {viewMode === 'week' && (
           <div className="divide-y divide-[#1E2635]">
+            {!isPreviewMode && weekTrainableSessions.length > 0 && (
+              <div className="px-4 sm:px-6 py-2.5 bg-[#0e131b] flex items-center justify-between gap-2 text-xs font-mono tabular-nums">
+                <span className="text-slate-400">Week {currentWeekNumber} Progress</span>
+                <span className="text-emerald-400 font-semibold">
+                  {weekCompletedCount} / {weekTrainableSessions.length} workouts done
+                </span>
+              </div>
+            )}
             {weekSessions.map((daySess) => {
               const isCurrentDay = daySess.dayInWeek === currentDayInWeek;
+              const isDayDone =
+                !isPreviewMode &&
+                completedDayKeySet.has(makeDayCompletionKey(daySess.weekNumber, daySess.dayInWeek));
               return (
                 <div
                   key={daySess.session.id}
                   className={`px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3 transition-colors ${
-                    isCurrentDay ? 'bg-amber-400/[0.04]' : 'hover:bg-[#151B26]/50'
+                    isDayDone
+                      ? 'bg-emerald-500/[0.04]'
+                      : isCurrentDay
+                      ? 'bg-amber-400/[0.04]'
+                      : 'hover:bg-[#151B26]/50'
                   }`}
                 >
                   <div className="min-w-0 space-y-1 flex-1">
                     <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums">
-                      <span className="text-amber-400 font-semibold">Day {daySess.dayInWeek}</span>
-                      {isCurrentDay && <span className="text-emerald-400 font-semibold">· Up Next</span>}
+                      <span className={isDayDone ? 'text-emerald-400 font-semibold' : 'text-amber-400 font-semibold'}>
+                        Day {daySess.dayInWeek}
+                      </span>
+                      {isDayDone ? (
+                        <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Done</span>
+                        </span>
+                      ) : isCurrentDay ? (
+                        <span className="text-amber-300 font-semibold">· Up Next</span>
+                      ) : null}
                       <span className="text-slate-500">
                         · {daySess.isRestDay ? 'Rest' : `~${daySess.estimatedMinutes}m`}
                       </span>
                     </div>
-                    <h4 className="text-sm sm:text-base font-semibold text-white">
+                    <h4 className={`text-sm sm:text-base font-semibold ${isDayDone ? 'text-emerald-100' : 'text-white'}`}>
                       {daySess.session.title}
                     </h4>
                     {daySess.isRestDay ? (
@@ -2474,6 +2628,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
+                    {!isPreviewMode && !daySess.isRestDay && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleToggleDayCompleted(daySess.weekNumber, daySess.dayInWeek, false)
+                        }
+                        className={`min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                          isDayDone
+                            ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                            : 'border-[#262F40] hover:border-emerald-500/45 text-slate-300 hover:text-emerald-300'
+                        }`}
+                        title={isDayDone ? 'Click to undo completed mark' : 'Mark this workout done'}
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>{isDayDone ? 'Done' : 'Mark Done'}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -2491,7 +2662,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#0B0E14] text-xs font-bold cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
                       >
                         <Play className="w-3 h-3 fill-current" />
-                        <span>Start</span>
+                        <span>{isDayDone ? 'Redo' : 'Start'}</span>
                       </button>
                     )}
                   </div>

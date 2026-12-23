@@ -73,7 +73,7 @@ export const TOUR_STEPS: TourStep[] = [
       '12-Week Tactical Bodybuilding Program: Armor & Base, Power-Building & Peak Velocity with daily 8-min DIME warm-ups and High-Stress Ops Protocol.',
       '12-Week Hybrid Protocol: Full barbell/run architecture that also adapts 1-for-1 to Dumbbells & Bodyweight via the Adaptive Engine.',
       'Universal Military PT & Combat Standard (8-Week): Preparation for timed 1.5–2 mi runs, 300m sprints, and casualty drags.',
-      'Mandatory DIME Warm-Up Protocol recommended daily across all programs for joint durability.'
+      'Guided DIME Warm-Up Protocol recommended daily across all programs for joint durability.'
     ],
     promoPitch: 'Built for modern warfighters and tactical athletes. Choose from 4 battle-tested Coach Risner training protocols—including the complete 52-Week Combat Readiness Program.',
     socialHook: 'Zero fluff. Complete 52-week periodized strength and conditioning built for combat readiness.',
@@ -143,7 +143,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'pt_calculator',
     badge: 'Test Simulators',
     title: 'Military PT & Combat Load Calculators',
-    tagline: 'ACFT / PFT / CFT physical readiness benchmarks and rep-load percentages',
+    tagline: 'AFT / PFT / CFT physical readiness benchmarks and rep-load percentages',
     tabTarget: 'calculator',
     actionLabel: 'Open Calculators Tab',
     actionCallback: 'navigate',
@@ -156,7 +156,7 @@ export const TOUR_STEPS: TourStep[] = [
       'Rep-Max percentage load calculator: Instantly calculates 70%, 80%, 85%, and 90% of your 1RM for any lift.',
       'Aerobic heart-rate zone and running pace calculators for target combat fitness test run times.'
     ],
-    promoPitch: 'Verify your ACFT, PFT, and special operations readiness benchmarks in seconds with exact scoring tables and rep-max load percentages.',
+    promoPitch: 'Verify your AFT, PFT, and CFT readiness benchmarks in seconds with exact scoring tables and rep-max load percentages.',
     socialHook: 'Verify your combat readiness score and target run splits in seconds.',
     visualPreviewType: 'pt_calculator'
   },
@@ -262,6 +262,10 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
   };
 
   const handleJumpToFeatureInApp = () => {
+    try {
+      localStorage.setItem('patrol_ready_tour_completed_v1', 'true');
+      localStorage.removeItem('patrol_ready_show_tour');
+    } catch {}
     if (step.actionCallback === 'ai_generator' && onOpenAIGenerator) {
       onClose();
       onOpenAIGenerator();

@@ -173,6 +173,8 @@ export interface UserProgramState {
   /** Non-punitive sequential progression index (Day 1, Day 2, Day 3...) */
   sequential_day_index: number;
   completed_sessions_count: number;
+  /** Canonical completed workout day keys (e.g. "w1-d1") for the current active program — cleared when program changes */
+  completed_day_keys?: string[];
   last_completed_date?: string;
   updated_at: string;
 }

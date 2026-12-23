@@ -4,7 +4,8 @@ import {
   Plus, Trash2, Edit3, CheckCircle2, AlertCircle, FileText, 
   Send, ChevronRight, Lock, Eye, RefreshCw, X,
   BadgeAlert, Clock, ArrowRight, ShieldAlert, Award,
-  CreditCard, ExternalLink, Link2, Save, Sliders, Info
+  CreditCard, ExternalLink, Link2, Save, Sliders, Info,
+  Ticket, Users, Ban
 } from 'lucide-react';
 import { useFirebase } from '../context/FirebaseContext';
 import { AthleteProfile, OfficerAssignedProgram, ExerciseTemplate, WorkoutProgram, SquareConfig } from '../types';
@@ -24,6 +25,13 @@ import {
   SQUARE_REQUIREMENTS_CHECKLIST 
 } from '../utils/squarePayments';
 import { ASSIGNABLE_BUILTIN_PROGRAMS } from '../utils/programAccess';
+import {
+  TrialCodeConfig,
+  subscribeToCustomTrialCodes,
+  createAgencyTrialCode,
+  setTrialCodeRevoked,
+  deleteAgencyTrialCode,
+} from '../utils/trialCodes';
 
 interface OfficerPortalTabProps {
   currentAthlete: AthleteProfile;
@@ -68,6 +76,16 @@ export const OfficerPortalTab: React.FC<OfficerPortalTabProps> = ({
   const [squareStandardUrlInput, setSquareStandardUrlInput] = useState('');
   const [squareProUrlInput, setSquareProUrlInput] = useState('');
   const [squareAppIdInput, setSquareAppIdInput] = useState('');
+
+  // Promo / Trial Code Management State (Owner Admin Only)
+  const [promoCodes, setPromoCodes] = useState<TrialCodeConfig[]>([]);
+  const [newCodeStr, setNewCodeStr] = useState('');
+  const [newCodeDays, setNewCodeDays] = useState<number>(30);
+  const [newCodeTier, setNewCodeTier] = useState<'standard' | 'pro'>('pro');
+  const [newCodeMaxUses, setNewCodeMaxUses] = useState<number>(50);
+  const [newCodeExpiresAt, setNewCodeExpiresAt] = useState<string>('');
+  const [newCodeDesc, setNewCodeDesc] = useState<string>('');
+  const [savingPromoCode, setSavingPromoCode] = useState<boolean>(false);
   const [savingSquareConfig, setSavingSquareConfig] = useState(false);
   const [squareFeedbackMsg, setSquareFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -194,12 +212,156 @@ export const OfficerPortalTab: React.FC<OfficerPortalTabProps> = ({
       setSquareAppIdInput(cfg.applicationId || '');
     });
 
+    const unsubTrialCodes = subscribeToCustomTrialCodes((codes) => {
+      setPromoCodes(codes);
+    });
+
     return () => {
       unsubOfficers();
       unsubPrograms();
       unsubSquare();
+      unsubTrialCodes();
     };
   }, [isCoachOrAdmin, user]);
+
+  // Helper: derive clean billing/trial status for any member in Admin Roster
+  const getMemberBillingStatus = (officer: AthleteProfile) => {
+    const emailLower = (officer.email || '').trim().toLowerCase();
+    if (emailLower === 'risneraryan@gmail.com') {
+      return {
+        category: 'owner' as const,
+        label: 'Owner Admin',
+        tierLabel: 'Pro',
+        badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+        trialEndText: 'Exempt',
+      };
+    }
+    const sub = officer.subscription;
+    const trial = officer.trialState;
+    const now = Date.now();
+    const tierLabel = (sub?.tier || trial?.tier) === 'pro' ? 'Pro' : 'Standard';
+    const trialEndMs = trial?.trialEndMs ? Number(trial.trialEndMs) : 0;
+    const trialEndText = trialEndMs > 0 ? new Date(trialEndMs).toLocaleDateString() : '—';
+
+    if (sub?.status === 'active_subscriber') {
+      return {
+        category: 'active_subscriber' as const,
+        label: 'Active Sub',
+        tierLabel,
+        badgeClass: 'bg-emerald-950 text-emerald-300 border-emerald-500/40',
+        trialEndText,
+      };
+    }
+    if (sub?.status === 'canceled') {
+      return {
+        category: 'expired' as const,
+        label: 'Canceled',
+        tierLabel,
+        badgeClass: 'bg-zinc-800 text-zinc-400 border-zinc-700',
+        trialEndText,
+      };
+    }
+    if ((trial?.status === 'trialing' || trial?.hasSelectedPlan) && trialEndMs > now) {
+      const daysLeft = Math.max(1, Math.ceil((trialEndMs - now) / (1000 * 60 * 60 * 24)));
+      return {
+        category: 'trial_active' as const,
+        label: `Trial (${daysLeft}d)`,
+        tierLabel,
+        badgeClass: 'bg-sky-950 text-sky-300 border-sky-500/40',
+        trialEndText,
+      };
+    }
+    if (trialEndMs > 0 && trialEndMs <= now) {
+      return {
+        category: 'expired' as const,
+        label: 'Trial Expired',
+        tierLabel,
+        badgeClass: 'bg-red-950/70 text-red-300 border-red-500/40',
+        trialEndText,
+      };
+    }
+    return {
+      category: 'expired' as const,
+      label: 'No Active Plan',
+      tierLabel: '—',
+      badgeClass: 'bg-zinc-900 text-zinc-400 border-zinc-800',
+      trialEndText: '—',
+    };
+  };
+
+  const adminOverviewMetrics = (() => {
+    let activeTrials = 0;
+    let activeSubscribers = 0;
+    let expiredOrUnpaid = 0;
+    allOfficers.forEach((o) => {
+      const st = getMemberBillingStatus(o);
+      if (st.category === 'trial_active') activeTrials += 1;
+      else if (st.category === 'active_subscriber') activeSubscribers += 1;
+      else if (st.category === 'expired') expiredOrUnpaid += 1;
+    });
+    return {
+      totalUsers: allOfficers.length,
+      activeTrials,
+      activeSubscribers,
+      expiredOrUnpaid,
+    };
+  })();
+
+  const handleCreatePromoCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = newCodeStr.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if (!cleaned) {
+      setFeedbackMsg({ type: 'error', text: 'Enter a valid alphanumeric promo code.' });
+      return;
+    }
+    setSavingPromoCode(true);
+    try {
+      await createAgencyTrialCode(
+        {
+          code: cleaned,
+          days: Math.max(1, Number(newCodeDays) || 14),
+          tier: newCodeTier,
+          maxUses: Math.max(1, Number(newCodeMaxUses) || 50),
+          expiresAt: newCodeExpiresAt ? new Date(`${newCodeExpiresAt}T23:59:59`).toISOString() : undefined,
+          description: newCodeDesc.trim() || `${newCodeDays}-Day ${newCodeTier.toUpperCase()} Access Code`,
+          revoked: false,
+        },
+        user?.email || undefined
+      );
+      setNewCodeStr('');
+      setNewCodeDesc('');
+      setNewCodeExpiresAt('');
+      setFeedbackMsg({ type: 'success', text: `Promo code "${cleaned}" created and active in Firestore.` });
+      setTimeout(() => setFeedbackMsg(null), 4000);
+    } catch (err: any) {
+      setFeedbackMsg({ type: 'error', text: err?.message || 'Failed to create promo code.' });
+    } finally {
+      setSavingPromoCode(false);
+    }
+  };
+
+  const handleToggleRevokePromoCode = async (codeObj: TrialCodeConfig) => {
+    try {
+      await setTrialCodeRevoked(codeObj, !codeObj.revoked, user?.email || undefined);
+      setFeedbackMsg({
+        type: 'success',
+        text: `Code "${codeObj.code}" ${codeObj.revoked ? 'reactivated' : 'revoked'}.`,
+      });
+      setTimeout(() => setFeedbackMsg(null), 3500);
+    } catch (err: any) {
+      setFeedbackMsg({ type: 'error', text: err?.message || 'Failed to update code status.' });
+    }
+  };
+
+  const handleDeletePromoCode = async (code: string) => {
+    try {
+      await deleteAgencyTrialCode(code);
+      setFeedbackMsg({ type: 'success', text: `Code "${code}" deleted from Firestore.` });
+      setTimeout(() => setFeedbackMsg(null), 3500);
+    } catch (err: any) {
+      setFeedbackMsg({ type: 'error', text: err?.message || 'Failed to delete code.' });
+    }
+  };
 
   // Keep selectedTargetOfficer synced with live Firestore athlete records
   const liveSelectedOfficer = selectedTargetOfficer
@@ -485,7 +647,7 @@ export const OfficerPortalTab: React.FC<OfficerPortalTabProps> = ({
                 </>
               ) : (
                 <>
-                  Isolated training protocol prescribed specifically for <strong className="text-white">{currentAthlete.name}</strong> by Coach Aryan &quot;AJ&quot; Risner. Scoped strictly to your profile.
+                  Isolated training protocol prescribed specifically for <strong className="text-white">{currentAthlete.name}</strong> by Coach AJ Risner. Scoped strictly to your profile.
                 </>
               )}
             </p>
@@ -512,16 +674,56 @@ export const OfficerPortalTab: React.FC<OfficerPortalTabProps> = ({
       {/* SECTION 1: COACH / ADMIN MANAGEMENT VIEW */}
       {isCoachOrAdmin && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
               <Award className="w-5 h-5 text-amber-400" />
               <h2 className="text-lg font-athletic font-black uppercase tracking-wider text-white">
-                Coach Management: Unit Roster &amp; Assigned Programs
+                Owner Admin Console: Users, Billing &amp; Assigned Programs
               </h2>
             </div>
             <span className="text-xs text-zinc-400 font-mono tabular-nums">
-              Admin Access: {allOfficers.length} Members Registered
+              Owner Access: {allOfficers.length} Accounts Registered
             </span>
+          </div>
+
+          {/* Owner Admin Summary Metrics */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="p-4 rounded-xl bg-[#0e1217] border border-zinc-800">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase text-zinc-400">
+                <Users className="w-3.5 h-3.5 text-amber-400" />
+                <span>Total Users</span>
+              </div>
+              <div className="text-2xl font-black font-mono text-white tabular-nums mt-1">
+                {adminOverviewMetrics.totalUsers}
+              </div>
+            </div>
+            <div className="p-4 rounded-xl bg-[#0e1217] border border-sky-500/30">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase text-sky-300">
+                <Clock className="w-3.5 h-3.5 text-sky-400" />
+                <span>Active Trials</span>
+              </div>
+              <div className="text-2xl font-black font-mono text-sky-300 tabular-nums mt-1">
+                {adminOverviewMetrics.activeTrials}
+              </div>
+            </div>
+            <div className="p-4 rounded-xl bg-[#0e1217] border border-emerald-500/30">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase text-emerald-300">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Active Subscribers</span>
+              </div>
+              <div className="text-2xl font-black font-mono text-emerald-300 tabular-nums mt-1">
+                {adminOverviewMetrics.activeSubscribers}
+              </div>
+            </div>
+            <div className="p-4 rounded-xl bg-[#0e1217] border border-zinc-800">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase text-zinc-400">
+                <AlertCircle className="w-3.5 h-3.5 text-zinc-400" />
+                <span>Expired / Unpaid</span>
+              </div>
+              <div className="text-2xl font-black font-mono text-zinc-200 tabular-nums mt-1">
+                {adminOverviewMetrics.expiredOrUnpaid}
+              </div>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -545,43 +747,44 @@ export const OfficerPortalTab: React.FC<OfficerPortalTabProps> = ({
                   allOfficers.map((officer) => {
                     const isSelected = selectedTargetOfficer?.id === officer.id;
                     const assignedProg = allAssignedPrograms.find((p) => p.officerUserId === officer.id);
+                    const billingStatus = getMemberBillingStatus(officer);
 
                     return (
                       <div
                         key={officer.id}
                         onClick={() => setSelectedTargetOfficer(officer)}
-                        className={`p-3 rounded-lg border text-left cursor-pointer transition-all ${
+                        className={`p-3 rounded-lg border text-left cursor-pointer transition-all space-y-1.5 ${
                           isSelected
                             ? 'bg-amber-500/15 border-amber-500/70 shadow-md'
                             : 'bg-[#141a21]/70 border-zinc-800 hover:border-zinc-700 hover:bg-[#141a21]'
                         }`}
                       >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-full bg-gradient-to-br from-amber-600 to-amber-500 flex items-center justify-center text-xs font-black text-black">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-7 h-7 rounded-full bg-gradient-to-br from-amber-600 to-amber-500 flex items-center justify-center text-xs font-black text-black shrink-0">
                               {officer.name[0] || 'M'}
                             </div>
-                            <div>
-                              <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                                <span>{officer.name}</span>
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-white flex items-center gap-1.5 truncate">
+                                <span className="truncate">{officer.name}</span>
                                 {officer.id === user?.uid && (
-                                  <span className="text-[9px] px-1 bg-amber-500/30 text-amber-200 rounded">You</span>
+                                  <span className="text-[9px] px-1 bg-amber-500/30 text-amber-200 rounded shrink-0">You</span>
                                 )}
                               </div>
-                              <div className="text-[10px] text-zinc-400 font-mono truncate max-w-[140px]">
+                              <div className="text-[10px] text-zinc-400 font-mono truncate">
                                 {officer.email || 'Member Account'}
                               </div>
                             </div>
                           </div>
-                          {assignedProg ? (
-                            <span className="text-[10px] bg-emerald-950 text-emerald-400 border border-emerald-500/40 px-1.5 py-0.5 rounded font-bold">
-                              Assigned
-                            </span>
-                          ) : (
-                            <span className="text-[10px] bg-zinc-800 text-zinc-400 px-1.5 py-0.5 rounded">
-                              No Program
-                            </span>
-                          )}
+                          <span className={`text-[10px] border px-1.5 py-0.5 rounded font-bold shrink-0 ${billingStatus.badgeClass}`}>
+                            {billingStatus.label}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400 pl-9">
+                          <span>Tier: <strong className="text-zinc-200">{billingStatus.tierLabel}</strong> · {officer.joinedDate || '—'}</span>
+                          <span className={assignedProg ? 'text-emerald-400 font-bold' : 'text-zinc-500'}>
+                            {assignedProg ? 'Custom Prog' : `${(officer.assignedTrackIds || []).length} track(s)`}
+                          </span>
                         </div>
                       </div>
                     );
@@ -596,14 +799,25 @@ export const OfficerPortalTab: React.FC<OfficerPortalTabProps> = ({
                 <>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-800">
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <UserCheck className="w-5 h-5 text-amber-400" />
                         <h3 className="text-base font-bold text-white">
                           Selected: {selectedTargetOfficer.name}
                         </h3>
+                        {(() => {
+                          const st = getMemberBillingStatus(selectedTargetOfficer);
+                          return (
+                            <span className={`text-[10px] border px-2 py-0.5 rounded font-bold ${st.badgeClass}`}>
+                              {st.label} · {st.tierLabel}
+                            </span>
+                          );
+                        })()}
                       </div>
                       <p className="text-xs text-zinc-400 font-mono mt-0.5">
-                        UID: {selectedTargetOfficer.id} · Goal: {selectedTargetOfficer.primaryGoal} · Level: {selectedTargetOfficer.experienceLevel}
+                        {selectedTargetOfficer.email || 'No email'} · Joined: {selectedTargetOfficer.joinedDate || '—'} · Trial End: {getMemberBillingStatus(selectedTargetOfficer).trialEndText}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 font-mono mt-0.5">
+                        Goal: {selectedTargetOfficer.primaryGoal} · Level: {selectedTargetOfficer.experienceLevel}
                       </p>
                     </div>
 
@@ -1065,6 +1279,176 @@ export const OfficerPortalTab: React.FC<OfficerPortalTabProps> = ({
               </div>
             </form>
           </div>
+
+          {/* Owner Admin: Promo & Unit Trial Codes Manager */}
+          <div className="bg-[#0e1217] border border-zinc-800 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xl">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-800">
+              <div className="flex items-center gap-2.5">
+                <Ticket className="w-5 h-5 text-amber-400 shrink-0" />
+                <div>
+                  <h3 className="text-base font-athletic font-black uppercase tracking-wider text-white">
+                    Promo &amp; Unit Trial Codes Manager
+                  </h3>
+                  <p className="text-xs text-zinc-400">
+                    Create, track redemption counts, set expiration dates, or revoke unit/promotional access codes in Firestore.
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-mono text-amber-300 tabular-nums">
+                {promoCodes.length} Firestore {promoCodes.length === 1 ? 'Code' : 'Codes'}
+              </span>
+            </div>
+
+            {/* Create New Promo Code Form */}
+            <form onSubmit={handleCreatePromoCode} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 p-4 rounded-xl bg-[#090b0d] border border-zinc-800">
+              <div className="lg:col-span-2">
+                <label className="block text-[10px] font-mono uppercase text-zinc-400 mb-1">Code</label>
+                <input
+                  type="text"
+                  value={newCodeStr}
+                  onChange={(e) => setNewCodeStr(e.target.value.toUpperCase())}
+                  placeholder="UNIT2026"
+                  required
+                  className="w-full px-3 py-2 rounded-lg bg-[#141a21] border border-zinc-700 text-xs font-mono font-bold text-white uppercase focus:outline-none focus:border-amber-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-mono uppercase text-zinc-400 mb-1">Tier</label>
+                <select
+                  value={newCodeTier}
+                  onChange={(e) => setNewCodeTier(e.target.value as 'standard' | 'pro')}
+                  className="w-full px-3 py-2 rounded-lg bg-[#141a21] border border-zinc-700 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
+                >
+                  <option value="pro">Pro</option>
+                  <option value="standard">Standard</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[10px] font-mono uppercase text-zinc-400 mb-1">Days</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={365}
+                  value={newCodeDays}
+                  onChange={(e) => setNewCodeDays(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-lg bg-[#141a21] border border-zinc-700 text-xs font-mono text-white focus:outline-none focus:border-amber-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-mono uppercase text-zinc-400 mb-1">Max Uses</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={10000}
+                  value={newCodeMaxUses}
+                  onChange={(e) => setNewCodeMaxUses(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-lg bg-[#141a21] border border-zinc-700 text-xs font-mono text-white focus:outline-none focus:border-amber-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-mono uppercase text-zinc-400 mb-1">Expires (Opt)</label>
+                <input
+                  type="date"
+                  value={newCodeExpiresAt}
+                  onChange={(e) => setNewCodeExpiresAt(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-lg bg-[#141a21] border border-zinc-700 text-xs font-mono text-white focus:outline-none focus:border-amber-500"
+                />
+              </div>
+              <div className="sm:col-span-2 lg:col-span-4">
+                <label className="block text-[10px] font-mono uppercase text-zinc-400 mb-1">Description / Unit Label</label>
+                <input
+                  type="text"
+                  value={newCodeDesc}
+                  onChange={(e) => setNewCodeDesc(e.target.value)}
+                  placeholder="e.g., 30-Day Pro Trial for 3rd Battalion"
+                  className="w-full px-3 py-2 rounded-lg bg-[#141a21] border border-zinc-700 text-xs text-white focus:outline-none focus:border-amber-500"
+                />
+              </div>
+              <div className="sm:col-span-2 flex items-end">
+                <button
+                  type="submit"
+                  disabled={savingPromoCode}
+                  className="w-full py-2 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-black font-black text-xs uppercase tracking-wider font-athletic cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{savingPromoCode ? 'Creating...' : 'Create Code'}</span>
+                </button>
+              </div>
+            </form>
+
+            {/* Active & Revoked Codes Table */}
+            {promoCodes.length === 0 ? (
+              <div className="p-6 text-center rounded-xl border border-dashed border-zinc-800 text-xs text-zinc-400">
+                No custom promo codes stored in Firestore yet. Create a code above to issue unit trials or override/revoke legacy codes.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-zinc-800 text-[10px] font-mono uppercase text-zinc-400">
+                      <th className="py-2 pr-3">Code</th>
+                      <th className="py-2 px-2">Tier / Days</th>
+                      <th className="py-2 px-2">Redemptions</th>
+                      <th className="py-2 px-2">Expires</th>
+                      <th className="py-2 px-2">Status</th>
+                      <th className="py-2 pl-2 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-800/70">
+                    {promoCodes.map((c) => (
+                      <tr key={c.code} className="hover:bg-zinc-900/40">
+                        <td className="py-2.5 pr-3">
+                          <div className="font-mono font-bold text-amber-300">{c.code}</div>
+                          <div className="text-[10px] text-zinc-500">{c.description}</div>
+                        </td>
+                        <td className="py-2.5 px-2 font-mono text-zinc-200 uppercase">
+                          {c.tier} · {c.days}d
+                        </td>
+                        <td className="py-2.5 px-2 font-mono tabular-nums text-zinc-300">
+                          {c.currentUses ?? 0} / {c.maxUses ?? '∞'}
+                        </td>
+                        <td className="py-2.5 px-2 font-mono text-zinc-400">
+                          {c.expiresAt ? new Date(c.expiresAt).toLocaleDateString() : 'Never'}
+                        </td>
+                        <td className="py-2.5 px-2">
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                              c.revoked
+                                ? 'bg-red-950/70 text-red-300 border-red-500/40'
+                                : 'bg-emerald-950 text-emerald-300 border-emerald-500/40'
+                            }`}
+                          >
+                            {c.revoked ? 'Revoked' : 'Active'}
+                          </span>
+                        </td>
+                        <td className="py-2.5 pl-2 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleRevokePromoCode(c)}
+                              className="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[10px] font-bold cursor-pointer inline-flex items-center gap-1"
+                              title={c.revoked ? 'Reactivate code' : 'Revoke code'}
+                            >
+                              <Ban className="w-3 h-3" />
+                              <span>{c.revoked ? 'Restore' : 'Revoke'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeletePromoCode(c.code)}
+                              className="p-1.5 rounded text-zinc-500 hover:text-red-400 hover:bg-red-950/40 cursor-pointer"
+                              title="Delete code"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -1097,7 +1481,7 @@ export const OfficerPortalTab: React.FC<OfficerPortalTabProps> = ({
                 No Individual Program Assigned Yet
               </h3>
               <p className="text-sm text-zinc-300 max-w-lg mx-auto leading-relaxed">
-                Your account is ready for an individualized prescription. Once Coach Aryan &quot;AJ&quot; Risner creates your custom mission split, it will appear here instantly and exclusively on your account.
+                Your account is ready for an individualized prescription. Once Coach AJ Risner creates your custom mission split, it will appear here instantly and exclusively on your account.
               </p>
             </div>
 
@@ -1147,7 +1531,7 @@ export const OfficerPortalTab: React.FC<OfficerPortalTabProps> = ({
                 <div className="text-right shrink-0">
                   <span className="text-[11px] text-zinc-400 block font-mono">Prescribed By</span>
                   <span className="text-xs font-bold text-amber-400">
-                    {officerProgram.assignedByEmail || 'Aryan "AJ" Risner (Coach)'}
+                    {officerProgram.assignedByEmail || 'Coach AJ Risner'}
                   </span>
                 </div>
               </div>

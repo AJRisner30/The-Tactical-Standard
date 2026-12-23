@@ -213,10 +213,10 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
   const [runningDistancePreference, setRunningDistancePreference] = useState<string>('1.5 Miles (Military PT Standard)');
   const [cardioCircuitType, setCardioCircuitType] = useState<string>('Tactical HIIT & Combat Intervals');
 
-  // Injury & Physical Limitation state (auto-populated from athlete profile if available)
+  // Injury & Physical Limitation state (auto-populated strictly from saved injury constraints)
   const [selectedInjuries, setSelectedInjuries] = useState<string[]>(() => {
     const list: string[] = [];
-    const qConstraints = currentAthlete?.questionnaire?.injuryConstraints || currentAthlete?.notes || '';
+    const qConstraints = currentAthlete?.questionnaire?.injuryConstraints || '';
     if (/hip|labrum/i.test(qConstraints)) list.push('Torn Hip Labrum / FAI (Hip-Sparing)');
     if (/back|lumbar|disc|sciatica/i.test(qConstraints)) list.push('Lower Back / Lumbar Disc (Axial Deload)');
     if (/shoulder|rotator/i.test(qConstraints)) list.push('Shoulder Impingement / Rotator Cuff');
@@ -224,7 +224,7 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
     return list;
   });
   const [injuryNotes, setInjuryNotes] = useState<string>(() => {
-    return currentAthlete?.questionnaire?.injuryConstraints || currentAthlete?.notes || '';
+    return currentAthlete?.questionnaire?.injuryConstraints || '';
   });
 
   // UI state

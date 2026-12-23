@@ -42,7 +42,7 @@ export const RunPaceHrCalculator: React.FC = () => {
     { label: '800m Repeats', val: 0.4971, unit: 'miles' as const },
     { label: '1.0 Mile Peaking', val: 1.0, unit: 'miles' as const },
     { label: '1.5 Mi Military PT', val: 1.5, unit: 'miles' as const },
-    { label: '2.0 Mi ACFT Run', val: 2.0, unit: 'miles' as const },
+    { label: '2.0 Mi AFT Run', val: 2.0, unit: 'miles' as const },
     { label: '3.0 Mi Zone 2', val: 3.0, unit: 'miles' as const },
     { label: '5K (3.11 mi)', val: 3.10686, unit: 'miles' as const },
     { label: '5.0 Mi Base Run', val: 5.0, unit: 'miles' as const },
@@ -333,8 +333,8 @@ export const RunPaceHrCalculator: React.FC = () => {
               </span>
             </div>
             <h2 className="text-xl sm:text-3xl font-black uppercase tracking-tight text-white font-athletic flex items-center gap-2.5">
-              <Timer className="w-7 h-7 text-amber-400" />
-              Run Pace &amp; <span className="text-amber-400">Heart Rate</span> Calculator
+              <Timer className="w-7 h-7 text-amber-400 shrink-0" />
+              <span>Run Pace &amp; <span className="text-amber-400">Heart Rate</span> Calculator</span>
             </h2>
             <p className="text-xs sm:text-sm text-zinc-400 mt-1 max-w-2xl leading-relaxed">
               Calculate exact min/mile paces, target finish splits, and precise physiological heart rate zones (Karvonen HRR &amp; MHR models) for Zone 2 base runs, interval repeats, and combat PT readiness.

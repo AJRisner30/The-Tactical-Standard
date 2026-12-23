@@ -20,7 +20,7 @@ export interface GoalOptionItem {
 export const PAT_PREPARATION_OPTIONS = [
   {
     id: 'yes_upcoming_pat' as const,
-    label: 'YES — Preparing for Military PT Test (ACFT / PFT / CFT) or Selection',
+    label: 'YES — Preparing for Military PT Test (AFT / PFT / CFT) or Selection',
     badge: 'Triggers Universal Military PT Protocol',
     description:
       'Directly matches you to military PT & selection preparation (2-mile / 1.5-mile run, 300m–400m sprint shuttle, push-ups/HRP, 180 lb casualty drag, and obstacle conditioning).',
@@ -903,7 +903,7 @@ export function calculateProgramRecommendation(
     primaryRationale: `Matched to your Military track, ${abilityLevel} ability level (${fitnessTier}), and comprehensive combat-readiness goal. Delivers complete 52-week military strength, running endurance, sprint speed, and progressive rucking with every-4th-week 40% deloads.`,
     keyActionPoints: [
       abilityScalingSummary,
-      'Mandatory 10-Minute DIME Warm-Up before every session to protect hips, knees, shoulders, and lower back.',
+      'Recommended 10-Minute DIME Warm-Up before every session to protect hips, knees, shoulders, and lower back.',
       'Intra-session Set 1 auto-pacing automatically recommends weights for all subsequent sets to maintain target effort.',
     ],
     equipmentNotice: equipmentNoticeForSetup,

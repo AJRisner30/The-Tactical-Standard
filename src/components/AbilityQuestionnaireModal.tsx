@@ -748,7 +748,7 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
                       <span>
                         {activeTrack === 'law_enforcement'
                           ? 'Police Academy / PAT / Duty Test Prep'
-                          : 'Military PT Test (ACFT / PFT / CFT) & Selection Prep'}
+                          : 'Military PT Test (AFT / PFT / CFT) & Selection Prep'}
                       </span>
                     </label>
                     <span className="text-[10px] font-mono font-black uppercase px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
@@ -758,7 +758,7 @@ export const AbilityQuestionnaireModal: React.FC<AbilityQuestionnaireModalProps>
                   <p className="text-xs text-zinc-300 leading-snug">
                     {activeTrack === 'law_enforcement'
                       ? 'Are you currently preparing for a Police Academy PT test, POPAT/PAT agility course, or tactical unit selection?'
-                      : 'Are you currently preparing for an upcoming Military PT Test (ACFT, Marine PFT/CFT, Navy PRT, Air Force PT) or Selection Course?'}
+                      : 'Are you currently preparing for an upcoming Military PT Test (AFT, Marine PFT/CFT, Navy PRT, Air Force PT) or Selection Course?'}
                   </p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">

@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, collection, onSnapshot, Unsubscribe, updateDoc, increment } from 'firebase/firestore';
+import { doc, getDoc, setDoc, deleteDoc, collection, onSnapshot, Unsubscribe, updateDoc, increment } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { AthleteProfile, TrialActivationRecord, TrialCodeRecord } from '../types';
 import { getCurrentAthlete, updateAthleteProfile } from './athleteAuth';
@@ -7,6 +7,12 @@ import { saveAthleteToFirestore } from './firebaseSync';
 // Local storage key for tier override
 const STORAGE_TIER_OVERRIDE_KEY = 'rpa_tier_simulation_override_v1';
 const STORAGE_ACTIVE_TRIAL_CODE_KEY = 'tts_active_trial_code_v1';
+
+export type TrialCodeConfig = TrialCodeRecord & {
+  revoked?: boolean;
+  expiresAt?: string;
+  isRemote?: boolean;
+};
 
 /**
  * Predefined Military Free Trial Activation Codes
@@ -82,7 +88,41 @@ export async function validateTrialCode(rawCode: string): Promise<{
     return { valid: false, message: 'Please enter a valid activation code.' };
   }
 
-  // 1. Check predefined list
+  // 1. Check Firestore /trial_codes/{code} first (allows admin overrides, expiry, revocation, and custom codes)
+  let remoteFoundRevoked = false;
+  try {
+    const docRef = doc(db, 'trial_codes', code);
+    const snap = await getDoc(docRef);
+    if (snap.exists()) {
+      const data = snap.data() as TrialCodeRecord & { revoked?: boolean; expiresAt?: string };
+      if (data.revoked) {
+        remoteFoundRevoked = true;
+      } else if (data.expiresAt && Date.now() > new Date(data.expiresAt).getTime()) {
+        return { valid: false, message: 'This code has expired.' };
+      } else if (typeof data.maxUses === 'number' && typeof data.currentUses === 'number' && data.currentUses >= data.maxUses) {
+        return { valid: false, message: 'This code has reached its maximum redemptions.' };
+      } else {
+        return {
+          valid: true,
+          codeRecord: {
+            code,
+            days: data.days || 14,
+            tier: data.tier || 'pro',
+            description: data.description || `${data.days || 14}-Day Unit Trial`,
+          },
+          message: `Valid unit code! Grants ${data.days || 14} days of ${(data.tier || 'pro').toUpperCase()} access.`,
+        };
+      }
+    }
+  } catch (err) {
+    console.warn('[TrialCodes] Remote code check error:', err);
+  }
+
+  if (remoteFoundRevoked) {
+    return { valid: false, message: 'This code is no longer active.' };
+  }
+
+  // 2. Fallback to predefined codes (unless revoked in Firestore above)
   const defaultFound = DEFAULT_TRIAL_CODES.find((c) => c.code === code);
   if (defaultFound) {
     return {
@@ -92,35 +132,9 @@ export async function validateTrialCode(rawCode: string): Promise<{
     };
   }
 
-  // 2. Check Firestore /trial_codes/{code}
-  try {
-    const docRef = doc(db, 'trial_codes', code);
-    const snap = await getDoc(docRef);
-    if (snap.exists()) {
-      const data = snap.data() as TrialCodeRecord;
-      if (typeof data.maxUses === 'number' && typeof data.currentUses === 'number') {
-        if (data.currentUses >= data.maxUses) {
-          return { valid: false, message: 'This code has reached its maximum redemptions.' };
-        }
-      }
-      return {
-        valid: true,
-        codeRecord: {
-          code,
-          days: data.days || 14,
-          tier: data.tier || 'pro',
-          description: data.description || `${data.days || 14}-Day Unit Trial`,
-        },
-        message: `Valid unit code! Grants ${data.days || 14} days of ${data.tier || 'pro'} access.`,
-      };
-    }
-  } catch (err) {
-    console.warn('[TrialCodes] Remote code check error:', err);
-  }
-
   return {
     valid: false,
-    message: `Code "${code}" was not recognized. Try "TACTICALSTANDARD" or "DEPLOY30" for instant access.`,
+    message: `Code "${code}" was not recognized. Please double-check your unit or promo code and try again.`,
   };
 }
 
@@ -235,7 +249,7 @@ export function subscribeToCustomTrialCodes(
     return onSnapshot(
       collection(db, path),
       (snapshot) => {
-        const remoteCodes: TrialCodeRecord[] = [];
+        const remoteCodes: (TrialCodeRecord & { revoked?: boolean; expiresAt?: string; isRemote?: boolean })[] = [];
         snapshot.forEach((d) => {
           const data = d.data();
           remoteCodes.push({
@@ -247,12 +261,15 @@ export function subscribeToCustomTrialCodes(
             createdBy: data.createdBy,
             maxUses: data.maxUses,
             currentUses: data.currentUses || 0,
+            expiresAt: data.expiresAt,
+            revoked: Boolean(data.revoked),
+            isRemote: true,
           });
         });
 
-        // Merge defaults with custom remote codes (no duplicates)
-        const combinedMap = new Map<string, TrialCodeRecord>();
-        DEFAULT_TRIAL_CODES.forEach((c) => combinedMap.set(c.code, c));
+        // Merge defaults with custom remote codes (remote overrides default status)
+        const combinedMap = new Map<string, TrialCodeRecord & { revoked?: boolean; expiresAt?: string; isRemote?: boolean }>();
+        DEFAULT_TRIAL_CODES.forEach((c) => combinedMap.set(c.code, { ...c, isRemote: false }));
         remoteCodes.forEach((c) => combinedMap.set(c.code, c));
         onCodes(Array.from(combinedMap.values()));
       },
@@ -270,24 +287,73 @@ export function subscribeToCustomTrialCodes(
  * Allows Coach AJ to create or update an agency trial code in Firestore
  */
 export async function createAgencyTrialCode(
-  codeRecord: TrialCodeRecord,
+  codeRecord: TrialCodeRecord & { expiresAt?: string; revoked?: boolean },
   adminEmail?: string
 ): Promise<void> {
   const code = normalizeTrialCode(codeRecord.code);
   const path = `trial_codes/${code}`;
   try {
-    const cleanDoc: TrialCodeRecord = {
+    const cleanDoc: Record<string, unknown> = {
       code,
       days: Math.max(1, Math.min(365, codeRecord.days || 14)),
       tier: codeRecord.tier || 'pro',
       description: (codeRecord.description || `${codeRecord.days} Days Access`).slice(0, 150),
-      createdAt: new Date().toISOString(),
-      createdBy: adminEmail || 'risnerathletics@gmail.com',
+      createdAt: codeRecord.createdAt || new Date().toISOString(),
+      createdBy: adminEmail || 'risneraryan@gmail.com',
       maxUses: codeRecord.maxUses || 500,
-      currentUses: 0,
+      currentUses: codeRecord.currentUses || 0,
+      revoked: Boolean(codeRecord.revoked),
     };
+    if (codeRecord.expiresAt) {
+      cleanDoc.expiresAt = codeRecord.expiresAt;
+    }
     await setDoc(doc(db, 'trial_codes', code), cleanDoc);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+/**
+ * Revokes or re-activates a trial code in Firestore (also works to revoke default codes)
+ */
+export async function setTrialCodeRevoked(
+  codeRecord: TrialCodeRecord & { expiresAt?: string },
+  revoked: boolean,
+  adminEmail?: string
+): Promise<void> {
+  const code = normalizeTrialCode(codeRecord.code);
+  const path = `trial_codes/${code}`;
+  try {
+    await setDoc(
+      doc(db, 'trial_codes', code),
+      {
+        code,
+        days: codeRecord.days || 14,
+        tier: codeRecord.tier || 'pro',
+        description: codeRecord.description || '',
+        maxUses: codeRecord.maxUses || 500,
+        currentUses: codeRecord.currentUses || 0,
+        createdAt: codeRecord.createdAt || new Date().toISOString(),
+        createdBy: codeRecord.createdBy || adminEmail || 'risneraryan@gmail.com',
+        ...(codeRecord.expiresAt ? { expiresAt: codeRecord.expiresAt } : {}),
+        revoked,
+      },
+      { merge: true }
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+/**
+ * Deletes a custom trial code document from Firestore
+ */
+export async function deleteAgencyTrialCode(rawCode: string): Promise<void> {
+  const code = normalizeTrialCode(rawCode);
+  const path = `trial_codes/${code}`;
+  try {
+    await deleteDoc(doc(db, 'trial_codes', code));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }

@@ -153,7 +153,7 @@ export const ActivateTrialCodeModal: React.FC<ActivateTrialCodeModalProps> = ({
                       type="text"
                       value={codeInput}
                       onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-                      placeholder="E.G. PATROLREADY, DUTY30..."
+                      placeholder="Enter your unit or promo code"
                       autoFocus
                       className="w-full bg-[#0e1217] border border-zinc-700 focus:border-amber-500 rounded-2xl px-4 py-3.5 text-sm font-mono font-bold tracking-widest text-white placeholder-zinc-600 focus:outline-none transition shadow-inner"
                     />

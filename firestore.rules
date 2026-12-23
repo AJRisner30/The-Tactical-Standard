@@ -93,7 +93,7 @@ service cloud.firestore {
         isValidAthlete(incoming()) &&
         (!('userId' in existing()) || existing().userId == request.auth.uid || isAdmin());
       allow delete: if isSignedIn() && isValidId(athleteId) &&
-        (existing().userId == request.auth.uid || isAdmin());
+        (athleteId == request.auth.uid || existing().userId == request.auth.uid || isAdmin());
     }
 
     // ----------------------------------------------------
@@ -335,7 +335,15 @@ service cloud.firestore {
 
     match /trial_codes/{codeId} {
       allow get, list: if isSignedIn();
-      allow write: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        isSignedIn() &&
+        existing().revoked != true &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['currentUses']) &&
+        incoming().currentUses is number &&
+        incoming().currentUses == (existing().currentUses is number ? existing().currentUses + 1 : 1) &&
+        (!('maxUses' in existing()) || existing().maxUses == null || incoming().currentUses <= existing().maxUses)
+      );
     }
 
     // ----------------------------------------------------
@@ -343,7 +351,7 @@ service cloud.firestore {
     // ----------------------------------------------------
     function isValidActiveProgram(data) {
       return data.keys().hasAll(['user_id', 'active_track_id', 'volume_tier', 'constraint_mode', 'sequential_day_index']) &&
-        data.keys().hasOnly(['user_id', 'active_track_id', 'volume_tier', 'constraint_mode', 'sequential_day_index', 'completed_sessions_count', 'last_completed_date', 'updated_at']) &&
+        data.keys().hasOnly(['user_id', 'active_track_id', 'volume_tier', 'constraint_mode', 'sequential_day_index', 'completed_sessions_count', 'completed_day_keys', 'last_completed_date', 'updated_at']) &&
         data.user_id is string && data.user_id == request.auth.uid &&
         data.active_track_id is string && data.active_track_id.size() > 0 && data.active_track_id.size() <= 100 &&
         data.active_track_id.matches('^[a-zA-Z0-9_\\-:]+$') &&
@@ -351,6 +359,7 @@ service cloud.firestore {
         data.constraint_mode in ['full_duty', 'low_impact_rehab', 'minimal_gear'] &&
         data.sequential_day_index is number && data.sequential_day_index >= 1 && data.sequential_day_index <= 3650 &&
         (!('completed_sessions_count' in data) || data.completed_sessions_count == null || (data.completed_sessions_count is number && data.completed_sessions_count >= 0 && data.completed_sessions_count <= 10000)) &&
+        (!('completed_day_keys' in data) || data.completed_day_keys == null || (data.completed_day_keys is list && data.completed_day_keys.size() <= 400 && (data.completed_day_keys.size() == 0 || (data.completed_day_keys[0] is string && data.completed_day_keys[0].size() > 0 && data.completed_day_keys[0].size() <= 100)))) &&
         (!('last_completed_date' in data) || data.last_completed_date == null || (data.last_completed_date is string && data.last_completed_date.size() <= 40)) &&
         (!('updated_at' in data) || data.updated_at == null || (data.updated_at is string && data.updated_at.size() <= 100));
     }

@@ -9,6 +9,7 @@ import {
   Layers,
   Award,
   Shield,
+  CheckCircle2,
 } from 'lucide-react';
 import rawProgramFamilies from '../data/programFamilies.json';
 import {
@@ -30,6 +31,17 @@ import {
   getAssignedProgramIdSet,
   isProgramFamilyVisibleToAthlete,
 } from '../utils/programAccess';
+import {
+  PROGRAM_STATE_UPDATED_EVENT,
+  loadLocalUserProgramState,
+  makeFamilyDayCompletionKey,
+  sanitizeCompletedDayKeys,
+  saveUserActiveProgramToFirestore,
+  subscribeToUserActiveProgram,
+} from '../utils/trackStatePersistence';
+import { UserProgramState } from '../types/trainingTracks';
+import { getLocalTodayDateStr } from '../utils/dateUtils';
+import { MasterProfileSelectors } from './MasterProfileSelectors';
 
 interface ProgramFamiliesSectionProps {
   onStartWorkout: (program: WorkoutProgram) => void;
@@ -74,6 +86,62 @@ export const ProgramFamiliesSection: React.FC<ProgramFamiliesSectionProps> = ({
   );
   const [selectedWeekByFamily, setSelectedWeekByFamily] = useState<Record<string, number>>({});
   const [selectedDayByFamily, setSelectedDayByFamily] = useState<Record<string, number>>({});
+  const [showInlineTrackSwitcher, setShowInlineTrackSwitcher] = useState<boolean>(false);
+
+  const effectiveUserId = user?.uid || 'local-operator';
+  const [completedDayKeys, setCompletedDayKeys] = useState<string[]>(() =>
+    sanitizeCompletedDayKeys(loadLocalUserProgramState(effectiveUserId).completed_day_keys)
+  );
+
+  useEffect(() => {
+    setCompletedDayKeys(
+      sanitizeCompletedDayKeys(loadLocalUserProgramState(effectiveUserId).completed_day_keys)
+    );
+
+    const unsub = subscribeToUserActiveProgram(effectiveUserId, (incoming) => {
+      setCompletedDayKeys(sanitizeCompletedDayKeys(incoming.completed_day_keys));
+    });
+
+    const onUpdate = (evt: Event) => {
+      const incoming = (evt as CustomEvent<UserProgramState>).detail;
+      if (incoming && incoming.user_id === effectiveUserId) {
+        setCompletedDayKeys(sanitizeCompletedDayKeys(incoming.completed_day_keys));
+      }
+    };
+    window.addEventListener(PROGRAM_STATE_UPDATED_EVENT, onUpdate);
+
+    return () => {
+      window.removeEventListener(PROGRAM_STATE_UPDATED_EVENT, onUpdate);
+      unsub();
+    };
+  }, [effectiveUserId]);
+
+  const completedDayKeySet = useMemo(() => new Set(completedDayKeys), [completedDayKeys]);
+
+  const handleToggleFamilyDayDone = (familyId: string, weekNumber: number, dayNumber: number) => {
+    const dayKey = makeFamilyDayCompletionKey(familyId, weekNumber, dayNumber);
+    const current = loadLocalUserProgramState(effectiveUserId);
+    const existing = sanitizeCompletedDayKeys(current.completed_day_keys);
+    const wasDone = existing.includes(dayKey);
+    const nextKeys = wasDone
+      ? existing.filter((k) => k !== dayKey)
+      : sanitizeCompletedDayKeys([...existing, dayKey]);
+
+    const nextState: UserProgramState = {
+      ...current,
+      user_id: effectiveUserId,
+      completed_day_keys: nextKeys,
+      completed_sessions_count: wasDone
+        ? Math.max(0, (current.completed_sessions_count || 0) - 1)
+        : (current.completed_sessions_count || 0) + 1,
+      last_completed_date: wasDone
+        ? current.last_completed_date
+        : getLocalTodayDateStr(),
+      updated_at: new Date().toISOString(),
+    };
+    setCompletedDayKeys(nextKeys);
+    saveUserActiveProgramToFirestore(nextState).catch(() => {});
+  };
 
   useEffect(() => {
     setExpandedFamilyId(visibleFamilies[0]?.id || null);
@@ -125,13 +193,40 @@ export const ProgramFamiliesSection: React.FC<ProgramFamiliesSectionProps> = ({
 
         <button
           type="button"
-          onClick={onOpenProfileSettings}
-          className="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#262F40] bg-[#0B0E14] hover:border-amber-400/60 text-xs font-semibold text-slate-200 hover:text-amber-300 transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
+          onClick={() => setShowInlineTrackSwitcher((prev) => !prev)}
+          aria-expanded={showInlineTrackSwitcher}
+          className={`min-h-[34px] px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
+            showInlineTrackSwitcher
+              ? 'border-amber-400 bg-amber-500/15 text-amber-300'
+              : 'border-[#262F40] bg-[#0B0E14] hover:border-amber-400/60 text-slate-200 hover:text-amber-300'
+          }`}
         >
           <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" />
-          <span>Switch Track / Level</span>
+          <span>{showInlineTrackSwitcher ? 'Close Track Switcher' : 'Switch Track / Level'}</span>
         </button>
       </div>
+
+      {/* Inline Track / Branch / Ability Level Switcher */}
+      {showInlineTrackSwitcher && (
+        <div className="px-4 sm:px-5 py-4 border-b border-[#1E2635] bg-[#0B0E14] space-y-3 animate-in fade-in duration-150">
+          <MasterProfileSelectors compact />
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#1E2635]">
+            <span className="text-[11px] text-slate-400">
+              Changes apply immediately across your programs and calculators.
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setShowInlineTrackSwitcher(false);
+                onOpenProfileSettings();
+              }}
+              className="text-[11px] font-semibold text-amber-400 hover:text-amber-300 underline cursor-pointer whitespace-nowrap"
+            >
+              Open Full Account Settings
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Program Family Cards (Shown only when admin OR assigned to user) */}
       {(isOwnerAdmin || visibleFamilies.length > 0) && (
@@ -209,25 +304,42 @@ export const ProgramFamiliesSection: React.FC<ProgramFamiliesSectionProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    {activeVersion && currentWeek && currentDay && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const launchProgram = programFamilyDayToWorkoutProgram(
-                            family,
-                            activeVersion,
-                            currentWeek.weekNumber,
-                            currentDay,
-                            profile.level
-                          );
-                          onStartWorkout(launchProgram);
-                        }}
-                        className="min-h-[38px] px-3.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#0B0E14] text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
-                      >
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>Start Day {currentDay.dayNumber}</span>
-                      </button>
-                    )}
+                    {activeVersion && currentWeek && currentDay && (() => {
+                      const isCurrentFamilyDayDone = completedDayKeySet.has(
+                        makeFamilyDayCompletionKey(family.id, currentWeek.weekNumber, currentDay.dayNumber)
+                      );
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const launchProgram = programFamilyDayToWorkoutProgram(
+                              family,
+                              activeVersion,
+                              currentWeek.weekNumber,
+                              currentDay,
+                              profile.level
+                            );
+                            onStartWorkout(launchProgram);
+                          }}
+                          className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
+                            isCurrentFamilyDayDone
+                              ? 'bg-emerald-500 hover:bg-emerald-400 text-[#0B0E14]'
+                              : 'bg-amber-400 hover:bg-amber-300 text-[#0B0E14]'
+                          }`}
+                        >
+                          {isCurrentFamilyDayDone ? (
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          ) : (
+                            <Play className="w-3.5 h-3.5 fill-current" />
+                          )}
+                          <span>
+                            {isCurrentFamilyDayDone
+                              ? `Day ${currentDay.dayNumber} Done`
+                              : `Start Day ${currentDay.dayNumber}`}
+                          </span>
+                        </button>
+                      );
+                    })()}
 
                     {activeVersion && (
                       <button
@@ -297,6 +409,9 @@ export const ProgramFamiliesSection: React.FC<ProgramFamiliesSectionProps> = ({
 
                         {availableDays.map((d) => {
                           const isDayActive = d.dayNumber === currentDay.dayNumber;
+                          const isDayDone = completedDayKeySet.has(
+                            makeFamilyDayCompletionKey(family.id, currentWeek.weekNumber, d.dayNumber)
+                          );
                           return (
                             <button
                               key={d.dayNumber}
@@ -307,13 +422,18 @@ export const ProgramFamiliesSection: React.FC<ProgramFamiliesSectionProps> = ({
                                   [family.id]: d.dayNumber,
                                 }))
                               }
-                              className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold transition-colors cursor-pointer ${
+                              className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                                 isDayActive
-                                  ? 'bg-amber-400 text-[#0B0E14] font-bold'
+                                  ? isDayDone
+                                    ? 'bg-emerald-500 text-[#0B0E14] font-bold'
+                                    : 'bg-amber-400 text-[#0B0E14] font-bold'
+                                  : isDayDone
+                                  ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 hover:text-emerald-200'
                                   : 'bg-[#0B0E14] border border-[#262F40] text-slate-300 hover:text-white'
                               }`}
                             >
-                              Day {d.dayNumber}
+                              {isDayDone && <CheckCircle2 className="w-3 h-3 shrink-0" />}
+                              <span>Day {d.dayNumber}</span>
                             </button>
                           );
                         })}
@@ -323,9 +443,42 @@ export const ProgramFamiliesSection: React.FC<ProgramFamiliesSectionProps> = ({
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-xs font-semibold text-white">
-                        Week {currentWeek.weekNumber} · Day {currentDay.dayNumber}: {currentDay.title}
+                      <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                        <span>
+                          Week {currentWeek.weekNumber} · Day {currentDay.dayNumber}: {currentDay.title}
+                        </span>
+                        {completedDayKeySet.has(
+                          makeFamilyDayCompletionKey(family.id, currentWeek.weekNumber, currentDay.dayNumber)
+                        ) && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-400">
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>Done</span>
+                          </span>
+                        )}
                       </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleToggleFamilyDayDone(family.id, currentWeek.weekNumber, currentDay.dayNumber)
+                        }
+                        className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1 transition-colors ${
+                          completedDayKeySet.has(
+                            makeFamilyDayCompletionKey(family.id, currentWeek.weekNumber, currentDay.dayNumber)
+                          )
+                            ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                            : 'border-[#262F40] hover:border-emerald-500/45 text-slate-300 hover:text-emerald-300'
+                        }`}
+                      >
+                        <CheckCircle2 className="w-3 h-3 shrink-0" />
+                        <span>
+                          {completedDayKeySet.has(
+                            makeFamilyDayCompletionKey(family.id, currentWeek.weekNumber, currentDay.dayNumber)
+                          )
+                            ? 'Undo Done'
+                            : 'Mark Done'}
+                        </span>
+                      </button>
                     </div>
 
                     {/* Scaled Exercises List */}

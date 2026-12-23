@@ -202,6 +202,7 @@
         },
         "sequential_day_index": { "type": "number", "description": "1-based non-punitive sequential day index" },
         "completed_sessions_count": { "type": "number", "description": "Total completed sessions across all tracks" },
+        "completed_day_keys": { "type": "array", "description": "Bounded list of completed workout day keys (max 400) for the active program, cleared on program switch" },
         "last_completed_date": { "type": "string", "maxLength": 40, "description": "ISO date of last completed session" },
         "updated_at": { "type": "string", "maxLength": 100, "description": "Last update ISO timestamp" }
       },

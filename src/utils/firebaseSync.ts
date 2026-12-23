@@ -3,6 +3,7 @@ import {
   doc, 
   setDoc, 
   deleteDoc, 
+  getDocs,
   query, 
   where, 
   onSnapshot, 
@@ -844,7 +845,7 @@ export async function saveCoachProgramToFirestore(
   const effectiveUser = getEffectiveCurrentUser();
   const currentEmail = (effectiveUser?.email || '').trim().toLowerCase();
   if (currentEmail !== 'risneraryan@gmail.com') {
-    throw new Error('Unauthorized: Only Coach Aryan Risner may publish shared custom programs.');
+    throw new Error('Unauthorized: Only Coach AJ Risner may publish shared custom programs.');
   }
   if (!auth.currentUser) {
     return;
@@ -889,7 +890,7 @@ export async function deleteCoachProgramFromFirestore(programId: string): Promis
   const effectiveUser = getEffectiveCurrentUser();
   const currentEmail = (effectiveUser?.email || '').trim().toLowerCase();
   if (currentEmail !== 'risneraryan@gmail.com') {
-    throw new Error('Unauthorized: Only Coach Aryan Risner may delete shared custom programs.');
+    throw new Error('Unauthorized: Only Coach AJ Risner may delete shared custom programs.');
   }
   if (!auth.currentUser) {
     return;
@@ -1094,6 +1095,47 @@ export async function deleteRuckLogFromFirestore(ruckId: string): Promise<void> 
     await deleteDoc(doc(db, 'ruckLogs', ruckId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+/**
+ * Deletes all user-owned Firestore documents when a member chooses to delete their account.
+ * Strictly scoped to the authenticated user's own UID.
+ */
+export async function deleteAllUserDataFromFirestore(userId: string): Promise<void> {
+  if (!auth.currentUser || auth.currentUser.uid !== userId) return;
+
+  const userScopedCollections: Array<{ name: string; field: 'userId' | 'user_id' }> = [
+    { name: 'workoutLogs', field: 'userId' },
+    { name: 'customPrograms', field: 'userId' },
+    { name: 'ruckLogs', field: 'userId' },
+    { name: 'ptTestLogs', field: 'userId' },
+    { name: 'user_benchmarks_and_logs', field: 'user_id' },
+  ];
+
+  for (const col of userScopedCollections) {
+    try {
+      const snap = await getDocs(query(collection(db, col.name), where(col.field, '==', userId)));
+      for (const d of snap.docs) {
+        await deleteDoc(doc(db, col.name, d.id)).catch(() => {});
+      }
+    } catch (err) {
+      console.warn(`[AccountDeletion] Cleanup note for ${col.name}:`, err);
+    }
+  }
+
+  const directDocs: Array<[string, string]> = [
+    ['athletes', userId],
+    ['user_active_program', userId],
+    ['user_master_profiles', userId],
+  ];
+
+  for (const [colName, docId] of directDocs) {
+    try {
+      await deleteDoc(doc(db, colName, docId));
+    } catch (err) {
+      console.warn(`[AccountDeletion] Cleanup note for ${colName}/${docId}:`, err);
+    }
   }
 }
 

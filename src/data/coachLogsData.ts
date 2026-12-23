@@ -1,7 +1,7 @@
 import { WorkoutSessionLog } from '../types';
 
 export const COACH_AJ_EMAIL = 'risneraryan@gmail.com';
-export const COACH_AJ_NAME = 'Aryan "AJ" Risner';
+export const COACH_AJ_NAME = 'Coach AJ Risner';
 export const COACH_AJ_ATHLETE_ID = 'athlete-aj-risner';
 
 /**

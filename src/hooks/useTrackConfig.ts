@@ -83,7 +83,7 @@ export function getTrackConfig(
       activeSponsors,
       branchLabel: branchMeta?.label || 'U.S. Army',
       branchShortLabel: branchMeta?.shortLabel || 'Army',
-      branchTestName: branchMeta?.testName || 'Army Fitness Test (AFT / ACFT)',
+      branchTestName: branchMeta?.testName || 'Army Fitness Test (AFT)',
     };
   }
 

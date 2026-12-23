@@ -13,8 +13,9 @@ import { useMasterProfile } from '../context/MasterProfileContext';
 import { useFirebase } from '../context/FirebaseContext';
 import { MILITARY_BRANCH_OPTIONS, MilitaryBranch } from '../types/programFamilies';
 import {
-  evaluateBranchFitnessTest,
+  evaluateTestConfig,
   getBranchTestConfig,
+  getMarineCftConfig,
   MILITARY_TESTS_DATASET,
   MilitaryTestSex,
 } from '../utils/militaryTestScorer';
@@ -39,6 +40,7 @@ export const MilitaryFitnessTestCalculator: React.FC<MilitaryFitnessTestCalculat
   );
   const { profile, updateProfile } = useMasterProfile();
   const [selectedBranch, setSelectedBranch] = useState<MilitaryBranch>(profile.militaryBranch);
+  const [marineTestVariant, setMarineTestVariant] = useState<'pft' | 'cft'>('pft');
   const [sex, setSex] = useState<MilitaryTestSex>('male');
   const [ageGroup, setAgeGroup] = useState<string>(() => {
     const cfg = getBranchTestConfig(profile.militaryBranch);
@@ -52,7 +54,17 @@ export const MilitaryFitnessTestCalculator: React.FC<MilitaryFitnessTestCalculat
     setSelectedBranch(profile.militaryBranch);
   }, [profile.militaryBranch]);
 
-  const branchConfig = useMemo(() => getBranchTestConfig(selectedBranch), [selectedBranch]);
+  const activeStorageKey =
+    selectedBranch === 'marine_corps' && marineTestVariant === 'cft'
+      ? 'marine_corps_cft'
+      : selectedBranch;
+
+  const branchConfig = useMemo(() => {
+    if (selectedBranch === 'marine_corps' && marineTestVariant === 'cft') {
+      return getMarineCftConfig();
+    }
+    return getBranchTestConfig(selectedBranch);
+  }, [selectedBranch, marineTestVariant]);
 
   // Keep ageGroup valid whenever branch switches
   useEffect(() => {
@@ -66,19 +78,19 @@ export const MilitaryFitnessTestCalculator: React.FC<MilitaryFitnessTestCalculat
     branchConfig.events.forEach((ev) => {
       defaults[ev.id] = ev.defaultValue;
     });
-    return { ...defaults, ...(inputsByBranch[selectedBranch] || {}) };
-  }, [branchConfig, inputsByBranch, selectedBranch]);
+    return { ...defaults, ...(inputsByBranch[activeStorageKey] || {}) };
+  }, [branchConfig, inputsByBranch, activeStorageKey]);
 
   const evaluation = useMemo(
-    () => evaluateBranchFitnessTest(selectedBranch, sex, ageGroup, currentInputs),
-    [selectedBranch, sex, ageGroup, currentInputs]
+    () => evaluateTestConfig(branchConfig, sex, ageGroup, currentInputs),
+    [branchConfig, sex, ageGroup, currentInputs]
   );
 
   const handleInputChange = (eventId: string, value: string) => {
     setInputsByBranch((prev) => ({
       ...prev,
-      [selectedBranch]: {
-        ...(prev[selectedBranch] || {}),
+      [activeStorageKey]: {
+        ...(prev[activeStorageKey] || {}),
         [eventId]: value,
       },
     }));
@@ -87,7 +99,7 @@ export const MilitaryFitnessTestCalculator: React.FC<MilitaryFitnessTestCalculat
   const handleResetBranch = () => {
     setInputsByBranch((prev) => {
       const next = { ...prev };
-      delete next[selectedBranch];
+      delete next[activeStorageKey];
       return next;
     });
   };
@@ -146,16 +158,43 @@ export const MilitaryFitnessTestCalculator: React.FC<MilitaryFitnessTestCalculat
           </div>
         </div>
 
-        {/* Sex + Age Bracket Bar */}
+        {/* Sex + Age Bracket Bar (+ Marine Corps PFT / CFT Toggle) */}
         <div className="mt-5 pt-4 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
+            {selectedBranch === 'marine_corps' && (
+              <div className="inline-flex bg-zinc-950 border border-amber-500/40 rounded-xl p-1">
+                <button
+                  type="button"
+                  onClick={() => setMarineTestVariant('pft')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                    marineTestVariant === 'pft'
+                      ? 'bg-amber-500 text-zinc-950'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  USMC PFT
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMarineTestVariant('cft')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                    marineTestVariant === 'cft'
+                      ? 'bg-amber-500 text-zinc-950'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  USMC CFT
+                </button>
+              </div>
+            )}
+
             <div className="inline-flex bg-zinc-950 border border-zinc-800 rounded-xl p-1">
               {(['male', 'female'] as MilitaryTestSex[]).map((option) => (
                 <button
                   key={option}
                   type="button"
                   onClick={() => setSex(option)}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors ${
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
                     sex === option
                       ? 'bg-amber-500 text-zinc-950'
                       : 'text-zinc-400 hover:text-white'

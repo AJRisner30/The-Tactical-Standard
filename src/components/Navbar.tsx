@@ -315,7 +315,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="my-1.5 border-t border-[#262F40]" />
 
                 <div className="px-3 py-1 text-[11px] font-medium text-slate-500">
-                  {trackConfig.activeSponsors.length > 0 ? 'Community & Partner' : 'Community'}
+                  {trackConfig.activeSponsors.length > 0 ? 'Coach & Partner' : 'Coach & Support'}
                 </div>
 
                 {trackConfig.activeSponsors.map((sponsor) => (

@@ -280,7 +280,7 @@ export const ReadinessScoreCard: React.FC<ReadinessScoreCardProps> = ({
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
             <span className="text-[11px] font-black uppercase tracking-wider text-amber-300 font-athletic">
-              Coach Aryan&apos;s Tactical Advisory
+              Coach AJ&apos;s Tactical Advisory
             </span>
           </div>
           <p className="text-xs text-zinc-300 leading-relaxed font-sans">

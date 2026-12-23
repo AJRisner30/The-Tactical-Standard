@@ -131,7 +131,7 @@ export const DimeWarmupBlock: React.FC<DimeWarmupBlockProps> = ({
 
             <div className="pl-6">
               <h4 className="text-sm sm:text-base font-semibold text-white">
-                Mandatory 10-Minute DIME Warm-Up
+                Recommended 10-Minute DIME Warm-Up
               </h4>
               <p className="text-xs text-slate-400 mt-0.5">
                 9 dynamic movements ({doneCount}/{totalSteps} checked) · Primes hips, knees, core &amp; CNS before Exercise 01
@@ -295,7 +295,7 @@ export const DimeWarmupBlock: React.FC<DimeWarmupBlockProps> = ({
             </div>
 
             <h3 className="text-xl sm:text-2xl font-black text-white font-athletic tracking-wide uppercase">
-              Mandatory 10-Minute DIME Warm-Up
+              Recommended 10-Minute DIME Warm-Up
             </h3>
             <p className="text-xs text-zinc-400 leading-relaxed max-w-2xl">
               Complete 1 crisp circuit of these 9 Dynamic Integrated Movement Enhancement (DIME) drills to lubricate joints and prime your CNS before lifting or running—or skip straight to Exercise 1 anytime.

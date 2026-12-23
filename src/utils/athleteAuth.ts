@@ -27,7 +27,7 @@ export const DEFAULT_ATHLETES: AthleteProfile[] = [
 // Coach private profile - only activated upon explicit PIN authentication, never listed for public selection
 export const COACH_PROFILE: AthleteProfile = {
   id: 'athlete-aj-risner',
-  name: 'Aryan "AJ" Risner',
+  name: 'Coach AJ Risner',
   email: 'risneraryan@gmail.com',
   pin: '1234',
   avatarColor: 'from-amber-500 to-stone-900',

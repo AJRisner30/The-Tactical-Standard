@@ -708,5 +708,117 @@
         }
       ]
     }
+  },
+  "extraTests": {
+    "marine_corps_cft": {
+      "id": "marine_corps",
+      "branchName": "U.S. Marine Corps",
+      "testName": "Marine Corps Combat Fitness Test (CFT)",
+      "shortName": "USMC CFT",
+      "scoringMode": "sum",
+      "maxTotalScore": 300,
+      "minTotalPass": 150,
+      "requireAllEventsPass": true,
+      "standardNote": "300-point combat scale (100 points per event): 880-Yard Movement to Contact (MTC), 30 lb Ammunition Can Lifts (2 Min), and 300-Yard Maneuver Under Fire (MANUF). 1st Class: 235+, 2nd Class: 200+, 3rd Class: 150+.",
+      "ageGroups": ["17-20", "21-25", "26-30", "31-35", "36-40", "41+"],
+      "tiers": [
+        { "label": "1st Class CFT", "minScore": 235, "color": "emerald" },
+        { "label": "2nd Class CFT", "minScore": 200, "color": "blue" },
+        { "label": "3rd Class CFT", "minScore": 150, "color": "amber" },
+        { "label": "Failed CFT", "minScore": 0, "color": "red" }
+      ],
+      "events": [
+        {
+          "id": "mtc_880yd",
+          "name": "Movement to Contact (880 yd)",
+          "unit": "mm:ss",
+          "inputType": "time",
+          "direction": "lower_better",
+          "maxPoints": 100,
+          "minPassPoints": 40,
+          "placeholder": "2:55",
+          "defaultValue": "2:55",
+          "hint": "Timed 880-yard sprint in boots & utilities (100 pts max)",
+          "standards": {
+            "male": {
+              "17-20": [{ "value": 218, "points": 40 }, { "value": 192, "points": 65 }, { "value": 175, "points": 83 }, { "value": 158, "points": 100 }],
+              "21-25": [{ "value": 225, "points": 40 }, { "value": 195, "points": 65 }, { "value": 176, "points": 83 }, { "value": 158, "points": 100 }],
+              "26-30": [{ "value": 231, "points": 40 }, { "value": 200, "points": 65 }, { "value": 180, "points": 83 }, { "value": 161, "points": 100 }],
+              "31-35": [{ "value": 238, "points": 40 }, { "value": 205, "points": 65 }, { "value": 185, "points": 83 }, { "value": 165, "points": 100 }],
+              "36-40": [{ "value": 245, "points": 40 }, { "value": 212, "points": 65 }, { "value": 190, "points": 83 }, { "value": 170, "points": 100 }],
+              "41+":   [{ "value": 255, "points": 40 }, { "value": 220, "points": 65 }, { "value": 198, "points": 83 }, { "value": 177, "points": 100 }]
+            },
+            "female": {
+              "17-20": [{ "value": 263, "points": 40 }, { "value": 232, "points": 65 }, { "value": 212, "points": 83 }, { "value": 193, "points": 100 }],
+              "21-25": [{ "value": 270, "points": 40 }, { "value": 236, "points": 65 }, { "value": 215, "points": 83 }, { "value": 195, "points": 100 }],
+              "26-30": [{ "value": 277, "points": 40 }, { "value": 242, "points": 65 }, { "value": 220, "points": 83 }, { "value": 199, "points": 100 }],
+              "31-35": [{ "value": 284, "points": 40 }, { "value": 248, "points": 65 }, { "value": 225, "points": 83 }, { "value": 204, "points": 100 }],
+              "36-40": [{ "value": 292, "points": 40 }, { "value": 255, "points": 65 }, { "value": 232, "points": 83 }, { "value": 210, "points": 100 }],
+              "41+":   [{ "value": 305, "points": 40 }, { "value": 265, "points": 65 }, { "value": 240, "points": 83 }, { "value": 218, "points": 100 }]
+            }
+          }
+        },
+        {
+          "id": "ammo_can_lifts",
+          "name": "Ammo Can Lifts (30 lb, 2 Min)",
+          "unit": "reps",
+          "inputType": "number",
+          "direction": "higher_better",
+          "maxPoints": 100,
+          "minPassPoints": 40,
+          "placeholder": "95",
+          "defaultValue": "95",
+          "hint": "Overhead 30 lb ammunition can presses in 2 minutes (100 pts max)",
+          "standards": {
+            "male": {
+              "17-20": [{ "value": 60, "points": 40 }, { "value": 78, "points": 65 }, { "value": 92, "points": 83 }, { "value": 106, "points": 100 }],
+              "21-25": [{ "value": 62, "points": 40 }, { "value": 82, "points": 65 }, { "value": 98, "points": 83 }, { "value": 115, "points": 100 }],
+              "26-30": [{ "value": 65, "points": 40 }, { "value": 85, "points": 65 }, { "value": 102, "points": 83 }, { "value": 120, "points": 100 }],
+              "31-35": [{ "value": 62, "points": 40 }, { "value": 82, "points": 65 }, { "value": 98, "points": 83 }, { "value": 115, "points": 100 }],
+              "36-40": [{ "value": 58, "points": 40 }, { "value": 77, "points": 65 }, { "value": 93, "points": 83 }, { "value": 109, "points": 100 }],
+              "41+":   [{ "value": 54, "points": 40 }, { "value": 72, "points": 65 }, { "value": 87, "points": 83 }, { "value": 102, "points": 100 }]
+            },
+            "female": {
+              "17-20": [{ "value": 33, "points": 40 }, { "value": 46, "points": 65 }, { "value": 56, "points": 83 }, { "value": 66, "points": 100 }],
+              "21-25": [{ "value": 35, "points": 40 }, { "value": 49, "points": 65 }, { "value": 61, "points": 83 }, { "value": 75, "points": 100 }],
+              "26-30": [{ "value": 35, "points": 40 }, { "value": 49, "points": 65 }, { "value": 61, "points": 83 }, { "value": 75, "points": 100 }],
+              "31-35": [{ "value": 33, "points": 40 }, { "value": 47, "points": 65 }, { "value": 59, "points": 83 }, { "value": 72, "points": 100 }],
+              "36-40": [{ "value": 30, "points": 40 }, { "value": 44, "points": 65 }, { "value": 55, "points": 83 }, { "value": 67, "points": 100 }],
+              "41+":   [{ "value": 27, "points": 40 }, { "value": 40, "points": 65 }, { "value": 51, "points": 83 }, { "value": 62, "points": 100 }]
+            }
+          }
+        },
+        {
+          "id": "manuf_300yd",
+          "name": "Maneuver Under Fire (300 yd)",
+          "unit": "mm:ss",
+          "inputType": "time",
+          "direction": "lower_better",
+          "maxPoints": 100,
+          "minPassPoints": 40,
+          "placeholder": "2:25",
+          "defaultValue": "2:25",
+          "hint": "300-yd combat shuttle: sprints, crawl, casualty drag/carry, ammo carry & grenade throw",
+          "standards": {
+            "male": {
+              "17-20": [{ "value": 195, "points": 40 }, { "value": 168, "points": 65 }, { "value": 150, "points": 83 }, { "value": 132, "points": 100 }],
+              "21-25": [{ "value": 197, "points": 40 }, { "value": 169, "points": 65 }, { "value": 150, "points": 83 }, { "value": 130, "points": 100 }],
+              "26-30": [{ "value": 203, "points": 40 }, { "value": 174, "points": 65 }, { "value": 154, "points": 83 }, { "value": 134, "points": 100 }],
+              "31-35": [{ "value": 210, "points": 40 }, { "value": 180, "points": 65 }, { "value": 159, "points": 83 }, { "value": 139, "points": 100 }],
+              "36-40": [{ "value": 218, "points": 40 }, { "value": 186, "points": 65 }, { "value": 165, "points": 83 }, { "value": 144, "points": 100 }],
+              "41+":   [{ "value": 228, "points": 40 }, { "value": 195, "points": 65 }, { "value": 173, "points": 83 }, { "value": 152, "points": 100 }]
+            },
+            "female": {
+              "17-20": [{ "value": 248, "points": 40 }, { "value": 215, "points": 65 }, { "value": 192, "points": 83 }, { "value": 169, "points": 100 }],
+              "21-25": [{ "value": 250, "points": 40 }, { "value": 216, "points": 65 }, { "value": 193, "points": 83 }, { "value": 168, "points": 100 }],
+              "26-30": [{ "value": 256, "points": 40 }, { "value": 221, "points": 65 }, { "value": 198, "points": 83 }, { "value": 173, "points": 100 }],
+              "31-35": [{ "value": 263, "points": 40 }, { "value": 227, "points": 65 }, { "value": 203, "points": 83 }, { "value": 178, "points": 100 }],
+              "36-40": [{ "value": 272, "points": 40 }, { "value": 235, "points": 65 }, { "value": 210, "points": 83 }, { "value": 185, "points": 100 }],
+              "41+":   [{ "value": 284, "points": 40 }, { "value": 245, "points": 65 }, { "value": 219, "points": 83 }, { "value": 194, "points": 100 }]
+            }
+          }
+        }
+      ]
+    }
   }
 }

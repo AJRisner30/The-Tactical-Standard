@@ -211,7 +211,7 @@ function assertCoachWriteAuthorization(): void {
   const effectiveUser = getEffectiveCurrentUser();
   const email = (effectiveUser?.email || auth.currentUser?.email || '').trim().toLowerCase();
   if (!isMasterExemptAccount(email)) {
-    throw new Error('Unauthorized: Only Coach Aryan Risner can modify exercise ordering.');
+    throw new Error('Unauthorized: Only Coach AJ Risner can modify exercise ordering.');
   }
 }
 
