@@ -74,6 +74,12 @@ import {
   DIME_WARMUP_ROUTINE,
   DimeWarmupStatus,
 } from './DimeWarmupBlock';
+import { GuidedWarmupModal } from './GuidedWarmupModal';
+import {
+  inferWorkoutModality,
+  MODALITY_DISPLAY_LABELS,
+  getStoredFastTrackPreference,
+} from '../utils/warmupModality';
 import { WorkoutShareModal } from './WorkoutShareModal';
 import { ShareableWorkout, plannedSessionToShareable } from '../utils/workoutSocialShare';
 import {
@@ -256,6 +262,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [expandedWarmupId, setExpandedWarmupId] = useState<string | null>(null);
   const [dimeStatusBySession, setDimeStatusBySession] = useState<Record<string, DimeWarmupStatus>>({});
   const [dimeStepsBySession, setDimeStepsBySession] = useState<Record<string, string[]>>({});
+  const [isGuidedWarmupOpen, setIsGuidedWarmupOpen] = useState<boolean>(false);
   const [sharingPlannedWorkout, setSharingPlannedWorkout] = useState<ShareableWorkout | null>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
@@ -1777,6 +1784,42 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             ) : (
               <>
                 {(() => {
+                  const dayModality = inferWorkoutModality({
+                    title: displayedTrack.title,
+                    focus: transformed.focus,
+                    category: displayedTrack.category,
+                    exercises: transformed.exercises,
+                  });
+                  return (
+                    <div className="px-4 sm:px-6 py-3 bg-[#0e1217] border-b border-[#222B3B] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2 text-xs text-slate-400 font-mono">
+                          <span className="text-amber-400 font-semibold">Universal Tactical Warm-Up</span>
+                          <span aria-hidden="true" className="text-slate-600">·</span>
+                          <span>
+                            {dayModality === 'STRENGTH' || dayModality === 'HYPERTROPHY'
+                              ? 'General Prep'
+                              : `${MODALITY_DISPLAY_LABELS[dayModality]} Primer`}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-400">
+                          Guided 1-card mobility &amp; primer flow before Exercise 1.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsGuidedWarmupOpen(true)}
+                        className="min-h-[40px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0B0E14] text-xs font-black uppercase tracking-wider transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                      >
+                        <Flame className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          Start Guided Warm-Up ({getStoredFastTrackPreference() ? '5' : '10'} min)
+                        </span>
+                      </button>
+                    </div>
+                  );
+                })()}
+                {(() => {
                   const sessionKey = `${displayedTrack.id}-w${currentWeekNumber}-d${currentDayInWeek}`;
                   const sessionDimeStatus: DimeWarmupStatus = dimeStatusBySession[sessionKey] || 'pending';
                   const sessionDimeSteps: string[] = dimeStepsBySession[sessionKey] || [];
@@ -2520,6 +2563,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <WorkoutShareModal
         workout={sharingPlannedWorkout}
         onClose={() => setSharingPlannedWorkout(null)}
+      />
+
+      <GuidedWarmupModal
+        isOpen={isGuidedWarmupOpen}
+        modality={inferWorkoutModality({
+          title: displayedTrack.title,
+          focus: transformed.focus,
+          category: displayedTrack.category,
+          exercises: transformed.exercises,
+        })}
+        onComplete={() => {
+          setIsGuidedWarmupOpen(false);
+          handleLaunchSession(transformed, Boolean(activeFlexAdaptation));
+        }}
+        onSkip={() => {
+          setIsGuidedWarmupOpen(false);
+        }}
       />
     </div>
   );

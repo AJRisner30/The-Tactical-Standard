@@ -57,6 +57,12 @@ import {
   ExerciseSwapModal,
   SwappedExerciseSuggestion,
 } from './ExerciseSwapModal';
+import { GuidedWarmupModal } from './GuidedWarmupModal';
+import {
+  inferWorkoutModality,
+  MODALITY_DISPLAY_LABELS,
+  getStoredFastTrackPreference,
+} from '../utils/warmupModality';
 import { inferMovementPattern } from '../types/programFamilies';
 
 interface ActiveWorkoutModalProps {
@@ -488,9 +494,19 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
     });
   });
 
-  const [activeStage, setActiveStage] = useState<'dime_warmup' | 'exercises'>('dime_warmup');
+  const [activeStage, setActiveStage] = useState<'dime_warmup' | 'exercises'>('exercises');
   const [dimeWarmupStatus, setDimeWarmupStatus] = useState<DimeWarmupStatus>('pending');
   const [completedDimeStepIds, setCompletedDimeStepIds] = useState<string[]>([]);
+  const [isGuidedWarmupOpen, setIsGuidedWarmupOpen] = useState<boolean>(false);
+  const [guidedWarmupCompleted, setGuidedWarmupCompleted] = useState<boolean>(false);
+
+  const workoutModality = inferWorkoutModality({
+    title: program.title,
+    subtitle: program.subtitle,
+    category: program.category,
+    description: program.description,
+    exercises,
+  });
 
   const [activeExerciseIndex, setActiveExerciseIndex] = useState<number>(0);
   const [subsequentSetPacingMap, setSubsequentSetPacingMap] = useState<
@@ -1690,7 +1706,54 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
           currentExercise && (
           <div className="flex-1 p-3 sm:p-5 md:p-6 overflow-y-auto bg-[#090b0d]">
             <div className="max-w-3xl mx-auto space-y-4 sm:space-y-5">
-              
+              {/* Universal Tactical Warm-Up Trigger Right Above Exercise 1 */}
+              {activeExerciseIndex === 0 && (
+                <div className="bg-[#0e1217] border border-zinc-800/90 rounded-2xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono">
+                      <span className={guidedWarmupCompleted ? 'text-emerald-400 font-semibold' : 'text-amber-400 font-semibold'}>
+                        {guidedWarmupCompleted ? 'Warm-Up Complete' : 'Universal Tactical Warm-Up'}
+                      </span>
+                      <span aria-hidden="true" className="text-zinc-600">·</span>
+                      <span>
+                        {workoutModality === 'STRENGTH' || workoutModality === 'HYPERTROPHY'
+                          ? 'General Prep'
+                          : `${MODALITY_DISPLAY_LABELS[workoutModality]} Primer`}
+                      </span>
+                      <span aria-hidden="true" className="text-zinc-600">·</span>
+                      <span>Zero log impact</span>
+                    </div>
+                    <p className="text-xs text-zinc-400">
+                      One-card guided mobility &amp; primer flow before starting Exercise 1.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsGuidedWarmupOpen(true)}
+                    className={`min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-athletic font-black uppercase tracking-wider transition-all cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 active:scale-[0.98] ${
+                      guidedWarmupCompleted
+                        ? 'bg-zinc-900 hover:bg-zinc-800 border border-emerald-500/40 text-emerald-300'
+                        : 'bg-amber-400 hover:bg-amber-300 text-[#090b0d] shadow-md'
+                    }`}
+                  >
+                    {guidedWarmupCompleted ? (
+                      <>
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        <span>Replay Guided Warm-Up</span>
+                      </>
+                    ) : (
+                      <>
+                        <Flame className="w-4 h-4 shrink-0" />
+                        <span>
+                          Start Guided Warm-Up ({getStoredFastTrackPreference() ? '5' : '10'} min)
+                        </span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+
               {/* Clean, Non-Crowded Exercise Card Header */}
               <div className="bg-[#0e1217] border border-zinc-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -4031,6 +4094,25 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
           if (swapModalExerciseIndex !== null) {
             handleApplyAiSwap(swapModalExerciseIndex, replacement);
           }
+        }}
+      />
+
+      {/* Modular Zero-Friction Universal Tactical Warm-Up Modal (Isolated from Workout Tonnage/Logs) */}
+      <GuidedWarmupModal
+        isOpen={isGuidedWarmupOpen}
+        modality={workoutModality}
+        onComplete={() => {
+          setIsGuidedWarmupOpen(false);
+          setGuidedWarmupCompleted(true);
+          setActiveStage('exercises');
+          setActiveExerciseIndex(0);
+          haptics.success();
+        }}
+        onSkip={() => {
+          setIsGuidedWarmupOpen(false);
+          setActiveStage('exercises');
+          setActiveExerciseIndex(0);
+          haptics.tap();
         }}
       />
     </div>

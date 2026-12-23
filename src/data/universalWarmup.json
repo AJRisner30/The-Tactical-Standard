@@ -1,0 +1,168 @@
+{
+  "title": "Universal Tactical Warm-Up",
+  "estimatedMinutes": 10,
+  "fastTrackEstimatedMinutes": 5,
+  "basePhases": [
+    {
+      "id": "phase_1",
+      "title": "Phase 1: Temp & Global Mobility",
+      "shortTitle": "Phase 1: Temp & Global Mobility",
+      "exercises": [
+        {
+          "id": "wu_erg_walk",
+          "name": "Brisk Incline Walk / Easy Erg",
+          "type": "time",
+          "durationSec": 120,
+          "fastTrackDurationSec": 60,
+          "cue": "RPE 3–4. Nasal breathing; gradually raise core temperature."
+        },
+        {
+          "id": "wu_wgs",
+          "name": "World's Greatest Stretch",
+          "type": "reps",
+          "reps": "5 / side",
+          "fastTrackReps": "3 / side",
+          "cue": "Step deep, drop inside elbow toward floor, then rotate chest to ceiling with a 2s hold."
+        },
+        {
+          "id": "wu_cat_cow_rockback",
+          "name": "Cat-Cow to Child's Pose Rockback",
+          "type": "reps",
+          "reps": "8 total",
+          "fastTrackReps": "5 total",
+          "cue": "Slow exhale as you round the spine; sit hips back into heels with arms extended."
+        }
+      ]
+    },
+    {
+      "id": "phase_2",
+      "title": "Phase 2: Dynamic Integration & Motor Control",
+      "shortTitle": "Phase 2: Dynamic Integration",
+      "exercises": [
+        {
+          "id": "wu_rev_lunge_reach",
+          "name": "Reverse Lunge + Overhead Reach",
+          "type": "reps",
+          "reps": "6 / side",
+          "fastTrackReps": "4 / side",
+          "cue": "Lightly kiss back knee down while reaching tall through the fingertips."
+        },
+        {
+          "id": "wu_hinge_y_raise",
+          "name": "Bodyweight Hip Hinge + Y-Raise",
+          "type": "reps",
+          "reps": "10 total",
+          "fastTrackReps": "6 total",
+          "cue": "Push hips straight back with a flat spine; sweep arms into a Y at the bottom."
+        },
+        {
+          "id": "wu_dead_bug",
+          "name": "Dead Bug",
+          "type": "reps",
+          "reps": "6 / side",
+          "fastTrackReps": "4 / side",
+          "cue": "Press lower back gently into the floor as opposite arm and leg extend."
+        },
+        {
+          "id": "wu_band_pull_apart",
+          "name": "Band Pull-Aparts",
+          "fallbackName": "Scapular Push-Ups",
+          "type": "reps",
+          "reps": "15 total",
+          "fastTrackReps": "10 total",
+          "cue": "Squeeze shoulder blades back and down; avoid shrugging."
+        },
+        {
+          "id": "wu_cossack_shift",
+          "name": "Lateral Squat (Cossack) Shift",
+          "type": "reps",
+          "reps": "6 / side",
+          "fastTrackReps": "4 / side",
+          "cue": "Keep both heels planted and chest tall as you shift weight side to side."
+        },
+        {
+          "id": "wu_tempo_pushup",
+          "name": "Tempo Push-Ups",
+          "type": "reps",
+          "reps": "8 total",
+          "fastTrackReps": "5 total",
+          "cue": "3 seconds down, brief pause hovering off the floor, crisp drive up."
+        }
+      ]
+    }
+  ],
+  "phase3Primers": {
+    "RUNNING": [
+      {
+        "id": "wu_run_pogo_hops",
+        "name": "Low-Amplitude Pogo Hops",
+        "type": "time",
+        "durationSec": 20,
+        "fastTrackDurationSec": 15,
+        "rounds": 2,
+        "fastTrackRounds": 1,
+        "cue": "Stay tall and springy on the balls of your feet; quick ground contact."
+      },
+      {
+        "id": "wu_run_high_knees",
+        "name": "High Knees + Butt Kicks",
+        "type": "time",
+        "durationSec": 20,
+        "fastTrackDurationSec": 15,
+        "rounds": 1,
+        "cue": "Drive knees up crisply with relaxed shoulders and bent elbows."
+      },
+      {
+        "id": "wu_run_strides",
+        "name": "Progressive Strides",
+        "type": "time",
+        "durationSec": 15,
+        "fastTrackDurationSec": 12,
+        "rounds": 3,
+        "fastTrackRounds": 2,
+        "cue": "Smoothly build up to ~85% of goal interval pace, walk back to recover."
+      }
+    ],
+    "RUCK": [
+      {
+        "id": "wu_ruck_suitcase_carry",
+        "name": "Suitcase Carry",
+        "type": "time",
+        "durationSec": 30,
+        "fastTrackDurationSec": 20,
+        "perSide": true,
+        "rounds": 2,
+        "fastTrackRounds": 1,
+        "cue": "Stand tall, brace trunk against lateral lean, steady heel-to-toe steps."
+      },
+      {
+        "id": "wu_ruck_ankle_rocks",
+        "name": "Knee-to-Wall Ankle Rocks",
+        "type": "reps",
+        "reps": "10 / side",
+        "fastTrackReps": "6 / side",
+        "cue": "Keep the heel glued down while driving the knee over the middle toes."
+      }
+    ],
+    "CONDITIONING": [
+      {
+        "id": "wu_cond_erg_build",
+        "name": "Ergometer Build (20s Mod / 20s Easy)",
+        "type": "time",
+        "durationSec": 40,
+        "fastTrackDurationSec": 30,
+        "rounds": 2,
+        "fastTrackRounds": 1,
+        "cue": "Bring heart rate up smoothly without spiking into heavy lactate."
+      },
+      {
+        "id": "wu_cond_kb_swings",
+        "name": "Light-Moderate Kettlebell Swings",
+        "type": "reps",
+        "reps": "6 total",
+        "fastTrackReps": "5 total",
+        "cue": "Crisp hip snap, arms stay relaxed like ropes."
+      }
+    ]
+  }
+}
