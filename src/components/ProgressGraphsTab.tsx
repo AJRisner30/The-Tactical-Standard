@@ -84,7 +84,13 @@ export const ProgressGraphsTab: React.FC<ProgressGraphsTabProps> = ({
     }
     if (!currentAthlete || !isCoach || athleteFilter !== 'all') {
       return logs.filter(
-        (l) => l.athleteId === currentAthlete?.id || (!l.athleteId && (currentAthlete?.id === 'athlete-default' || currentAthlete?.id === 'athlete-aj-risner'))
+        (l) =>
+          l.athleteId === currentAthlete?.id ||
+          (isCoach &&
+            (l.isCoachLog ||
+              l.athleteId === 'athlete-aj-risner' ||
+              l.userEmail?.trim().toLowerCase() === COACH_AJ_EMAIL.toLowerCase())) ||
+          (!l.athleteId && (currentAthlete?.id === 'athlete-default' || currentAthlete?.id === 'athlete-aj-risner'))
       );
     }
     return logs;

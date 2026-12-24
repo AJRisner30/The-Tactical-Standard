@@ -175,6 +175,9 @@ export interface LiveExerciseSession {
   muscleGroup: MuscleGroup;
   restPeriodSeconds: number;
   notes?: string;
+  userNotes?: string;
+  previousUserNote?: string;
+  previousUserNoteDate?: string;
   targetReps?: string;
   targetRpe?: number;
   progressionRules?: ProgressionRule;
@@ -228,6 +231,7 @@ export interface WorkoutSessionLog {
     isIntervalRun?: boolean;
     format?: WorkoutFormat;
     supersetGroupName?: string;
+    userNotes?: string;
     sets: {
       setNumber: number;
       weightLbs: number;

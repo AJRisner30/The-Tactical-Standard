@@ -4,7 +4,7 @@ import {
   ChevronUp, Search, Download, Plus, Award, CheckCircle2, 
   Flame, TrendingUp, Pause, Play, Timer, X,
   AlertTriangle, RotateCcw, Filter, Check, ShieldAlert,
-  ShieldCheck, Eye, Zap, ArrowRight, User, Share2
+  ShieldCheck, Eye, Zap, ArrowRight, User, Share2, StickyNote, Pencil
 } from 'lucide-react';
 import { WorkoutSessionLog, MuscleGroup, WorkoutProgram, isBodyweightExercise, isExerciseTimed, isCarryDistanceExercise, isIntervalRunExercise } from '../types';
 import { WorkoutShareModal } from './WorkoutShareModal';
@@ -23,6 +23,7 @@ import { TEMPLATE_EXERCISES, HybridStrengthLogItem, getDefaultRestPeriod } from 
 import { getCurrentAthlete, getAthletes, AthleteProfile, isCoachSession } from '../utils/athleteAuth';
 import { useFirebase } from '../context/FirebaseContext';
 import { saveWorkoutLogToFirestore, deleteWorkoutLogFromFirestore } from '../utils/firebaseSync';
+import { getLocalTodayDateStr } from '../utils/dateUtils';
 import { COACH_AJ_EMAIL, COACH_AJ_NAME } from '../data/coachLogsData';
 
 interface WorkoutLogsTabProps {
@@ -67,8 +68,13 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
   const [exercise, setExercise] = useState<string>('Back Squat');
   const [weight, setWeight] = useState<string>('');
   const [reps, setReps] = useState<string>('');
+  const [quickNote, setQuickNote] = useState<string>('');
   const [restSeconds, setRestSeconds] = useState<number>(() => getDefaultRestPeriod('Back Squat'));
   const [hybridLogs, setHybridLogs] = useState<HybridStrengthLogItem[]>([]);
+
+  // Inline exercise note editor state inside expanded session logs
+  const [editingExerciseNoteKey, setEditingExerciseNoteKey] = useState<string | null>(null);
+  const [draftExerciseNote, setDraftExerciseNote] = useState<string>('');
 
   // Clear modal and toast notifications
   const [isClearModalOpen, setIsClearModalOpen] = useState(false);
@@ -147,6 +153,7 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
       year: 'numeric',
     });
 
+    const trimmedQuickNote = quickNote.trim().slice(0, 500);
     const newLogItem: HybridStrengthLogItem = {
       id: Date.now(),
       date: todayStr,
@@ -154,6 +161,7 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
       weight: weightNum.toFixed(1),
       reps: repsNum,
       estimated1RM,
+      ...(trimmedQuickNote ? { note: trimmedQuickNote } : {}),
     };
 
     const updatedHybrid = [newLogItem, ...hybridLogs];
@@ -179,19 +187,24 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
 
     const newSessionLog: WorkoutSessionLog = {
       id: `session-${Date.now()}`,
-      athleteId: currentAthlete.id,
+      userId: user?.uid,
+      athleteId: isCoach ? 'athlete-aj-risner' : currentAthlete.id,
+      athleteName: isCoach ? COACH_AJ_NAME : currentAthlete.name,
+      userEmail: isCoach ? COACH_AJ_EMAIL : (user?.email || undefined),
+      isCoachLog: isCoach,
       workoutTitle: `${exercise} Quick Set`,
-      date: new Date().toISOString().split('T')[0],
+      date: getLocalTodayDateStr(),
       startTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       endTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       durationMinutes: 15,
       totalVolumeLbs: weightNum * repsNum,
       totalSetsCompleted: 1,
-      notes: `Logged via The Tactical Standard Lift Tracker for ${currentAthlete.name}: ${weightNum} lbs × ${repsNum} reps (Est 1RM: ${estimated1RM} lbs).`,
+      notes: `Logged via The Tactical Standard Lift Tracker for ${isCoach ? COACH_AJ_NAME : currentAthlete.name}: ${weightNum} lbs × ${repsNum} reps (Est 1RM: ${estimated1RM} lbs).`,
       exercises: [
         {
           exerciseName: exercise,
           muscleGroup,
+          ...(trimmedQuickNote ? { userNotes: trimmedQuickNote } : {}),
           sets: [
             {
               setNumber: 1,
@@ -216,6 +229,7 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
 
     setWeight('');
     setReps('');
+    setQuickNote('');
   };
 
   const handleDeleteSet = (id: number) => {
@@ -235,7 +249,7 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
 
   const [logStreamFilter, setLogStreamFilter] = useState<'all' | 'coach' | 'personal'>('all');
 
-  // Merged logs: Coach AJ's authentic logs + Current user's logs
+  // Merged logs: Coach AJ's authentic logs + Current user's logs (preserving coach metadata without overwriting)
   const combinedLogs = useMemo(() => {
     const map = new Map<string, WorkoutSessionLog>();
     const validCoachLogs = (coachLogs || []).filter(
@@ -250,30 +264,89 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
       });
     });
     (logs || []).forEach((l) => {
-      if (!l.id.startsWith('coach-log-')) {
-        map.set(l.id, l);
-      }
+      if (l.id.startsWith('coach-log-')) return;
+      const existing = map.get(l.id);
+      const isLogCoach = Boolean(
+        l.isCoachLog ||
+          existing?.isCoachLog ||
+          (l.userEmail && l.userEmail.trim().toLowerCase() === COACH_AJ_EMAIL.toLowerCase()) ||
+          (existing?.userEmail && existing.userEmail.trim().toLowerCase() === COACH_AJ_EMAIL.toLowerCase()) ||
+          l.athleteId === 'athlete-aj-risner' ||
+          (isCoach && (!l.userId || l.userId === user?.uid))
+      );
+      map.set(l.id, {
+        ...existing,
+        ...l,
+        isCoachLog: isLogCoach ? true : existing?.isCoachLog,
+        userEmail: isLogCoach ? COACH_AJ_EMAIL : (l.userEmail || existing?.userEmail),
+        athleteName: isLogCoach ? COACH_AJ_NAME : (l.athleteName || existing?.athleteName),
+      });
     });
     return Array.from(map.values()).sort(
-      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+      (a, b) => (b.date + (b.startTime || '')).localeCompare(a.date + (a.startTime || ''))
     );
-  }, [logs, coachLogs]);
+  }, [logs, coachLogs, isCoach, user?.uid]);
 
   const isCoachLogItem = (log: WorkoutSessionLog): boolean => {
     if (log.id.startsWith('coach-log-')) return false;
     return Boolean(
       (log.userEmail && log.userEmail.trim().toLowerCase() === COACH_AJ_EMAIL.toLowerCase()) ||
-      (log.isCoachLog && log.userEmail?.toLowerCase() === COACH_AJ_EMAIL.toLowerCase())
+      log.isCoachLog === true ||
+      log.athleteId === 'athlete-aj-risner' ||
+      (isCoach && user?.uid && log.userId === user.uid)
+    );
+  };
+
+  const isCurrentUserOwnLog = (log: WorkoutSessionLog): boolean => {
+    if (isCoach) {
+      return Boolean(
+        isCoachLogItem(log) ||
+        (user?.uid && log.userId === user.uid) ||
+        log.athleteId === currentAthlete.id ||
+        log.athleteId === 'athlete-aj-risner' ||
+        !log.athleteId
+      );
+    }
+    return Boolean(
+      !isCoachLogItem(log) &&
+      ((user?.uid && log.userId === user.uid) ||
+        log.athleteId === currentAthlete.id ||
+        !log.athleteId)
     );
   };
 
   const coachLogsList = useMemo(() => {
     return combinedLogs.filter(isCoachLogItem);
-  }, [combinedLogs]);
+  }, [combinedLogs, isCoach, user?.uid]);
 
   const personalLogsList = useMemo(() => {
-    return combinedLogs.filter((l) => !isCoachLogItem(l) && (l.athleteId === currentAthlete.id || !l.athleteId));
-  }, [combinedLogs, currentAthlete.id]);
+    return combinedLogs.filter(isCurrentUserOwnLog);
+  }, [combinedLogs, currentAthlete.id, isCoach, user?.uid]);
+
+  const handleSaveExerciseNoteOnLog = (log: WorkoutSessionLog, exIndex: number) => {
+    const cleanedNote = draftExerciseNote.trim().slice(0, 500);
+    const updatedExercises = (log.exercises || []).map((ex, idx) =>
+      idx === exIndex
+        ? { ...ex, userNotes: cleanedNote || undefined }
+        : ex
+    );
+    const updatedLog: WorkoutSessionLog = {
+      ...log,
+      userId: log.userId || user?.uid,
+      exercises: updatedExercises,
+    };
+    const updatedLocal = saveWorkoutLog(updatedLog);
+    onUpdateLogs(updatedLocal);
+    if (user) {
+      saveWorkoutLogToFirestore(updatedLog, user.uid, user.email || undefined).catch((err) => {
+        console.warn('[Firebase] Exercise note update sync note:', err);
+      });
+    }
+    setEditingExerciseNoteKey(null);
+    setDraftExerciseNote('');
+    setToastMessage(cleanedNote ? 'Exercise note saved to log.' : 'Exercise note cleared.');
+    setTimeout(() => setToastMessage(null), 2500);
+  };
 
   const latestCoachLog = coachLogsList[0] || null;
 
@@ -384,13 +457,13 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
     // 'all' stream:
     if (isCoach) {
       if (athleteFilter === 'current') {
-        return combinedLogs.filter(isCoachLogItem);
+        return combinedLogs.filter(isCurrentUserOwnLog);
       }
       return combinedLogs;
     }
     // For non-coach athletes: show Coach AJ's logs + their personal logs!
     return combinedLogs;
-  }, [logStreamFilter, coachLogsList, personalLogsList, combinedLogs, isCoach, athleteFilter]);
+  }, [logStreamFilter, coachLogsList, personalLogsList, combinedLogs, isCoach, athleteFilter, currentAthlete.id, user?.uid]);
 
   const filteredSessionLogs = athleteScopedLogs.filter((log) => {
     const q = searchQuery.toLowerCase();
@@ -398,7 +471,11 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
       log.workoutTitle.toLowerCase().includes(q) ||
       log.date.includes(q) ||
       (log.notes && log.notes.toLowerCase().includes(q)) ||
-      log.exercises.some((e) => e.exerciseName.toLowerCase().includes(q))
+      log.exercises.some(
+        (e) =>
+          e.exerciseName.toLowerCase().includes(q) ||
+          (e.userNotes && e.userNotes.toLowerCase().includes(q))
+      )
     );
   });
 
@@ -557,6 +634,18 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
             onChange={(e) => setReps(e.target.value)}
             placeholder="Reps"
             className="w-28 bg-[#090b0d] border border-zinc-700 text-white rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-amber-500 transition-colors placeholder:text-zinc-600 font-mono tabular-nums"
+          />
+        </div>
+
+        {/* Optional Exercise Note */}
+        <div>
+          <input
+            type="text"
+            maxLength={500}
+            value={quickNote}
+            onChange={(e) => setQuickNote(e.target.value)}
+            placeholder="Optional note for this exercise (belt/wraps, bar height, cue, or feel)..."
+            className="w-full bg-[#090b0d] border border-zinc-800 text-zinc-100 rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-amber-500 transition-colors placeholder:text-zinc-500"
           />
         </div>
 
@@ -757,6 +846,12 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
                       {log.estimated1RM && (
                         <span className="text-[11px] font-mono text-amber-400 mt-1 font-semibold tabular-nums">
                           Est. 1RM: {log.estimated1RM} lbs
+                        </span>
+                      )}
+                      {log.note && (
+                        <span className="text-[11px] text-amber-200/85 mt-1.5 flex items-start gap-1 leading-snug">
+                          <StickyNote className="w-3 h-3 text-amber-400 shrink-0 mt-0.5" />
+                          <span>{log.note}</span>
                         </span>
                       )}
                     </div>
@@ -1127,19 +1222,87 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
                       )}
 
                       <div className="space-y-2.5">
-                        {log.exercises.map((ex, idx) => (
+                        {log.exercises.map((ex, idx) => {
+                          const noteKey = `${log.id}::${idx}`;
+                          const isEditingNote = editingExerciseNoteKey === noteKey;
+                          const canEditExerciseNote = !isCoachItem || isCoach;
+
+                          return (
                           <div
                             key={idx}
                             className="bg-[#090b0d] rounded-xl border border-zinc-800/80 p-3"
                           >
-                            <div className="flex items-center justify-between mb-2">
+                            <div className="flex items-center justify-between gap-2 mb-2">
                               <span className="text-xs font-bold text-white tracking-wide">
                                 {ex.exerciseName}
                               </span>
-                              <span className="text-[10px] font-mono text-zinc-400 tabular-nums">
-                                {ex.sets.length} sets
-                              </span>
+                              <div className="flex items-center gap-2 shrink-0">
+                                {canEditExerciseNote && !isEditingNote && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingExerciseNoteKey(noteKey);
+                                      setDraftExerciseNote(ex.userNotes || '');
+                                    }}
+                                    className="px-2 py-0.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-[10px] font-semibold text-zinc-300 hover:text-amber-300 flex items-center gap-1 transition-colors cursor-pointer"
+                                    title={ex.userNotes ? 'Edit exercise note' : 'Add exercise note'}
+                                  >
+                                    {ex.userNotes ? (
+                                      <>
+                                        <Pencil className="w-2.5 h-2.5 text-amber-400" />
+                                        <span>Edit Note</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <StickyNote className="w-2.5 h-2.5 text-amber-400" />
+                                        <span>+ Note</span>
+                                      </>
+                                    )}
+                                  </button>
+                                )}
+                                <span className="text-[10px] font-mono text-zinc-400 tabular-nums">
+                                  {ex.sets.length} sets
+                                </span>
+                              </div>
                             </div>
+
+                            {isEditingNote ? (
+                              <div className="mb-2.5 space-y-2">
+                                <textarea
+                                  rows={2}
+                                  maxLength={500}
+                                  value={draftExerciseNote}
+                                  onChange={(e) => setDraftExerciseNote(e.target.value)}
+                                  placeholder="Note anything to remember for this exercise..."
+                                  className="w-full bg-[#0e1217] border border-amber-500/50 rounded-lg px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none resize-none"
+                                  autoFocus
+                                />
+                                <div className="flex items-center justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingExerciseNoteKey(null);
+                                      setDraftExerciseNote('');
+                                    }}
+                                    className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] font-semibold cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSaveExerciseNoteOnLog(log, idx)}
+                                    className="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-[11px] font-black cursor-pointer"
+                                  >
+                                    Save Note
+                                  </button>
+                                </div>
+                              </div>
+                            ) : ex.userNotes ? (
+                              <div className="mb-2.5 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-xs text-amber-200/95 flex items-start gap-1.5 leading-relaxed">
+                                <StickyNote className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                                <span>{ex.userNotes}</span>
+                              </div>
+                            ) : null}
 
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                               {ex.sets.map((set) => {
@@ -1201,7 +1364,8 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
                               })}
                             </div>
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
 
                       {/* Coach AJ Protocol Action Bar */}

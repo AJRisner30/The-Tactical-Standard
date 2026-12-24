@@ -24,6 +24,7 @@ export interface HybridStrengthLogItem {
   weight: string;
   reps: number;
   estimated1RM?: number;
+  note?: string;
 }
 
 // 12-Week Protocol (7-Day Split + Warmups) - The Tactical Standard Military Hybrid Template

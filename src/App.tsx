@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   getStoredPrograms, savePrograms, 
   getStoredWorkoutLogs,
+  saveWorkoutLog,
   extractPersonalRecords,
   getStoredPtTestLogs,
   getStoredRuckLogs,
@@ -590,12 +591,15 @@ export default function App() {
 
     const stampedLog: WorkoutSessionLog = {
       ...newLog,
+      userId: user?.uid || newLog.userId,
+      athleteId: isCoachUser ? 'athlete-aj-risner' : (newLog.athleteId || currentAthlete.id),
       isCoachLog: isCoachUser,
       userEmail: isCoachUser ? 'risneraryan@gmail.com' : (user?.email || undefined),
       athleteName: isCoachUser ? 'Coach AJ Risner' : (currentAthlete?.name || 'Tactical Warfighter'),
     };
 
-    setLogs((prev) => [stampedLog, ...prev]);
+    const updatedLocalLogs = saveWorkoutLog(stampedLog);
+    setLogs(updatedLocalLogs);
     if (isCoachUser) {
       setCoachLogs((prev) => [stampedLog, ...prev.filter((l) => l.id !== stampedLog.id)]);
     }
@@ -823,6 +827,15 @@ export default function App() {
   const activeProgramDay = ((currentSeqDay - 1) % 7) + 1;
 
   const athleteScopedLogs = logs.filter((l) => {
+    if (user?.uid && l.userId === user.uid) return true;
+    if (
+      isCoach &&
+      (l.isCoachLog ||
+        l.athleteId === 'athlete-aj-risner' ||
+        l.userEmail?.trim().toLowerCase() === 'risneraryan@gmail.com')
+    ) {
+      return true;
+    }
     if (l.athleteId) return l.athleteId === currentAthlete.id;
     return currentAthlete.id === 'athlete-default' || currentAthlete.id === 'athlete-aj-risner';
   });

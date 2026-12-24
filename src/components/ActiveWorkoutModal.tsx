@@ -3,7 +3,7 @@ import {
   X, Check, Plus, Trash2, Clock, Dumbbell, Flame, Award, 
   ChevronRight, ChevronLeft, MessageSquare, AlertCircle, RefreshCw,
   HelpCircle, Activity, Gauge, Pause, Play, Timer, TrendingUp, Zap, RotateCcw,
-  LogOut, ShieldCheck, ArrowLeftRight, BookOpen, AlertTriangle, CheckCircle2, Share2
+  LogOut, ShieldCheck, ArrowLeftRight, BookOpen, AlertTriangle, CheckCircle2, Share2, StickyNote
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import {
@@ -31,6 +31,7 @@ import {
   parseRepRangeBounds,
 } from '../utils/autoOverload';
 import { getCurrentAthlete } from '../utils/athleteAuth';
+import { getLocalTodayDateStr } from '../utils/dateUtils';
 import { soundManager } from '../utils/audio';
 import { useAndroidHaptics } from '../hooks/useAndroidHaptics';
 import { useRestTimer } from '../hooks/useRestTimer';
@@ -78,10 +79,19 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
 }) => {
   const haptics = useAndroidHaptics();
   const currentAthlete = getCurrentAthlete();
-  // Find athlete-specific past logs for progressive overload calculations
+  // Find athlete-specific past logs for progressive overload & previous exercise notes
   const allLogs = getStoredWorkoutLogs();
+  const isCoachAccount =
+    currentAthlete.id === 'athlete-aj-risner' ||
+    (currentAthlete.email || '').trim().toLowerCase() === 'risneraryan@gmail.com';
   const pastLogs = allLogs.filter(
-    (l) => l.athleteId === currentAthlete.id || (!l.athleteId && (currentAthlete.id === 'athlete-default' || currentAthlete.id === 'athlete-aj-risner'))
+    (l) =>
+      l.athleteId === currentAthlete.id ||
+      (isCoachAccount &&
+        (l.isCoachLog ||
+          l.athleteId === 'athlete-aj-risner' ||
+          (l.userEmail || '').trim().toLowerCase() === 'risneraryan@gmail.com')) ||
+      (!l.athleteId && (currentAthlete.id === 'athlete-default' || currentAthlete.id === 'athlete-aj-risner'))
   );
   const effectiveLogs = pastLogs.length > 0 ? pastLogs : allLogs;
 
@@ -119,7 +129,30 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
       };
     };
 
-    return program.exercises.map((template) => {
+    const findPrevUserNote = (movementName: string, altName?: string) => {
+      const targets = [movementName, altName]
+        .filter((s): s is string => Boolean(s && s.trim()))
+        .map((s) => s.trim().toLowerCase());
+      for (const log of effectiveLogs) {
+        const match = (log.exercises || []).find((e) => {
+          const exLower = (e.exerciseName || '').trim().toLowerCase();
+          const groupLower = (e.supersetGroupName || '').trim().toLowerCase();
+          return (
+            Boolean(e.userNotes && e.userNotes.trim()) &&
+            targets.some((t) => exLower === t || groupLower === t)
+          );
+        });
+        if (match && match.userNotes) {
+          return {
+            note: match.userNotes.trim(),
+            date: log.date,
+          };
+        }
+      }
+      return undefined;
+    };
+
+    const initialized: LiveExerciseSession[] = program.exercises.map((template) => {
       const format = getExerciseFormat(template);
       const exContext = `${template.notes || ''} ${programContext}`;
 
@@ -491,6 +524,17 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
           sets: initialSets,
         };
       }
+    });
+
+    return initialized.map((ex) => {
+      const firstSubName = ex.supersetExercises?.[0]?.name;
+      const prevNote = findPrevUserNote(ex.exerciseName, firstSubName);
+      return {
+        ...ex,
+        userNotes: '',
+        previousUserNote: prevNote?.note,
+        previousUserNoteDate: prevNote?.date,
+      };
     });
   });
 
@@ -1297,6 +1341,7 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
           const isSubBW = Boolean(movMeta.isBodyweight);
           const isSubTimed = Boolean(movMeta.isTimed);
           const isSubCarry = Boolean(movMeta.isCarryDistance);
+          const trimmedNote = ex.userNotes?.trim() ? ex.userNotes.trim().slice(0, 500) : undefined;
           exported.push({
             exerciseName: movMeta.name,
             muscleGroup: movMeta.muscleGroup || ex.muscleGroup,
@@ -1304,6 +1349,7 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
             isCarryDistance: isSubCarry,
             format: 'superset',
             supersetGroupName: ex.exerciseName,
+            ...(trimmedNote ? { userNotes: trimmedNote } : {}),
             sets: activeSets.map((s) => {
               const entry = s.supersetEntries?.[mIdx];
               const w = isSubBW ? 0 : (entry?.weightLbs || 0);
@@ -1325,6 +1371,7 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
         return;
       }
 
+      const trimmedNote = ex.userNotes?.trim() ? ex.userNotes.trim().slice(0, 500) : undefined;
       exported.push({
         exerciseName: ex.exerciseName,
         muscleGroup: ex.muscleGroup,
@@ -1332,6 +1379,7 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
         isCarryDistance: ex.isCarryDistance,
         isIntervalRun: ex.isIntervalRun,
         format: ex.format,
+        ...(trimmedNote ? { userNotes: trimmedNote } : {}),
         sets: ex.sets
           .filter(
             (s) =>
@@ -1371,6 +1419,14 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
     return exported;
   };
 
+  const handleUpdateExerciseNote = (exerciseIdx: number, value: string) => {
+    setExercises((prev) =>
+      prev.map((ex, idx) =>
+        idx === exerciseIdx ? { ...ex, userNotes: value.slice(0, 500) } : ex
+      )
+    );
+  };
+
   const handleFinishWorkout = (openShareAfterSave = false) => {
     const endTime = new Date();
     const durationMinutes = Math.max(1, Math.round(elapsedSeconds / 60));
@@ -1380,7 +1436,7 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
       athleteId: currentAthlete.id,
       programId: program.id,
       workoutTitle: program.title,
-      date: new Date().toISOString().split('T')[0],
+      date: getLocalTodayDateStr(),
       startTime: workoutStartTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       endTime: endTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       durationMinutes,
@@ -1427,7 +1483,7 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
       athleteId: currentAthlete.id,
       programId: program.id,
       workoutTitle: `${program.title} (Ended Early)`,
-      date: new Date().toISOString().split('T')[0],
+      date: getLocalTodayDateStr(),
       startTime: workoutStartTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       endTime: endTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       durationMinutes,
@@ -3679,6 +3735,46 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                       </div>
                     );
                   })()}
+                </div>
+
+                {/* Per-Exercise Personal Log Notes (Saved to Logbook & Recalled Next Session) */}
+                <div className="pt-3 border-t border-zinc-800/80 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={`exercise-note-${currentExercise.exerciseId}`}
+                      className="text-[11px] font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-1.5"
+                    >
+                      <StickyNote className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Exercise Note (Saved to Logs)</span>
+                    </label>
+                    {currentExercise.userNotes && currentExercise.userNotes.length > 0 && (
+                      <span className="text-[10px] font-mono text-zinc-500 tabular-nums">
+                        {currentExercise.userNotes.length}/500
+                      </span>
+                    )}
+                  </div>
+
+                  {currentExercise.previousUserNote && (
+                    <div className="px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/25 text-xs text-amber-200/90 flex items-start gap-2">
+                      <MessageSquare className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                      <div className="min-w-0 leading-relaxed">
+                        <span className="font-mono text-[10px] uppercase text-amber-400 font-bold mr-1.5">
+                          Last Note{currentExercise.previousUserNoteDate ? ` (${currentExercise.previousUserNoteDate})` : ''}:
+                        </span>
+                        <span>{currentExercise.previousUserNote}</span>
+                      </div>
+                    </div>
+                  )}
+
+                  <textarea
+                    id={`exercise-note-${currentExercise.exerciseId}`}
+                    rows={2}
+                    maxLength={500}
+                    value={currentExercise.userNotes || ''}
+                    onChange={(e) => handleUpdateExerciseNote(activeExerciseIndex, e.target.value)}
+                    placeholder="Add anything to remember for this exercise (seat/pin setting, grip, tempo, cue, or discomfort)..."
+                    className="w-full bg-[#090b0d] border border-zinc-800 focus:border-amber-500/70 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none resize-none transition-colors leading-relaxed"
+                  />
                 </div>
               </div>
 

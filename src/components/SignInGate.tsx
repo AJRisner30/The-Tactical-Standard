@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ShieldCheck, Zap, Lock, LogIn, TrendingUp,
   Mail, Instagram, AlertCircle, RefreshCw,
@@ -46,6 +46,21 @@ export const SignInGate: React.FC<SignInGateProps> = ({
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [fullName, setFullName] = useState('');
+
+  useEffect(() => {
+    setMode(initialMode);
+  }, [initialMode]);
+
+  useEffect(() => {
+    if (!compactModal || !onCloseModal) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onCloseModal();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [compactModal, onCloseModal]);
 
   const syncAthleteAfterAuth = (userEmail: string, displayName?: string, uid?: string) => {
     try {
@@ -158,16 +173,27 @@ export const SignInGate: React.FC<SignInGateProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#090b0d] text-zinc-100 flex flex-col justify-between relative overflow-hidden font-sans selection:bg-amber-500 selection:text-black">
+    <div
+      onClick={compactModal && onCloseModal ? onCloseModal : undefined}
+      className={
+        compactModal
+          ? 'fixed inset-0 z-50 bg-black/80 backdrop-blur-md text-zinc-100 flex items-center justify-center p-4 overflow-y-auto font-sans selection:bg-amber-500 selection:text-black animate-in fade-in duration-150'
+          : 'min-h-screen bg-[#090b0d] text-zinc-100 flex flex-col justify-between relative overflow-hidden font-sans selection:bg-amber-500 selection:text-black'
+      }
+    >
       {/* Gunmetal Obsidian Ambience & Tactical Grid */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_-15%,rgba(245,158,11,0.12),transparent_70%)] pointer-events-none" />
-      <div
-        className="absolute inset-0 opacity-[0.04] pointer-events-none"
-        style={{
-          backgroundImage: `linear-gradient(#f59e0b 1px, transparent 1px), linear-gradient(90deg, #f59e0b 1px, transparent 1px)`,
-          backgroundSize: '40px 40px'
-        }}
-      />
+      {!compactModal && (
+        <>
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_-15%,rgba(245,158,11,0.12),transparent_70%)] pointer-events-none" />
+          <div
+            className="absolute inset-0 opacity-[0.04] pointer-events-none"
+            style={{
+              backgroundImage: `linear-gradient(#f59e0b 1px, transparent 1px), linear-gradient(90deg, #f59e0b 1px, transparent 1px)`,
+              backgroundSize: '40px 40px'
+            }}
+          />
+        </>
+      )}
 
       {/* Top Banner & Brand Rail (hidden in compactModal mode) */}
       {!compactModal && (
@@ -200,7 +226,10 @@ export const SignInGate: React.FC<SignInGateProps> = ({
       )}
 
       {/* Main Authentication Card */}
-      <main className={`relative z-10 w-full mx-auto flex flex-col items-center ${compactModal ? 'p-0 max-w-lg' : 'max-w-4xl px-4 py-8 sm:py-12 my-auto'}`}>
+      <main
+        onClick={compactModal ? (e) => e.stopPropagation() : undefined}
+        className={`relative z-10 w-full mx-auto flex flex-col items-center ${compactModal ? 'p-0 max-w-lg my-auto' : 'max-w-4xl px-4 py-8 sm:py-12 my-auto'}`}
+      >
         {/* Emblem Hero Badge */}
         {!compactModal && (
         <div className="flex flex-col items-center text-center mb-6 sm:mb-8">
@@ -426,6 +455,7 @@ export const SignInGate: React.FC<SignInGateProps> = ({
                   <input
                     type="email"
                     required
+                    autoFocus
                     placeholder="you@email.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -501,6 +531,7 @@ export const SignInGate: React.FC<SignInGateProps> = ({
                 <input
                   type="text"
                   required
+                  autoFocus
                   placeholder="e.g. SGT Alex Morgan"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
@@ -603,6 +634,7 @@ export const SignInGate: React.FC<SignInGateProps> = ({
                   <input
                     type="email"
                     required
+                    autoFocus
                     placeholder="Enter your account email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}

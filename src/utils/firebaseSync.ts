@@ -66,6 +66,9 @@ export function subscribeToUserWorkoutLogs(
             id: docSnap.id,
             userId: data.userId,
             athleteId: data.athleteId || data.userId,
+            athleteName: data.athleteName,
+            userEmail: data.userEmail,
+            isCoachLog: Boolean(data.isCoachLog),
             programId: data.programId,
             workoutTitle: data.workoutTitle || 'Workout Session',
             date: data.date,
@@ -156,7 +159,15 @@ export async function saveWorkoutLogToFirestore(
         ? Math.max(1, Math.min(5, Math.round(log.rating)))
         : 5,
       notes: typeof log.notes === 'string' ? log.notes.slice(0, 1000) : '',
-      exercises: Array.isArray(log.exercises) ? log.exercises.slice(0, 50) : [],
+      exercises: Array.isArray(log.exercises)
+        ? log.exercises.slice(0, 50).map((ex) => ({
+            ...ex,
+            userNotes:
+              typeof ex.userNotes === 'string' && ex.userNotes.trim().length > 0
+                ? ex.userNotes.trim().slice(0, 500)
+                : undefined,
+          }))
+        : [],
       createdAt: (log as any).createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };

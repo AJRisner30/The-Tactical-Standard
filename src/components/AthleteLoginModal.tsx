@@ -158,7 +158,13 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
   const athleteLogs = !isCoach
     ? allLogs
     : allLogs.filter(
-        (l) => l.athleteId === currentAthlete.id || (!l.athleteId && (currentAthlete.id === 'athlete-default' || currentAthlete.id === 'athlete-aj-risner'))
+        (l) =>
+          l.athleteId === currentAthlete.id ||
+          (user?.uid && l.userId === user.uid) ||
+          l.isCoachLog ||
+          l.athleteId === 'athlete-aj-risner' ||
+          l.userEmail?.trim().toLowerCase() === 'risneraryan@gmail.com' ||
+          (!l.athleteId && (currentAthlete.id === 'athlete-default' || currentAthlete.id === 'athlete-aj-risner'))
       );
   const totalVolume = athleteLogs.reduce((acc, l) => acc + (l.totalVolumeLbs || 0), 0);
   const totalSessions = athleteLogs.length;
