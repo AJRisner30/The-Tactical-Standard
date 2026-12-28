@@ -309,11 +309,11 @@ export const GOAL_OPTIONS: GoalOptionItem[] = [
   },
   {
     id: 'general_strength_muscle',
-    label: 'Lean Muscle & Compound Strength Building',
-    badge: 'Progressive Overload • Hypertrophy + Conditioning',
+    label: '12-Week Military Muscle (6-Day Smart PPL)',
+    badge: '30-Min Busy-Gym PPL × 2 • Non-Consecutive Cardio',
     description:
-      'Prioritize measurable strength progression and lean muscle mass across 4 structured lifting days paired with heart-healthy Zone 2 conditioning.',
-    preferredProgram: 'hybrid_protocol',
+      'Build lean athletic muscle in 30-minute single-station Push/Pull/Legs sessions (6 days/week) paired with non-consecutive running (capped at 2 miles) and low-impact Zone 2 finishers.',
+    preferredProgram: 'physique_athlete_ppl',
     tracks: ['general'],
   },
   {
@@ -603,9 +603,32 @@ export function calculateProgramRecommendation(
       answers.primaryGoalCategory === 'general_beginner_foundation' ||
       abilityLevel === 'beginner';
 
-    const goalBadge = isStrengthMuscle
-      ? 'Lean Muscle & Strength Focus'
-      : isFatLoss
+    if (isStrengthMuscle) {
+      return {
+        athleteTrack: 'general',
+        abilityLevel,
+        abilityScalingSummary,
+        programKey: 'physique_athlete_ppl',
+        programTitle: '12-Week Military Muscle',
+        badge: 'General Fitness • Military Muscle PPL',
+        durationText: '12-Week Master Program (3 Progressive Phases)',
+        weeklySplit:
+          '6 Days Smart PPL (Push/Pull/Legs × 2) • 30-Min Busy-Gym Sessions + Non-Consecutive Cardio',
+        fitnessTier,
+        startingWeek: 1,
+        startingPhaseTitle:
+          'Phase 1: Weeks 1–4 — Structural Accumulation (RIR 2–3 • Single-Station Supersets)',
+        primaryRationale: `Matched to your General Athlete track, ${abilityLevel} ability level (${fitnessTier}), and lean muscle physique goal. Caps every lifting session at 20–22 minutes of single-station supersets plus an 8–10 minute cardio finisher (30 min total), placing runs on non-consecutive days (Days 1, 3, 5; max 2 miles) and low-impact Zone 2 bike/incline walks on Days 2, 4, and 6.`,
+        keyActionPoints: [
+          abilityScalingSummary,
+          'Follow the 3-phase progression: Phase 1 Structural Accumulation (RIR 2–3), Phase 2 Mechanical Tension & Density (RIR 1–2), and Phase 3 Peak Refinement (RIR 0–1 + Rest-Pause on final B sets), with +LD load increases on Weeks 4, 8, and 12.',
+          'Use the built-in joint-friendly Flex options (high-wide Leg Press, Step-Ups, Wall Sit/Bike, Incline Walk) whenever turf is busy or hip flexion feels tight.',
+        ],
+        equipmentNotice: equipmentNoticeForSetup,
+      };
+    }
+
+    const goalBadge = isFatLoss
       ? 'Fat Loss & Conditioning Focus'
       : isBeginnerFoundation
       ? 'Beginner Foundation Scaling'
@@ -618,9 +641,7 @@ export function calculateProgramRecommendation(
         ? 'Phase 1 — High-Output Hybrid Base (Full Compound Volume & Threshold Pacing)'
         : 'Phase 1 — Foundation (Aerobic Base & Progressive Compound Volume)';
 
-    const primaryRationale = isStrengthMuscle
-      ? `Matched to your General Athlete track, ${abilityLevel} ability level (${fitnessTier}), and strength & muscle-building goal. Combines 4 structured compound strength sessions per week with aerobic conditioning so you build lean muscle and raw strength without sacrificing heart health.`
-      : isFatLoss
+    const primaryRationale = isFatLoss
       ? `Matched to your General Athlete track, ${abilityLevel} ability level (${fitnessTier}), and fat-loss & conditioning goal. Pairs full-body compound lifting to protect lean muscle with 2–3 weekly aerobic and interval sessions to drive sustainable body recomposition.`
       : isBeginnerFoundation
       ? `Matched to your General Athlete track and ${abilityLevel} ability level (${fitnessTier}). Starts with controlled compound lifting mechanics, core stability, and approachable Zone 2 aerobic progression so you build strength and stamina safely without early burnout.`
@@ -630,8 +651,6 @@ export function calculateProgramRecommendation(
       abilityScalingSummary,
       isFatLoss
         ? 'Keep rest periods crisp and pair your 4 strength sessions with 2–3 Zone 2 / interval cardio sessions to maximize caloric output while retaining strength.'
-        : isStrengthMuscle
-        ? 'Prioritize progressive overload on primary compound lifts (add reps first, then +2.5–5 lb upper / +5–10 lb lower) while keeping runs in conversational Zone 2.'
         : 'Build balanced strength and aerobic engine simultaneously: compound strength 4 days/week plus 2–3 structured aerobic & threshold runs.',
       answers.equipmentAccess === 'bodyweight_dumbbells' ||
       answers.equipmentAccess === 'single_db_cable'

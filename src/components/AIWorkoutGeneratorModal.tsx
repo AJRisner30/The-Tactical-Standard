@@ -72,12 +72,16 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
   const visibleMasterCatalog = useMemo(() => {
     let trackScoped = MASTER_PROGRAMS_CATALOG;
     if (profile.track === 'general') {
-      trackScoped = MASTER_PROGRAMS_CATALOG.filter((p) => p.key === 'hybrid_protocol');
+      trackScoped = MASTER_PROGRAMS_CATALOG.filter(
+        (p) => p.key === 'hybrid_protocol' || p.key === 'physique_athlete_ppl'
+      );
     } else if (profile.track === 'law_enforcement') {
       trackScoped = [];
     } else {
       // Military track: strictly military programs only
-      trackScoped = MASTER_PROGRAMS_CATALOG.filter((p) => p.key !== 'hybrid_protocol');
+      trackScoped = MASTER_PROGRAMS_CATALOG.filter(
+        (p) => p.key !== 'hybrid_protocol' && p.key !== 'physique_athlete_ppl'
+      );
     }
     if (isAdmin) return trackScoped;
     return trackScoped.filter((p) =>
@@ -605,7 +609,9 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
   // Available week horizon buttons based on the selected master program
   const availableWeekOptions = baseProgramKey === 'apex_protocol'
     ? [4, 8, 12, 26, 52]
-    : baseProgramKey === 'tactical_hypertrophy' || baseProgramKey === 'military_cut'
+    : baseProgramKey === 'tactical_hypertrophy' ||
+      baseProgramKey === 'military_cut' ||
+      baseProgramKey === 'physique_athlete_ppl'
     ? [4, 8, 12]
     : baseProgramKey === 'aft_protocol' || baseProgramKey === 'military_prep'
     ? [4, 8]

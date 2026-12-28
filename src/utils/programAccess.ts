@@ -72,6 +72,12 @@ export const ASSIGNABLE_BUILTIN_PROGRAMS: AssignableProgramOption[] = [
     trackGroup: 'General Fitness',
     subtitle: 'Balanced strength & aerobic conditioning',
   },
+  {
+    id: 'physique_athlete_ppl',
+    title: '12-Week Military Muscle',
+    trackGroup: 'General Fitness',
+    subtitle: '30-min busy-gym Push/Pull/Legs × 2 + non-consecutive cardio',
+  },
 ];
 
 /**
@@ -201,7 +207,7 @@ export function isProgramFamilyVisibleToAthlete(
   if (
     familyId === 'starter-strength-foundation' &&
     masterTrack === 'general' &&
-    opts.assignedIds.has('hybrid_protocol')
+    (opts.assignedIds.has('hybrid_protocol') || opts.assignedIds.has('physique_athlete_ppl'))
   ) {
     return true;
   }

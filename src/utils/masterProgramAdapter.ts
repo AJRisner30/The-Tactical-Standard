@@ -20,6 +20,7 @@ import {
   getExpressDbWeekData,
   getMilitaryPrepWeekData,
   getMilitaryCutWeekData,
+  getPhysiqueAthletePplWeekData,
 } from '../data/protocolData';
 import {
   extractBannedMovements,
@@ -91,6 +92,18 @@ export const MASTER_PROGRAMS_CATALOG: MasterProgramMetadata[] = [
     category: 'Hybrid',
     summary: 'Three 4-week mesocycles (Foundation, Intensification, Peak Performance) blending compound strength with track intervals, tempo runs, and long aerobic endurance. Easily adapts to Dumbbell & Bodyweight setups via the AI Adaptation Engine.',
     defaultEquipment: 'Full Gym or AI-Adapted Dumbbells & Bodyweight',
+  },
+  {
+    key: 'physique_athlete_ppl',
+    title: '12-Week Military Muscle',
+    shortTitle: '12-Wk Military Muscle',
+    subtitle: 'Push / Pull / Legs × 2 • 30-Min Busy-Gym Sessions • Non-Consecutive Running • Turf & Joint-Friendly Flex Options',
+    nativeWeeks: 12,
+    recommendedWeeksOptions: [4, 8, 12],
+    frequency: '6 Days / Week (Push A • Pull A • Legs A • Push B • Pull B • Legs B + Day 7 Rest)',
+    category: 'Hypertrophy',
+    summary: 'High-frequency 6-day Push/Pull/Legs physique architecture capped at 20–22 minutes of single-station supersets plus an 8–10 minute tactical cardio finisher (30 min total). Progresses across Phase 1 Structural Accumulation (RIR 2–3), Phase 2 Mechanical Tension & Density (RIR 1–2), and Phase 3 Peak Refinement (RIR 0–1 + Rest-Pause) with non-consecutive runs (Days 1, 3, 5, capped at 2 miles max) and low-impact Zone 2 bike/incline walks (Days 2, 4, 6).',
+    defaultEquipment: 'Full Commercial Gym (Dumbbells, Cables, Hammer Strength / Machines, Leg Press, Hex Bar, Turf/Sled)',
   },
   {
     key: 'aft_protocol',
@@ -750,6 +763,11 @@ function getMasterPhaseForWeek(baseKey: ProgramKey, weekNum: number, totalWeeksR
   if (baseKey === 'military_cut') {
     const cycleWeek = ((weekNum - 1) % 12) + 1;
     return getMilitaryCutWeekData(cycleWeek);
+  }
+
+  if (baseKey === 'physique_athlete_ppl') {
+    const cycleWeek = ((weekNum - 1) % 12) + 1;
+    return getPhysiqueAthletePplWeekData(cycleWeek);
   }
 
   // Default: 'hybrid_protocol'

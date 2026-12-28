@@ -221,6 +221,7 @@ export default function App() {
         'military_prep',
         'military_cut',
         'law_enforcement_52',
+        'physique_athlete_ppl',
       ].includes(storedKey)
     ) {
       return storedKey as ProgramKey;
@@ -815,6 +816,7 @@ export default function App() {
     military_prep: '8-Week Military Prep Strength',
     military_cut: '12-Week Military Cut & Recomposition',
     law_enforcement_52: 'Law Enforcement 52-Week Readiness',
+    physique_athlete_ppl: '12-Week Military Muscle',
   };
 
   const activeProgramTitle =

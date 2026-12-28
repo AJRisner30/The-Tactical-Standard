@@ -3038,6 +3038,361 @@ export function getMilitaryCutWeekData(weekNumber: number): ProtocolPhase {
   };
 }
 
+// ============================================================================
+// 12-WEEK PHYSIQUE ATHLETE PROGRAM (6-DAY SMART PPL EDITION) — GENERAL FITNESS ONLY
+// Push / Pull / Legs × 2 • 30-Min Busy-Gym Sessions • Non-Consecutive Running
+// Warm-ups intentionally omitted (handled by app's built-in Guided Warm-Up).
+// ============================================================================
+
+function stripRestPauseSuffix(val: string): string {
+  return val.replace(/\+RP/i, '');
+}
+
+function buildPhysiqueAthletePplWeekDays(week: number): ProtocolDay[] {
+  const isLoadWeek = week === 4 || week === 8 || week === 12;
+  const loadCue = isLoadWeek ? ' • +LD Week: Increase working load and hit target reps cleanly' : '';
+
+  // ── PHASE 1: WEEKS 1–4 — Structural Accumulation (RIR 2–3) ──
+  if (week <= 4) {
+    const idx = week - 1;
+    const d1A = ['10 + 10', '11 + 12', '12 + 14', '8 + 12'][idx];
+    const d1B = ['12 + 12', '13 + 13', '15 + 15', '12 + 12'][idx];
+
+    const d2A = ['10 + 15', '11 + 16', '12 + 18', '8 + 15'][idx];
+    const d2B = ['10 + 12', '11 + 13', '12 + 14', '8 + 10'][idx];
+
+    const d3A = ['12 + 15', '13 + 16', '14 + 18', '10 + 15'][idx];
+    const d3B = ['8/leg + 40s', '9/leg + 40s', '10/leg + 45s', '8/leg + 45s'][idx];
+
+    const d4A = ['10 + 15', '11 + 16', '12 + 18', '8 + 12'][idx];
+    const d4B = ['12 + 12', '13 + 13', '14 + 14', '10 + 12'][idx];
+
+    const d5A = ['10 + 15', '11 + 16', '12 + 18', '8 + 15'][idx];
+    const d5B = ['12 + 10', '13 + 11', '14 + 12', '10 + 10'][idx];
+
+    const d6A = ['10 + 12', '11 + 14', '12 + 15', '8 + 15'][idx];
+    const d6B = ['25s + 8', '30s + 10', '35s + 12', '35s + 10'][idx];
+
+    return [
+      {
+        day: 'Day 1',
+        focus: `Push A (Bench+DB → Cable)${isLoadWeek ? ' • +LD' : ''}`,
+        warmup: '',
+        strength: [
+          `Superset A: A1 Incline DB Press + A2 BW Push-Up (3x${d1A}) [Rest: 60s • RPE 7.5 • RIR 2–3 • Station: Bench+DB${loadCue}]`,
+          `Superset B: B1 Cable Lat Raise + B2 Rope Pushdown (3x${d1B}) [Rest: 45s • RPE 7.5 • RIR 2–3 • Station: Cable${loadCue}]`,
+        ],
+        run: 'Easy Zone 2 Run — 1.0 mi (Flex: Incline Walk 3.0–3.5 mph, 6–8%)',
+        pace: '8:30–9:30/mi • 8–10 min cardio finisher (non-consecutive run day)',
+        progressionRule: `Phase 1 Structural Accumulation (RIR 2–3). Cap lifting at 20–22 min, then 8–10 min cardio finisher.${loadCue}`,
+      },
+      {
+        day: 'Day 2',
+        focus: `Pull A (Cable → Bench+DB)${isLoadWeek ? ' • +LD' : ''}`,
+        warmup: '',
+        strength: [
+          `Superset A: A1 Neutral Lat Pulldown + A2 Cable Face Pull (3x${d2A}) [Rest: 60s • RPE 7.5 • RIR 2–3 • Station: Cable${loadCue}]`,
+          `Superset B: B1 Chest-Supported DB Row + B2 DB Hammer Curl (3x${d2B}) [Rest: 45s • RPE 7.5 • RIR 2–3 • Station: Bench+DB${loadCue}]`,
+        ],
+        run: 'Stationary Bike — 8–10 min Zone 2 (No Running)',
+        pace: '120–135 BPM steady aerobic spin (low-impact hip-sparing day)',
+        progressionRule: `Phase 1 Structural Accumulation (RIR 2–3). Zero running today to spare hip joints.${loadCue}`,
+      },
+      {
+        day: 'Day 3',
+        focus: `Legs A (Leg Press → Floor+DB)${isLoadWeek ? ' • +LD' : ''}`,
+        warmup: '',
+        strength: [
+          `Superset A: A1 Leg Press (Flex: high-wide) + A2 Calf Press (3x${d3A}) [Rest: 75s • RPE 7.5 • RIR 2–3 • Station: Leg Press${loadCue}]`,
+          `Superset B: B1 DB Split Squat (Flex: Step-Up) + B2 Farmer's Carry (3x${d3B}) [Rest: 60s • RPE 7.5 • RIR 2–3 • Station: Floor+DB${loadCue}]`,
+        ],
+        run: 'Progression Run (Non-Consecutive) — 1.0 mi (Flex: Elliptical or Bike 8–10 min)',
+        pace: 'Controlled progressive build • 8–10 min cardio finisher',
+        progressionRule: `Phase 1 Structural Accumulation (RIR 2–3). Use Flex options (high-wide Leg Press / Step-Up / Elliptical or Bike) for joint comfort.${loadCue}`,
+      },
+      {
+        day: 'Day 4',
+        focus: `Push B (HS+DB → Cable)${isLoadWeek ? ' • +LD' : ''}`,
+        warmup: '',
+        strength: [
+          `Superset A: A1 HS Shoulder Press + A2 DB Lat Raise (3x${d4A}) [Rest: 60s • RPE 7.5 • RIR 2–3 • Station: HS+DB${loadCue}]`,
+          `Superset B: B1 Cable High-to-Low Flye + B2 OH Cable Tri Ext (3x${d4B}) [Rest: 45s • RPE 7.5 • RIR 2–3 • Station: Cable${loadCue}]`,
+        ],
+        run: 'Incline Walk / Bike — 8–10 min Zone 2 (No Running)',
+        pace: '120–135 BPM recovery flush',
+        progressionRule: `Phase 1 Structural Accumulation (RIR 2–3). Keep stations tight for a 30-min total session.${loadCue}`,
+      },
+      {
+        day: 'Day 5',
+        focus: `Pull B (HS+DB → Cable)${isLoadWeek ? ' • +LD' : ''}`,
+        warmup: '',
+        strength: [
+          `Superset A: A1 HS High Row + A2 DB Rear Delt Flye (3x${d5A}) [Rest: 60s • RPE 7.5 • RIR 2–3 • Station: HS+DB${loadCue}]`,
+          `Superset B: B1 Rope Hammer Curl + B2 Pallof Press (3x${d5B}) [Rest: 45s • RPE 7.5 • RIR 2–3 • Station: Cable${loadCue}]`,
+        ],
+        run: 'Easy Zone 2 Run (Non-Consecutive) — 1.0 mi (Flex: Incline Walk 6–8% grade)',
+        pace: 'Easy conversational Zone 2 • 8–10 min finisher',
+        progressionRule: `Phase 1 Structural Accumulation (RIR 2–3). Non-consecutive easy run or incline walk finisher.${loadCue}`,
+      },
+      {
+        day: 'Day 6',
+        focus: `Legs B (Hex Bar → Turf/Flex)${isLoadWeek ? ' • +LD' : ''}`,
+        warmup: '',
+        strength: [
+          `Superset A: A1 Hex Bar RDL + A2 BW Glute Bridge (2s hold) (3x${d6A}) [Rest: 75s • RPE 7.5 • RIR 2–3 • Station: Hex Bar${loadCue}]`,
+          `Superset B: B1 Sled Push (Flex: Wall Sit/Bike) + B2 Dead Bug (3x${d6B}) [Rest: 45s • RPE 7.5 • RIR 2–3 • Station: Turf/Flex${loadCue}]`,
+        ],
+        run: 'Stationary Bike / Flush — 8–10 min Zone 2 (No Run)',
+        pace: '120–135 BPM light recovery flush',
+        progressionRule: `Phase 1 Structural Accumulation (RIR 2–3). Use Wall Sit/Bike flex if turf sled is unavailable.${loadCue}`,
+      },
+      {
+        day: 'Day 7',
+        focus: 'Rest & Recovery',
+        warmup: '',
+        strength: ['Complete Rest: Hydration, protein target, sleep, and joint recovery before the next 6-day cycle.'],
+        run: 'Complete Rest',
+        pace: 'N/A',
+        progressionRule: 'Full recovery day.',
+      },
+    ];
+  }
+
+  // ── PHASE 2: WEEKS 5–8 — Mechanical Tension & Density (RIR 1–2) ──
+  if (week <= 8) {
+    const idx = week - 5;
+    const d1Reps = ['6 + 12', '7 + 14', '8 + 15', '6 + 12'][idx];
+    const d2Reps = ['6 + 15', '7 + 16', '8 + 18', '6 + 15'][idx];
+    const d3Reps = ['8 + 12', '9 + 14', '10 + 15', '8 + 12'][idx];
+    const d4Reps = ['6 + 10', '7 + 12', '8 + 14', '6 + 12'][idx];
+    const d5Reps = ['8 + 15', '9 + 16', '10 + 18', '8 + 15'][idx];
+    const d6Reps = ['6 + 8', '7 + 10', '8 + 12', '6 + 10'][idx];
+
+    return [
+      {
+        day: 'Day 1',
+        focus: `Push A — Mechanical Tension${isLoadWeek ? ' • +LD' : ''}`,
+        warmup: '',
+        strength: [
+          `Superset A: A1 HS Chest Press + A2 DB Lat Raise (3x${d1Reps}) [Rest: 60s • RPE 8.5 • RIR 1–2${loadCue}]`,
+          `Superset B: B1 Cable Flye + B2 Rope Pushdown (3x${d1Reps}) [Rest: 60s • RPE 8.5 • RIR 1–2${loadCue}]`,
+        ],
+        run: 'Easy Zone 2 Run — 1.25 mi (Flex: Incline Walk 3.0–3.5 mph, 6–8%)',
+        pace: '8:30–9:30/mi • Phase 2 progression (1.25 mi)',
+        progressionRule: `Phase 2 Mechanical Tension & Density (RIR 1–2). Push heavier loads on A1/B1 while holding strict 60s rest.${loadCue}`,
+      },
+      {
+        day: 'Day 2',
+        focus: `Pull A — Mechanical Tension${isLoadWeek ? ' • +LD' : ''}`,
+        warmup: '',
+        strength: [
+          `Superset A: A1 Neutral Lat Pulldown + A2 Cable Face Pull (3x${d2Reps}) [Rest: 60s • RPE 8.5 • RIR 1–2${loadCue}]`,
+          `Superset B: B1 One-Arm DB Row + B2 DB Curl (3x${d2Reps}) [Rest: 60s • RPE 8.5 • RIR 1–2${loadCue}]`,
+        ],
+        run: 'Stationary Bike — 8–10 min Zone 2 (No Running)',
+        pace: '120–135 BPM steady aerobic spin',
+        progressionRule: `Phase 2 Mechanical Tension & Density (RIR 1–2). Low-impact Zone 2 bike spin.${loadCue}`,
+      },
+      {
+        day: 'Day 3',
+        focus: `Legs A — Mechanical Tension${isLoadWeek ? ' • +LD' : ''}`,
+        warmup: '',
+        strength: [
+          `Superset A: A1 Leg Press + A2 Calf Press (3x${d3Reps}) [Rest: 75s • RPE 8.5 • RIR 1–2${loadCue}]`,
+          `Superset B: B1 DB RDL + B2 DB Farmer's Carry (3x${d3Reps}) [Rest: 75s • RPE 8.5 • RIR 1–2 • Carry: 40–45s or steady controlled stride${loadCue}]`,
+        ],
+        run: 'Progression Run (Non-Consecutive) — 1.5 mi w/ 2×20s strides (Flex: Elliptical or Bike 8–10 min)',
+        pace: 'Phase 2 progression: 1.5 mi + 2×20s crisp strides',
+        progressionRule: `Phase 2 Mechanical Tension & Density (RIR 1–2). Rest 75s between heavy lower supersets.${loadCue}`,
+      },
+      {
+        day: 'Day 4',
+        focus: `Push B — Mechanical Tension${isLoadWeek ? ' • +LD' : ''}`,
+        warmup: '',
+        strength: [
+          `Superset A: A1 Seated DB Press + A2 Close-Grip Push-Up (3x${d4Reps}) [Rest: 60s • RPE 8.5 • RIR 1–2${loadCue}]`,
+          `Superset B: B1 Cable Lat Raise + B2 OH Cable Tri Ext (3x${d4Reps}) [Rest: 60s • RPE 8.5 • RIR 1–2${loadCue}]`,
+        ],
+        run: 'Incline Walk / Bike — 8–10 min Zone 2 (No Running)',
+        pace: '120–135 BPM recovery flush',
+        progressionRule: `Phase 2 Mechanical Tension & Density (RIR 1–2). Controlled eccentric, crisp lockouts.${loadCue}`,
+      },
+      {
+        day: 'Day 5',
+        focus: `Pull B — Mechanical Tension${isLoadWeek ? ' • +LD' : ''}`,
+        warmup: '',
+        strength: [
+          `Superset A: A1 Chest-Supported DB Row + A2 DB Rear Delt Flye (3x${d5Reps}) [Rest: 60s • RPE 8.5 • RIR 1–2${loadCue}]`,
+          `Superset B: B1 Rope Hammer Curl + B2 Pallof Press (3x${d5Reps}) [Rest: 60s • RPE 8.5 • RIR 1–2${loadCue}]`,
+        ],
+        run: 'Easy Zone 2 Run (Non-Consecutive) — 1.25–1.5 mi (Flex: Incline Walk 6–8% grade)',
+        pace: 'Easy Zone 2 • Phase 2 progression (1.25–1.5 mi)',
+        progressionRule: `Phase 2 Mechanical Tension & Density (RIR 1–2). Strict upper-back contraction on every row.${loadCue}`,
+      },
+      {
+        day: 'Day 6',
+        focus: `Legs B — Mechanical Tension${isLoadWeek ? ' • +LD' : ''}`,
+        warmup: '',
+        strength: [
+          `Superset A: A1 Hex Bar RDL + A2 Dead Bug (3x${d6Reps}) [Rest: 75s • RPE 8.5 • RIR 1–2${loadCue}]`,
+          `Superset B: B1 Sled Push (Flex: March/Wall Sit) + B2 Sled Drag (3x${d6Reps}) [Rest: 75s • RPE 8.5 • RIR 1–2 • Turf/Flex conditioning density${loadCue}]`,
+        ],
+        run: 'Stationary Bike / Flush — 8–10 min Zone 2 (No Run)',
+        pace: '120–135 BPM light recovery flush',
+        progressionRule: `Phase 2 Mechanical Tension & Density (RIR 1–2). Swap Sled Push/Drag for March/Wall Sit flex if turf is unavailable.${loadCue}`,
+      },
+      {
+        day: 'Day 7',
+        focus: 'Rest & Recovery',
+        warmup: '',
+        strength: ['Complete Rest: Active recovery, hydration, and nutrition replenishment.'],
+        run: 'Complete Rest',
+        pace: 'N/A',
+        progressionRule: 'Full recovery day.',
+      },
+    ];
+  }
+
+  // ── PHASE 3: WEEKS 9–12 — Peak Refinement (RIR 0–1 + Rest-Pause) ──
+  const idx = week - 9;
+  const d1A1 = ['8', '9', '10', '8'][idx];
+  const d1B = ['12+RP', '14+RP', '15+RP', '12+RP'][idx];
+
+  const d2A1 = ['8', '9', '10', '8'][idx];
+  const d2B = ['15+RP', '16+RP', '18+RP', '15+RP'][idx];
+
+  const d3Reps = ['10', '11', '12', '10'][idx];
+  const d3Carry = ['45s', '50s', '60s', '45s'][idx];
+
+  const d4A1 = ['8', '9', '10', '8'][idx];
+  const d4B = ['12+RP', '14+RP', '15+RP', '12+RP'][idx];
+
+  const d5A1 = ['8', '9', '10', '8'][idx];
+  const d5B = ['12+RP', '13+RP', '15+RP', '12+RP'][idx];
+
+  const d6A1 = ['12', '14', '15', '12'][idx];
+  const d6Sled = ['30s', '35s', '40s', '30s'][idx];
+
+  const rpNote = 'Final B set uses +RP: Failure, 15s rest, max reps';
+
+  return [
+    {
+      day: 'Day 1',
+      focus: `Push A — Peak Refinement (+RP)${isLoadWeek ? ' • +LD' : ''}`,
+      warmup: '',
+      strength: [
+        `A1 Incline DB Press (3x${d1A1}) [Rest: 45s • RPE 9 • RIR 0–1${loadCue}]`,
+        `Superset B: B1 Cable Flye (+RP) + B2 Cable Lat Raise (+RP) (3x${d1B} + ${d1B}) [Rest: 45s • RPE 9.5 • ${rpNote}${loadCue}]`,
+      ],
+      run: 'Easy Zone 2 Run — 1.5 mi (Flex: Incline Walk 3.0–3.5 mph, 6–8%)',
+      pace: '8:30–9:30/mi • Phase 3 progression (1.5 mi)',
+      progressionRule: `Phase 3 Peak Refinement (RIR 0–1). ${rpNote}.${loadCue}`,
+    },
+    {
+      day: 'Day 2',
+      focus: `Pull A — Peak Refinement (+RP)${isLoadWeek ? ' • +LD' : ''}`,
+      warmup: '',
+      strength: [
+        `A1 HS High Row (3x${d2A1}) [Rest: 45s • RPE 9 • RIR 0–1${loadCue}]`,
+        `Superset B: B1 Cable Face Pull (+RP) + B2 Rope Hammer Curl (+RP) (3x${d2B} + ${d2B}) [Rest: 45s • RPE 9.5 • ${rpNote}${loadCue}]`,
+      ],
+      run: 'Stationary Bike — 8–10 min Zone 2 (No Running)',
+      pace: '120–135 BPM steady aerobic spin',
+      progressionRule: `Phase 3 Peak Refinement (RIR 0–1). ${rpNote}.${loadCue}`,
+    },
+    {
+      day: 'Day 3',
+      focus: `Legs A — Peak Refinement${isLoadWeek ? ' • +LD' : ''}`,
+      warmup: '',
+      strength: [
+        `Superset A: A1 Leg Press + A2 Calf Press (3x${d3Reps} + ${d3Reps}) [Rest: 60s • RPE 9 • RIR 0–1${loadCue}]`,
+        `Superset B: B1 DB Split Squat + B2 Farmer's Carry (3x${d3Reps}/leg + ${d3Carry}) [Rest: 60s • RPE 9 • RIR 0–1${loadCue}]`,
+      ],
+      run: 'Progression Run (Non-Consecutive) — 2.0 mi max (Flex: Elliptical or Bike 8–10 min)',
+      pace: 'Phase 3 peak: 2.0 mi max cap',
+      progressionRule: `Phase 3 Peak Refinement (RIR 0–1). Cap run strictly at 2.0 miles max.${loadCue}`,
+    },
+    {
+      day: 'Day 4',
+      focus: `Push B — Peak Refinement (+RP)${isLoadWeek ? ' • +LD' : ''}`,
+      warmup: '',
+      strength: [
+        `A1 HS Shoulder Press (3x${d4A1}) [Rest: 45s • RPE 9 • RIR 0–1${loadCue}]`,
+        `Superset B: B1 Rope Pushdown (+RP) + B2 DB Lat Raise (+RP) (3x${d4B} + ${d4B}) [Rest: 45s • RPE 9.5 • ${rpNote}${loadCue}]`,
+      ],
+      run: 'Incline Walk / Bike — 8–10 min Zone 2 (No Running)',
+      pace: '120–135 BPM recovery flush',
+      progressionRule: `Phase 3 Peak Refinement (RIR 0–1). ${rpNote}.${loadCue}`,
+    },
+    {
+      day: 'Day 5',
+      focus: `Pull B — Peak Refinement (+RP)${isLoadWeek ? ' • +LD' : ''}`,
+      warmup: '',
+      strength: [
+        `A1 Neutral Lat Pulldown (3x${d5A1}) [Rest: 45s • RPE 9 • RIR 0–1${loadCue}]`,
+        `Superset B: B1 Cable Curl (+RP) + B2 Pallof Press (3x${d5B} + ${stripRestPauseSuffix(d5B)}) [Rest: 45s • RPE 9.5 • ${rpNote}${loadCue}]`,
+      ],
+      run: 'Easy Zone 2 Run (Non-Consecutive) — 1.5 mi (Flex: Incline Walk 6–8% grade)',
+      pace: 'Easy Zone 2 • Phase 3 progression (1.5 mi)',
+      progressionRule: `Phase 3 Peak Refinement (RIR 0–1). ${rpNote}.${loadCue}`,
+    },
+    {
+      day: 'Day 6',
+      focus: `Legs B — Peak Refinement (+RP)${isLoadWeek ? ' • +LD' : ''}`,
+      warmup: '',
+      strength: [
+        `A1 Cable Pull-Through (+RP) (3x${d6A1}+RP) [Rest: 45s • RPE 9.5 • Final set +RP: Failure, 15s rest, max reps${loadCue}]`,
+        `Superset B: B1 Sled Push (Flex: Wall Sit/Bike) + B2 BW Glute Bridge (3x${d6Sled} + ${d6A1}) [Rest: 45s • RPE 9 • RIR 0–1${loadCue}]`,
+      ],
+      run: 'Stationary Bike / Flush — 8–10 min Zone 2 (No Run)',
+      pace: '120–135 BPM light recovery flush',
+      progressionRule: `Phase 3 Peak Refinement (RIR 0–1). Use Wall Sit/Bike flex if turf sled is unavailable.${loadCue}`,
+    },
+    {
+      day: 'Day 7',
+      focus: 'Rest & Recovery',
+      warmup: '',
+      strength: ['Complete Rest: Full recovery and weekly check-in.'],
+      run: 'Complete Rest',
+      pace: 'N/A',
+      progressionRule: 'Full recovery day.',
+    },
+  ];
+}
+
+export function getPhysiqueAthletePplWeekData(weekNumber: number): ProtocolPhase {
+  const week = Math.max(1, Math.min(12, weekNumber));
+  const isPhase1 = week <= 4;
+  const isPhase2 = week > 4 && week <= 8;
+
+  const phaseShortLabel = isPhase1
+    ? 'Phase 1 — Structural Accumulation (RIR 2–3)'
+    : isPhase2
+    ? 'Phase 2 — Mechanical Tension & Density (RIR 1–2)'
+    : 'Phase 3 — Peak Refinement (RIR 0–1 + Rest-Pause)';
+
+  const desc = isPhase1
+    ? 'Phase 1 Structural Accumulation (RIR 2–3): 20–22 min single-station PPL supersets + 8–10 min non-consecutive running (Days 1, 3, 5) or low-impact Zone 2 bike/incline walks (Days 2, 4, 6).'
+    : isPhase2
+    ? 'Phase 2 Mechanical Tension & Density (RIR 1–2): Heavier 6–10 rep primary tension supersets paired with controlled 60–75s rest and progressive 1.25–1.5 mi runs / Zone 2 recovery flushes.'
+    : 'Phase 3 Peak Refinement (RIR 0–1 + Rest-Pause): Crisp 45s rest intervals, final-set +RP rest-pause intensity (failure, 15s rest, max reps), and 1.5–2.0 mi max non-consecutive running.';
+
+  const coachRule =
+    'Smart High-Frequency Architecture: Cap lifting at 20–22 min of single-station supersets plus an 8–10 min cardio finisher (30 min total). Running stays strictly on non-consecutive days (Days 1, 3, 5) capped at 2 miles max; Days 2, 4, and 6 use low-impact Zone 2 bike or incline walks. Increase load on Weeks 4, 8, and 12 (+LD).';
+
+  return {
+    id: `physique_athlete_ppl_week_${week}`,
+    title: `12-Week Military Muscle — Week ${week}`,
+    weeks: `Week ${week} of 12 • ${phaseShortLabel}`,
+    desc,
+    coachRule,
+    days: buildPhysiqueAthletePplWeekDays(week),
+  };
+}
+
+export const PHYSIQUE_ATHLETE_PPL_BASE_PROTOCOL: ProtocolPhase = getPhysiqueAthletePplWeekData(1);
+PROTOCOL_DATA.physique_athlete_ppl = PHYSIQUE_ATHLETE_PPL_BASE_PROTOCOL;
+
 
 
 

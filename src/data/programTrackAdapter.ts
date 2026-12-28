@@ -38,6 +38,7 @@ import {
   getExpressDbWeekData,
   getMilitaryPrepWeekData,
   getMilitaryCutWeekData,
+  getPhysiqueAthletePplWeekData,
 } from './protocolData';
 import { matchExerciseNameToMovementId } from './trainingTracksData';
 import {
@@ -180,6 +181,33 @@ const HYBRID_PROTOCOL_MESOCYCLES: TrackMesocyclePhase[] = [
     label: 'Phase 3: Peak Performance',
     weeksLabel: 'Wks 9–12',
     badge: 'Max CNS Power & Race Pace',
+    weekRange: [9, 10, 11, 12],
+    defaultWeek: 9,
+  },
+];
+
+const PHYSIQUE_ATHLETE_PPL_MESOCYCLES: TrackMesocyclePhase[] = [
+  {
+    id: 'physique_ppl_phase1',
+    label: 'Phase 1: Structural Accumulation',
+    weeksLabel: 'Wks 1–4',
+    badge: 'RIR 2–3 · Single-Station Supersets · 1.0 mi Runs',
+    weekRange: [1, 2, 3, 4],
+    defaultWeek: 1,
+  },
+  {
+    id: 'physique_ppl_phase2',
+    label: 'Phase 2: Mechanical Tension & Density',
+    weeksLabel: 'Wks 5–8',
+    badge: 'RIR 1–2 · Heavy 6–10 Rep Tension · 1.25–1.5 mi',
+    weekRange: [5, 6, 7, 8],
+    defaultWeek: 5,
+  },
+  {
+    id: 'physique_ppl_phase3',
+    label: 'Phase 3: Peak Refinement (+RP)',
+    weeksLabel: 'Wks 9–12',
+    badge: 'RIR 0–1 · Rest-Pause (+RP) · 1.5–2.0 mi Max',
     weekRange: [9, 10, 11, 12],
     defaultWeek: 9,
   },
@@ -460,6 +488,33 @@ export const BUILT_IN_PROGRAM_TRACKS: TrainingTrack[] = [
     sessions: [],
   },
   {
+    id: 'physique_athlete_ppl',
+    badge: 'Smart PPL · 12 Wks',
+    category: 'Hypertrophy',
+    title: '12-Week Military Muscle',
+    focusSummary:
+      'Push / Pull / Legs × 2 built for busy gyms: 20–22 min single-station lifting + 8–10 min non-consecutive running (2 mi max) & hip-sparing Zone 2 bike/incline flushes (30 min total).',
+    frequencyLabel: '12 Wks · 6 d/wk',
+    totalWeeks: 12,
+    standardDaysPerWeek: 6,
+    highVolumeDaysPerWeek: 6,
+    avgDurationMinutes: 30,
+    equipment: ['Dumbbells', 'Cable Stack', 'Hammer Strength / Machines', 'Leg Press / Hex Bar', 'Sled or Bike'],
+    accentColor: 'emerald',
+    linkedProgramKey: 'physique_athlete_ppl',
+    recommendedWarmupId: 'warmup-dime-mandatory',
+    mesocycles: PHYSIQUE_ATHLETE_PPL_MESOCYCLES,
+    splitSummary: [
+      'Day 1: Push A + Easy Zone 2 Run (1.0–1.5 mi)',
+      'Day 2: Pull A + Zone 2 Stationary Bike (8–10 min)',
+      'Day 3: Legs A + Progression Run (1.0–2.0 mi max)',
+      'Day 4: Push B + Zone 2 Incline Walk / Bike (8–10 min)',
+      'Day 5: Pull B + Easy Zone 2 Run (1.0–1.5 mi)',
+      'Day 6: Legs B + Zone 2 Bike Flush (8–10 min)',
+    ],
+    sessions: [],
+  },
+  {
     id: 'aft_protocol',
     badge: 'Army AFT · 8 Wks',
     category: 'Military',
@@ -657,7 +712,7 @@ const MILITARY_ONLY_TRACK_IDS = new Set<TrackId>([
   'universal_pat',
 ]);
 
-const GENERAL_ONLY_TRACK_IDS = new Set<TrackId>(['hybrid_protocol']);
+const GENERAL_ONLY_TRACK_IDS = new Set<TrackId>(['hybrid_protocol', 'physique_athlete_ppl']);
 
 const MILITARY_PROGRAM_PATTERN =
   /\b(military|army|navy|marine|air force|space force|coast guard|aft|acft|pft|cft|prt|ruck|combat|warfighter|garrison|soldier|infantry|ranger|special forces|ftx|apex|battle simulation|casualty drag|ammo can|tactical bodybuilding|military prep|military cut|military express)\b/i;
@@ -679,6 +734,13 @@ export function isWorkoutProgramAllowedForTrack(
   ]
     .filter(Boolean)
     .join(' ');
+  const isGeneralMilitaryMuscle =
+    /12-week military muscle/i.test(combinedText) ||
+    program.baseProgramKey === 'physique_athlete_ppl';
+  if (isGeneralMilitaryMuscle) {
+    return masterTrack === 'general';
+  }
+
   const isMilitary = MILITARY_PROGRAM_PATTERN.test(combinedText);
   const isLawEnforcement = LAW_ENFORCEMENT_PROGRAM_PATTERN.test(combinedText);
 
@@ -1274,6 +1336,8 @@ export function getRealWeekProtocol(track: TrainingTrack, weekNumber: number): P
       return getMilitaryPrepWeekData(clampedWeek);
     case 'military_cut':
       return getMilitaryCutWeekData(clampedWeek);
+    case 'physique_athlete_ppl':
+      return getPhysiqueAthletePplWeekData(clampedWeek);
     default: {
       // Custom AI or Coach-Published WorkoutProgram
       const prog = track.sourceProgram;
@@ -1822,6 +1886,7 @@ export function transformRealProgramDay(
       programState.volume_tier === 'standard' &&
       track.id !== 'military_prep' &&
       track.id !== 'military_cut' &&
+      track.id !== 'physique_athlete_ppl' &&
       ex.isAccessory &&
       !activeIsEasyRun &&
       !activeIsIntervalRun &&
@@ -1894,12 +1959,14 @@ export function transformRealProgramDay(
     : baseMinutes;
 
   const warmupSummary =
-    customScheduleDay?.warmup ||
-    (track.id === 'hybrid_db'
-      ? '6-Min Express DIME Warm-Up (Dynamic mobility, isometric brace, movement prep)'
-      : track.id === 'tactical_hypertrophy'
-      ? '8-Min Tactical Bodybuilding DIME Warm-Up + 2 ramp-up sets on first lift'
-      : '8–10 Min Mandatory DIME Tactical Warm-Up + progressive bar ramp-up');
+    track.id === 'physique_athlete_ppl'
+      ? ''
+      : customScheduleDay?.warmup ||
+        (track.id === 'hybrid_db'
+          ? '6-Min Express DIME Warm-Up (Dynamic mobility, isometric brace, movement prep)'
+          : track.id === 'tactical_hypertrophy'
+          ? '8-Min Tactical Bodybuilding DIME Warm-Up + 2 ramp-up sets on first lift'
+          : '8–10 Min Mandatory DIME Tactical Warm-Up + progressive bar ramp-up');
 
   return {
     trackId: track.id,

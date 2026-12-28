@@ -12,6 +12,7 @@ export type BuiltInTrackId =
   | 'apex_protocol'
   | 'tactical_hypertrophy'
   | 'hybrid_protocol'
+  | 'physique_athlete_ppl'
   | 'aft_protocol'
   | 'universal_pat';
 

@@ -255,6 +255,7 @@ export type ProgramKey =
   | 'apex_protocol'
   | 'tactical_hypertrophy'
   | 'hybrid_protocol'
+  | 'physique_athlete_ppl'
   | 'hybrid_db'
   | 'universal_pat'
   | 'aft_protocol'
