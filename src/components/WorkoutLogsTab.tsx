@@ -4,10 +4,10 @@ import {
   ChevronUp, Search, Download, Plus, Award, CheckCircle2, 
   Flame, TrendingUp, Pause, Play, Timer, X,
   AlertTriangle, RotateCcw, Filter, Check, ShieldAlert,
-  ShieldCheck, Eye, Zap, ArrowRight, User, Share2, StickyNote, Pencil
+  ShieldCheck, Eye, Zap, ArrowRight, User, Share2, StickyNote, Pencil, Camera
 } from 'lucide-react';
 import { WorkoutSessionLog, MuscleGroup, WorkoutProgram, isBodyweightExercise, isExerciseTimed, isCarryDistanceExercise, isIntervalRunExercise } from '../types';
-import { WorkoutShareModal } from './WorkoutShareModal';
+import { WorkoutShareModal, WorkoutShareMode } from './WorkoutShareModal';
 import { ShareableWorkout, workoutLogToShareable } from '../utils/workoutSocialShare';
 import { 
   deleteWorkoutLog, 
@@ -86,6 +86,7 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedLogId, setExpandedLogId] = useState<string | null>(logs[0]?.id || null);
   const [sharingWorkout, setSharingWorkout] = useState<ShareableWorkout | null>(null);
+  const [sharingInitialMode, setSharingInitialMode] = useState<WorkoutShareMode>('card');
 
   // Dedicated inline rest timer state (synchronized with wall clock via useRestTimer)
   const {
@@ -1160,6 +1161,7 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
                             : athletes.find((a) => a.id === log.athleteId)?.name ||
                               log.athleteName ||
                               currentAthlete.name;
+                          setSharingInitialMode('card');
                           setSharingWorkout(workoutLogToShareable(log, athleteLabel));
                         }}
                         className="px-2.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer active:scale-95 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 hover:text-amber-300 border border-zinc-700/80 hover:border-amber-500/40 whitespace-nowrap shrink-0"
@@ -1392,6 +1394,24 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
                                 : athletes.find((a) => a.id === log.athleteId)?.name ||
                                   log.athleteName ||
                                   currentAthlete.name;
+                              setSharingInitialMode('selfie');
+                              setSharingWorkout(workoutLogToShareable(log, athleteLabel));
+                            }}
+                            className="px-4 py-2 bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 font-bold text-xs rounded-xl border border-amber-500/40 transition flex items-center justify-center gap-2 cursor-pointer active:scale-95 whitespace-nowrap"
+                          >
+                            <Camera className="w-3.5 h-3.5 text-amber-400" />
+                            <span>Selfie Overlay</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const athleteLabel = isCoachItem
+                                ? COACH_AJ_NAME
+                                : athletes.find((a) => a.id === log.athleteId)?.name ||
+                                  log.athleteName ||
+                                  currentAthlete.name;
+                              setSharingInitialMode('card');
                               setSharingWorkout(workoutLogToShareable(log, athleteLabel));
                             }}
                             className="px-4 py-2 bg-[#141a21] hover:bg-[#1b2330] text-zinc-100 hover:text-amber-300 font-bold text-xs rounded-xl border border-zinc-700 hover:border-amber-500/50 transition flex items-center justify-center gap-2 cursor-pointer active:scale-95 whitespace-nowrap"
@@ -1561,9 +1581,10 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
           </div>
         </div>
       )}
-      {/* Social Media Workout Share Modal */}
+      {/* Social Media Workout Share & Selfie Overlay Modal */}
       <WorkoutShareModal
         workout={sharingWorkout}
+        initialMode={sharingInitialMode}
         onClose={() => setSharingWorkout(null)}
       />
     </div>

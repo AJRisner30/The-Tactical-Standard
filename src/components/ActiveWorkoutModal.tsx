@@ -3,7 +3,7 @@ import {
   X, Check, Plus, Trash2, Clock, Dumbbell, Flame, Award, 
   ChevronRight, ChevronLeft, MessageSquare, AlertCircle, RefreshCw,
   HelpCircle, Activity, Gauge, Pause, Play, Timer, TrendingUp, Zap, RotateCcw,
-  LogOut, ShieldCheck, ArrowLeftRight, BookOpen, AlertTriangle, CheckCircle2, Share2, StickyNote
+  LogOut, ShieldCheck, ArrowLeftRight, BookOpen, AlertTriangle, CheckCircle2, Share2, StickyNote, Camera
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import {
@@ -69,7 +69,10 @@ import { inferMovementPattern } from '../types/programFamilies';
 interface ActiveWorkoutModalProps {
   program: WorkoutProgram;
   onClose: () => void;
-  onWorkoutCompleted: (log: WorkoutSessionLog, openShareAfterSave?: boolean) => void;
+  onWorkoutCompleted: (
+    log: WorkoutSessionLog,
+    openShareAfterSave?: boolean | 'card' | 'selfie'
+  ) => void;
 }
 
 export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
@@ -1427,7 +1430,9 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
     );
   };
 
-  const handleFinishWorkout = (openShareAfterSave = false) => {
+  const handleFinishWorkout = (
+    openShareAfterSave: boolean | 'card' | 'selfie' = false
+  ) => {
     const endTime = new Date();
     const durationMinutes = Math.max(1, Math.round(elapsedSeconds / 60));
 
@@ -3935,32 +3940,45 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
               </div>
             </div>
 
-            <div className="mt-5 pt-3 border-t border-zinc-800 flex flex-col sm:flex-row gap-2">
-              <button
-                type="button"
-                onClick={() => setIsFinishing(false)}
-                className="sm:w-auto px-4 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
-              >
-                Return
-              </button>
+            <div className="mt-5 pt-3 border-t border-zinc-800 space-y-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleFinishWorkout('selfie')}
+                  className="min-h-[46px] py-2.5 px-3 bg-amber-400 hover:bg-amber-300 text-black font-black text-xs rounded-xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-[0.99]"
+                >
+                  <Camera className="w-4 h-4 shrink-0" />
+                  <span>Save &amp; Post-Workout Selfie</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => handleFinishWorkout(true)}
-                className="flex-1 py-2.5 px-3 bg-amber-400 hover:bg-amber-300 text-black font-black text-xs rounded-xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
-              >
-                <Share2 className="w-4 h-4" />
-                Save &amp; Share
-              </button>
+                <button
+                  type="button"
+                  onClick={() => handleFinishWorkout(false)}
+                  className="min-h-[46px] py-2.5 px-3 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs rounded-xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-[0.99]"
+                >
+                  <Check className="w-4 h-4 shrink-0" />
+                  <span>Save &amp; Complete</span>
+                </button>
+              </div>
 
-              <button
-                type="button"
-                onClick={() => handleFinishWorkout(false)}
-                className="flex-1 py-2.5 px-3 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs rounded-xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
-              >
-                <Check className="w-4 h-4" />
-                Save &amp; Complete
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsFinishing(false)}
+                  className="min-h-[42px] px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Return
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleFinishWorkout('card')}
+                  className="min-h-[42px] py-2 px-3 bg-[#141a21] hover:bg-[#1c2430] border border-zinc-700 text-zinc-100 font-bold text-xs rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+                >
+                  <Share2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span>Save &amp; Share Card</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

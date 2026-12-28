@@ -4,7 +4,11 @@ import {
   ShieldCheck, Award, MessageSquare, Dumbbell, 
   Flame, CheckCircle2, User, ArrowRight, Shield
 } from 'lucide-react';
-import { TacticalStandardCompanyEmblem } from './BrandingLogos';
+import {
+  TacticalStandardCompanyEmblem,
+  IssaCertifiedBadge,
+  IssaCertifiedSeal,
+} from './BrandingLogos';
 import { useTrackConfig } from '../hooks/useTrackConfig';
 
 export const ContactTab: React.FC = () => {
@@ -352,7 +356,7 @@ Sent via The Tactical Standard (Tactical Readiness for the Modern Warfighter)`;
 
         {/* Right Column: Coach Credentials & 50 Cal Labz Spotlight */}
         <div className="lg:col-span-5 space-y-6">
-          {/* Coach Standards Box */}
+          {/* Coach Standards & Official ISSA Credential Box */}
           <div className="bg-[#0e1217] border border-amber-500/30 rounded-3xl p-6 shadow-xl">
             <div className="flex items-center gap-3 mb-4">
               <TacticalStandardCompanyEmblem size="sm" />
@@ -361,6 +365,25 @@ Sent via The Tactical Standard (Tactical Readiness for the Modern Warfighter)`;
                   The Tactical Standard
                 </h3>
                 <span className="text-[11px] text-amber-400 font-semibold">Tactical Readiness for the Modern Warfighter.</span>
+              </div>
+            </div>
+
+            {/* Official ISSA Certified Credential Banner */}
+            <div className="mb-4 p-3.5 rounded-2xl bg-[#090b0d] border border-amber-500/30 flex items-center gap-3.5">
+              <IssaCertifiedSeal size="md" />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-athletic font-black uppercase tracking-wider text-amber-400">
+                    ISSA Certified Trainer
+                  </span>
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                </div>
+                <p className="text-[11px] text-zinc-300 leading-snug mt-0.5">
+                  Coach AJ Risner, ISSA-CPT — International Sports Sciences Association
+                </p>
+                <div className="mt-2">
+                  <IssaCertifiedBadge compact />
+                </div>
               </div>
             </div>
 

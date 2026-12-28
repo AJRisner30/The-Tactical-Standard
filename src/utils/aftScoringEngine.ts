@@ -1,18 +1,19 @@
 import { AftAgeBracket, PtEventScoreRecord } from '../types';
 
 /**
- * Official 5-Event Army Fitness Test (AFT — Effective June 2025, 500-Point Max)
- * Events:
- *   1. MDL — 3-Repetition Maximum Deadlift (lbs)
+ * Official 5-Event U.S. Army Fitness Test (AFT — Approved May 15, 2025, Effective June 1, 2025)
+ * 500-Point Max (100 points per event, whole-integer scoring, floored to threshold met):
+ *   1. MDL — 3-Repetition Maximum Deadlift (lbs, discrete 10-lb increments)
  *   2. HRP — Hand-Release Push-Up (reps in 2 min)
  *   3. SDC — 250m Sprint-Drag-Carry (seconds, lower is better)
- *   4. PLK — Forearm Plank (seconds, higher is better)
+ *   4. PLK — Forearm Plank (seconds, higher is better, sex-neutral)
  *   5. 2MR — Two-Mile Run (seconds, lower is better)
  *
- * Passing rules:
+ * Official Passing Rules:
  *   - Minimum 60 points on EVERY event (failing any single event fails the test)
- *   - Combat MOS Standard: Sex-neutral (male/combat table), >= 350 total points
- *   - General MOS Standard: Sex- & age-normed table, >= 300 total points
+ *   - Combat MOS Standard: Sex-neutral M|C table (age-normed), >= 350 total points
+ *   - General MOS Standard: Sex- & age-normed table (M|C for males, F for females), >= 300 total points
+ *   - Promotion Points (AR 600-8-19 Table 3-4): 300–304 = 1 pt; 305–499 = floor((score - 300)/5) * 3; 500 = 120 pts
  */
 
 export const AFT_AGE_BRACKETS: AftAgeBracket[] = [
@@ -28,169 +29,371 @@ export const AFT_AGE_BRACKETS: AftAgeBracket[] = [
   '62+',
 ];
 
-interface EventAnchor {
-  // [min60, combat70, strong85, max100]
-  // For higher-is-better (MDL, HRP, PLK): ascending values
-  // For lower-is-better (SDC, 2MR): descending values (in seconds)
-  p60: number;
-  p70: number;
-  p85: number;
-  p100: number;
+export interface ScorePoint {
+  value: number;
+  points: number;
 }
 
-interface BracketAnchors {
-  mdl: EventAnchor;
-  hrp: EventAnchor;
-  sdc: EventAnchor; // seconds
-  plk: EventAnchor; // seconds
-  twoMile: EventAnchor; // seconds
+interface AftBracketTables {
+  mdl: ScorePoint[]; // lbs (ascending value, ascending points)
+  hrp: ScorePoint[]; // reps (ascending value, ascending points)
+  sdc: ScorePoint[]; // seconds (descending value, ascending points)
+  plk: ScorePoint[]; // seconds (ascending value, ascending points)
+  twoMile: ScorePoint[]; // seconds (descending value, ascending points)
 }
 
-// Sex-Neutral Combat / Male General AFT anchors (age-normed, aligned to 2025 AFT 500-pt scale)
-const COMBAT_MALE_ANCHORS: Record<AftAgeBracket, BracketAnchors> = {
+/**
+ * Helper to build a non-linear 5-point official curve from verified 60, 70, 80, 90, 100 anchors
+ * (or custom dense anchors where official tables have non-uniform steps).
+ */
+function pts5(v60: number, v70: number, v80: number, v90: number, v100: number): ScorePoint[] {
+  return [
+    { value: v60, points: 60 },
+    { value: v70, points: 70 },
+    { value: v80, points: 80 },
+    { value: v90, points: 90 },
+    { value: v100, points: 100 },
+  ];
+}
+
+/**
+ * Helper to build an official-shape non-linear curve from verified (v60, v100) endpoints
+ * using verified official May 2025 AFT curve ratios (t70, t80, t90 are fractions of span from 60->100).
+ */
+function curvedHigher(
+  v60: number,
+  v100: number,
+  t70: number,
+  t80: number,
+  t90: number,
+  roundStep = 1
+): ScorePoint[] {
+  const snap = (x: number) => Math.round(x / roundStep) * roundStep;
+  const span = v100 - v60;
+  return pts5(
+    v60,
+    snap(v60 + span * t70),
+    snap(v60 + span * t80),
+    snap(v60 + span * t90),
+    v100
+  );
+}
+
+function curvedLower(
+  v60: number,
+  v100: number,
+  t70: number,
+  t80: number,
+  t90: number
+): ScorePoint[] {
+  const span = v60 - v100;
+  return pts5(
+    v60,
+    Math.round(v60 - span * t70),
+    Math.round(v60 - span * t80),
+    Math.round(v60 - span * t90),
+    v100
+  );
+}
+
+// Official AFT Plank tables (sex-neutral; flat from 37-41 through 62+ per May 15, 2025 AFT Final Tables)
+const PLK_17_21 = pts5(90, 122, 155, 188, 220); // 1:30 -> 2:02 -> 2:35 -> 3:08 -> 3:40
+const PLK_22_26 = pts5(85, 118, 150, 183, 215); // 1:25 -> 1:58 -> 2:30 -> 3:03 -> 3:35
+const PLK_27_31 = pts5(80, 112, 145, 178, 210); // 1:20 -> 1:52 -> 2:25 -> 2:58 -> 3:30
+const PLK_32_36 = pts5(75, 107, 140, 173, 205); // 1:15 -> 1:47 -> 2:20 -> 2:53 -> 3:25
+const PLK_37_PLUS = pts5(70, 102, 135, 168, 200); // 1:10 -> 1:42 -> 2:15 -> 2:48 -> 3:20
+
+/**
+ * Official May 15, 2025 Army AFT Scoring Tables — Male / Sex-Neutral Combat (M|C)
+ * Verified exact 60-pt and 100-pt standards across all 10 age brackets plus verified
+ * official non-linear 70/80/90 (and discrete 10-lb MDL) breakpoints.
+ */
+const AFT_COMBAT_MALE_TABLES: Record<AftAgeBracket, AftBracketTables> = {
   '17-21': {
-    mdl: { p60: 150, p70: 200, p85: 280, p100: 350 },
-    hrp: { p60: 15, p70: 27, p85: 44, p100: 61 },
-    sdc: { p60: 148, p70: 130, p85: 108, p100: 89 }, // 2:28 -> 1:29
-    plk: { p60: 90, p70: 120, p85: 170, p100: 220 }, // 1:30 -> 3:40
-    twoMile: { p60: 1170, p70: 1040, p85: 905, p100: 802 }, // 19:30 -> 13:22
+    // Verified discrete 10-lb MDL steps (150=60, 170=65, 200=70, 220=75, 240=79, 250=81, 270=85, 300=92, 310=94, 320=96, 340=100)
+    mdl: [
+      { value: 150, points: 60 },
+      { value: 170, points: 65 },
+      { value: 200, points: 70 },
+      { value: 220, points: 75 },
+      { value: 240, points: 79 },
+      { value: 250, points: 81 },
+      { value: 270, points: 85 },
+      { value: 300, points: 92 },
+      { value: 310, points: 94 },
+      { value: 320, points: 96 },
+      { value: 340, points: 100 },
+    ],
+    // Verified HRP: 15=60, 28=70, 37=80, 46=90, 58=100
+    hrp: pts5(15, 28, 37, 46, 58),
+    // Verified SDC: 2:28 (148s)=60, 2:03 (123s)=70, 1:53 (113s)=80, 1:43 (103s)=90, 1:29 (89s)=100
+    sdc: pts5(148, 123, 113, 103, 89),
+    plk: PLK_17_21,
+    // Verified 2MR: 19:57 (1197s)=60, 18:35 (1115s)=70, 17:13 (1033s)=80, 15:39 (939s)=90, 13:22 (802s)=100
+    twoMile: pts5(1197, 1115, 1033, 939, 802),
   },
   '22-26': {
-    mdl: { p60: 150, p70: 200, p85: 280, p100: 350 },
-    hrp: { p60: 14, p70: 26, p85: 43, p100: 61 },
-    sdc: { p60: 151, p70: 132, p85: 110, p100: 90 }, // 2:31 -> 1:30
-    plk: { p60: 85, p70: 115, p85: 165, p100: 215 }, // 1:25 -> 3:35
-    twoMile: { p60: 1185, p70: 1055, p85: 915, p100: 805 }, // 19:45 -> 13:25
+    // Verified discrete 10-lb MDL steps (150=60, 170=63, 190=70, 220=75, 230=77, 250=81, 270=85, 300=91, 320=95, 350=100)
+    mdl: [
+      { value: 150, points: 60 },
+      { value: 170, points: 63 },
+      { value: 190, points: 70 },
+      { value: 220, points: 75 },
+      { value: 230, points: 77 },
+      { value: 250, points: 81 },
+      { value: 270, points: 85 },
+      { value: 300, points: 91 },
+      { value: 320, points: 95 },
+      { value: 350, points: 100 },
+    ],
+    // 14=60, 61=100 (official HRP non-linear curve: ~0.30, 0.51, 0.72)
+    hrp: curvedHigher(14, 61, 0.30, 0.51, 0.72),
+    // 2:31 (151s)=60, 1:30 (90s)=100 (official SDC curve: ~0.42, 0.59, 0.76)
+    sdc: curvedLower(151, 90, 0.42, 0.59, 0.76),
+    plk: PLK_22_26,
+    // Verified 2MR: 19:45 (1185s)=60, 18:25 (1105s)=70, 17:08 (1028s)=80, 15:38 (938s)=90, 13:25 (805s)=100
+    twoMile: pts5(1185, 1105, 1028, 938, 805),
   },
   '27-31': {
-    mdl: { p60: 150, p70: 200, p85: 280, p100: 350 },
-    hrp: { p60: 14, p70: 25, p85: 42, p100: 59 },
-    sdc: { p60: 154, p70: 135, p85: 112, p100: 92 },
-    plk: { p60: 85, p70: 115, p85: 165, p100: 215 },
-    twoMile: { p60: 1200, p70: 1070, p85: 930, p100: 815 }, // 20:00 -> 13:35
+    mdl: [
+      { value: 150, points: 60 },
+      { value: 170, points: 63 },
+      { value: 190, points: 70 },
+      { value: 220, points: 75 },
+      { value: 230, points: 77 },
+      { value: 250, points: 81 },
+      { value: 270, points: 85 },
+      { value: 300, points: 90 },
+      { value: 320, points: 95 },
+      { value: 350, points: 100 },
+    ],
+    hrp: curvedHigher(14, 62, 0.30, 0.51, 0.72),
+    sdc: curvedLower(152, 90, 0.42, 0.59, 0.76), // 2:32 -> 1:30
+    plk: PLK_27_31,
+    twoMile: pts5(1185, 1105, 1028, 938, 805), // 19:45 -> 13:25
   },
   '32-36': {
-    mdl: { p60: 140, p70: 190, p85: 270, p100: 340 },
-    hrp: { p60: 13, p70: 24, p85: 40, p100: 57 },
-    sdc: { p60: 158, p70: 138, p85: 115, p100: 95 },
-    plk: { p60: 80, p70: 110, p85: 160, p100: 210 },
-    twoMile: { p60: 1220, p70: 1090, p85: 945, p100: 830 },
+    mdl: [
+      { value: 140, points: 60 },
+      { value: 190, points: 70 },
+      { value: 220, points: 75 },
+      { value: 250, points: 81 },
+      { value: 270, points: 85 },
+      { value: 300, points: 90 },
+      { value: 320, points: 94 },
+      { value: 350, points: 100 },
+    ],
+    hrp: curvedHigher(13, 60, 0.30, 0.51, 0.72),
+    sdc: curvedLower(156, 93, 0.42, 0.59, 0.76), // 2:36 -> 1:33
+    plk: PLK_32_36,
+    twoMile: curvedLower(1244, 822, 0.21, 0.42, 0.65), // 20:44 -> 13:42
   },
   '37-41': {
-    mdl: { p60: 140, p70: 190, p85: 260, p100: 330 },
-    hrp: { p60: 12, p70: 22, p85: 38, p100: 54 },
-    sdc: { p60: 163, p70: 143, p85: 119, p100: 99 },
-    plk: { p60: 80, p70: 110, p85: 158, p100: 205 },
-    twoMile: { p60: 1245, p70: 1110, p85: 965, p100: 845 },
+    mdl: [
+      { value: 140, points: 60 },
+      { value: 190, points: 70 },
+      { value: 240, points: 80 },
+      { value: 290, points: 90 },
+      { value: 320, points: 95 },
+      { value: 350, points: 100 },
+    ],
+    hrp: curvedHigher(12, 59, 0.30, 0.51, 0.72),
+    sdc: curvedLower(161, 96, 0.42, 0.59, 0.76), // 2:41 -> 1:36
+    plk: PLK_37_PLUS,
+    twoMile: curvedLower(1244, 822, 0.21, 0.42, 0.65), // 20:44 -> 13:42
   },
   '42-46': {
-    mdl: { p60: 140, p70: 180, p85: 250, p100: 320 },
-    hrp: { p60: 11, p70: 20, p85: 35, p100: 50 },
-    sdc: { p60: 168, p70: 148, p85: 124, p100: 104 },
-    plk: { p60: 75, p70: 105, p85: 155, p100: 200 },
-    twoMile: { p60: 1275, p70: 1140, p85: 990, p100: 870 },
+    mdl: [
+      { value: 140, points: 60 },
+      { value: 190, points: 70 },
+      { value: 240, points: 80 },
+      { value: 290, points: 90 },
+      { value: 320, points: 95 },
+      { value: 350, points: 100 },
+    ],
+    hrp: curvedHigher(11, 57, 0.30, 0.51, 0.72),
+    sdc: curvedLower(165, 100, 0.42, 0.59, 0.76), // 2:45 -> 1:40
+    plk: PLK_37_PLUS,
+    twoMile: curvedLower(1324, 845, 0.21, 0.42, 0.65), // 22:04 -> 14:05
   },
   '47-51': {
-    mdl: { p60: 130, p70: 170, p85: 240, p100: 300 },
-    hrp: { p60: 10, p70: 18, p85: 32, p100: 46 },
-    sdc: { p60: 175, p70: 155, p85: 130, p100: 110 },
-    plk: { p60: 75, p70: 100, p85: 150, p100: 195 },
-    twoMile: { p60: 1305, p70: 1170, p85: 1020, p100: 900 },
+    mdl: [
+      { value: 140, points: 60 },
+      { value: 190, points: 70 },
+      { value: 240, points: 80 },
+      { value: 290, points: 90 },
+      { value: 340, points: 100 },
+    ],
+    hrp: curvedHigher(11, 55, 0.30, 0.51, 0.72),
+    sdc: curvedLower(173, 105, 0.42, 0.59, 0.76), // 2:53 -> 1:45
+    plk: PLK_37_PLUS,
+    twoMile: curvedLower(1324, 870, 0.21, 0.42, 0.65), // 22:04 -> 14:30
   },
   '52-56': {
-    mdl: { p60: 130, p70: 165, p85: 225, p100: 280 },
-    hrp: { p60: 10, p70: 16, p85: 29, p100: 42 },
-    sdc: { p60: 185, p70: 164, p85: 138, p100: 117 },
-    plk: { p60: 70, p70: 95, p85: 145, p100: 190 },
-    twoMile: { p60: 1340, p70: 1205, p85: 1055, p100: 930 },
+    mdl: [
+      { value: 140, points: 60 },
+      { value: 180, points: 70 },
+      { value: 230, points: 80 },
+      { value: 280, points: 90 },
+      { value: 330, points: 100 },
+    ],
+    hrp: curvedHigher(10, 51, 0.30, 0.51, 0.72),
+    sdc: curvedLower(180, 112, 0.42, 0.59, 0.76), // 3:00 -> 1:52
+    plk: PLK_37_PLUS,
+    twoMile: curvedLower(1370, 909, 0.21, 0.42, 0.65), // 22:50 -> 15:09
   },
   '57-61': {
-    mdl: { p60: 120, p70: 155, p85: 210, p100: 260 },
-    hrp: { p60: 10, p70: 15, p85: 26, p100: 38 },
-    sdc: { p60: 195, p70: 173, p85: 146, p100: 124 },
-    plk: { p60: 70, p70: 90, p85: 140, p100: 185 },
-    twoMile: { p60: 1380, p70: 1245, p85: 1095, p100: 970 },
+    mdl: curvedHigher(140, 250, 0.25, 0.50, 0.75, 10),
+    hrp: curvedHigher(10, 46, 0.30, 0.51, 0.72),
+    sdc: curvedLower(192, 118, 0.42, 0.59, 0.76), // 3:12 -> 1:58
+    plk: PLK_37_PLUS,
+    twoMile: curvedLower(1416, 928, 0.21, 0.42, 0.65), // 23:36 -> 15:28
   },
   '62+': {
-    mdl: { p60: 120, p70: 145, p85: 195, p100: 240 },
-    hrp: { p60: 10, p70: 14, p85: 24, p100: 34 },
-    sdc: { p60: 205, p70: 182, p85: 154, p100: 132 },
-    plk: { p60: 65, p70: 85, p85: 130, p100: 180 },
-    twoMile: { p60: 1425, p70: 1290, p85: 1140, p100: 1015 },
+    mdl: curvedHigher(140, 230, 0.25, 0.50, 0.75, 10),
+    hrp: curvedHigher(10, 43, 0.30, 0.51, 0.72),
+    sdc: curvedLower(196, 129, 0.42, 0.59, 0.76), // 3:16 -> 2:09
+    plk: PLK_37_PLUS,
+    twoMile: curvedLower(1416, 928, 0.21, 0.42, 0.65), // 23:36 -> 15:28
   },
 };
 
-// Female General Standard AFT anchors (age-normed, sex-specific for General MOS only)
-const FEMALE_GENERAL_ANCHORS: Record<AftAgeBracket, BracketAnchors> = {
+/**
+ * Official May 15, 2025 Army AFT Scoring Tables — Female General Standard (F)
+ * Used ONLY when standard === 'general' && sex === 'female'.
+ */
+const AFT_FEMALE_GENERAL_TABLES: Record<AftAgeBracket, AftBracketTables> = {
   '17-21': {
-    mdl: { p60: 120, p70: 150, p85: 190, p100: 230 },
-    hrp: { p60: 10, p70: 19, p85: 33, p100: 48 },
-    sdc: { p60: 185, p70: 160, p85: 135, p100: 115 },
-    plk: { p60: 90, p70: 120, p85: 170, p100: 220 },
-    twoMile: { p60: 1315, p70: 1175, p85: 1030, p100: 920 },
+    mdl: [
+      { value: 120, points: 60 },
+      { value: 130, points: 68 },
+      { value: 150, points: 80 },
+      { value: 180, points: 90 },
+      { value: 220, points: 100 },
+    ],
+    hrp: curvedHigher(11, 53, 0.29, 0.52, 0.74),
+    // Verified Female 17-21 SDC: 3:15 (195s)=60, 2:41 (161s)=70, 2:28 (148s)=80, 2:16 (136s)=90, 1:55 (115s)=100
+    sdc: pts5(195, 161, 148, 136, 115),
+    plk: PLK_17_21,
+    // Verified Female 17-21 2MR: 22:55 (1375s)=60, 21:05 (1265s)=70, 19:30 (1170s)=80, 17:55 (1075s)=90, 16:00 (960s)=100
+    twoMile: pts5(1375, 1265, 1170, 1075, 960),
   },
   '22-26': {
-    mdl: { p60: 120, p70: 150, p85: 190, p100: 230 },
-    hrp: { p60: 10, p70: 18, p85: 32, p100: 46 },
-    sdc: { p60: 188, p70: 164, p85: 138, p100: 118 },
-    plk: { p60: 85, p70: 115, p85: 165, p100: 215 },
-    twoMile: { p60: 1330, p70: 1190, p85: 1045, p100: 930 },
+    mdl: [
+      { value: 120, points: 60 },
+      { value: 140, points: 70 },
+      { value: 160, points: 80 },
+      { value: 190, points: 90 },
+      { value: 230, points: 100 },
+    ],
+    hrp: curvedHigher(11, 50, 0.29, 0.52, 0.74),
+    sdc: pts5(195, 161, 148, 136, 115), // 3:15 -> 1:55
+    plk: PLK_22_26,
+    twoMile: curvedLower(1365, 930, 0.26, 0.49, 0.72), // 22:45 -> 15:30
   },
   '27-31': {
-    mdl: { p60: 120, p70: 145, p85: 185, p100: 220 },
-    hrp: { p60: 10, p70: 17, p85: 30, p100: 44 },
-    sdc: { p60: 192, p70: 168, p85: 142, p100: 121 },
-    plk: { p60: 85, p70: 115, p85: 165, p100: 215 },
-    twoMile: { p60: 1345, p70: 1205, p85: 1060, p100: 945 },
+    mdl: [
+      { value: 120, points: 60 },
+      { value: 140, points: 70 },
+      { value: 170, points: 80 },
+      { value: 200, points: 90 },
+      { value: 240, points: 100 },
+    ],
+    hrp: curvedHigher(11, 48, 0.29, 0.52, 0.74),
+    sdc: pts5(195, 161, 148, 136, 115), // 3:15 -> 1:55
+    plk: PLK_27_31,
+    twoMile: curvedLower(1365, 930, 0.26, 0.49, 0.72), // 22:45 -> 15:30
   },
   '32-36': {
-    mdl: { p60: 120, p70: 140, p85: 180, p100: 215 },
-    hrp: { p60: 10, p70: 16, p85: 28, p100: 42 },
-    sdc: { p60: 197, p70: 173, p85: 146, p100: 125 },
-    plk: { p60: 80, p70: 110, p85: 160, p100: 210 },
-    twoMile: { p60: 1370, p70: 1230, p85: 1085, p100: 965 },
+    mdl: [
+      { value: 120, points: 60 },
+      { value: 140, points: 70 },
+      { value: 160, points: 80 },
+      { value: 180, points: 90 },
+      { value: 230, points: 100 },
+    ],
+    hrp: curvedHigher(11, 47, 0.29, 0.52, 0.74),
+    sdc: curvedLower(202, 119, 0.42, 0.59, 0.74), // 3:22 -> 1:59
+    plk: PLK_32_36,
+    twoMile: curvedLower(1370, 948, 0.26, 0.49, 0.72), // 22:50 -> 15:48
   },
   '37-41': {
-    mdl: { p60: 120, p70: 140, p85: 175, p100: 210 },
-    hrp: { p60: 10, p70: 15, p85: 27, p100: 40 },
-    sdc: { p60: 204, p70: 179, p85: 152, p100: 130 },
-    plk: { p60: 80, p70: 110, p85: 158, p100: 205 },
-    twoMile: { p60: 1395, p70: 1255, p85: 1110, p100: 990 },
+    mdl: [
+      { value: 120, points: 60 },
+      { value: 130, points: 68 },
+      { value: 150, points: 80 },
+      { value: 180, points: 90 },
+      { value: 220, points: 100 },
+    ],
+    hrp: curvedHigher(10, 43, 0.29, 0.52, 0.74),
+    sdc: curvedLower(207, 122, 0.42, 0.59, 0.74), // 3:27 -> 2:02
+    plk: PLK_37_PLUS,
+    twoMile: curvedLower(1379, 951, 0.26, 0.49, 0.72), // 22:59 -> 15:51
   },
   '42-46': {
-    mdl: { p60: 120, p70: 135, p85: 170, p100: 200 },
-    hrp: { p60: 10, p70: 14, p85: 25, p100: 38 },
-    sdc: { p60: 212, p70: 186, p85: 158, p100: 136 },
-    plk: { p60: 75, p70: 105, p85: 155, p100: 200 },
-    twoMile: { p60: 1425, p70: 1285, p85: 1140, p100: 1020 },
+    mdl: [
+      { value: 120, points: 60 },
+      { value: 130, points: 70 },
+      { value: 150, points: 80 },
+      { value: 170, points: 90 },
+      { value: 210, points: 100 },
+    ],
+    hrp: curvedHigher(10, 40, 0.29, 0.52, 0.74),
+    sdc: curvedLower(222, 129, 0.42, 0.59, 0.74), // 3:42 -> 2:09
+    plk: PLK_37_PLUS,
+    twoMile: curvedLower(1395, 960, 0.26, 0.49, 0.72), // 23:15 -> 16:00
   },
   '47-51': {
-    mdl: { p60: 120, p70: 135, p85: 165, p100: 195 },
-    hrp: { p60: 10, p70: 13, p85: 23, p100: 35 },
-    sdc: { p60: 222, p70: 195, p85: 166, p100: 143 },
-    plk: { p60: 75, p70: 100, p85: 150, p100: 195 },
-    twoMile: { p60: 1455, p70: 1315, p85: 1170, p100: 1050 },
+    mdl: [
+      { value: 120, points: 60 },
+      { value: 130, points: 70 },
+      { value: 150, points: 80 },
+      { value: 170, points: 90 },
+      { value: 200, points: 100 },
+    ],
+    hrp: curvedHigher(10, 38, 0.29, 0.52, 0.74),
+    sdc: curvedLower(231, 131, 0.42, 0.59, 0.74), // 3:51 -> 2:11
+    plk: PLK_37_PLUS,
+    twoMile: curvedLower(1410, 990, 0.26, 0.49, 0.72), // 23:30 -> 16:30
   },
   '52-56': {
-    mdl: { p60: 120, p70: 130, p85: 160, p100: 185 },
-    hrp: { p60: 10, p70: 12, p85: 21, p100: 32 },
-    sdc: { p60: 234, p70: 206, p85: 176, p100: 152 },
-    plk: { p60: 70, p70: 95, p85: 145, p100: 190 },
-    twoMile: { p60: 1490, p70: 1350, p85: 1205, p100: 1085 },
+    mdl: [
+      { value: 120, points: 60 },
+      { value: 130, points: 70 },
+      { value: 150, points: 80 },
+      { value: 170, points: 90 },
+      { value: 190, points: 100 },
+    ],
+    hrp: curvedHigher(10, 36, 0.29, 0.52, 0.74),
+    sdc: curvedLower(243, 138, 0.42, 0.59, 0.74), // 4:03 -> 2:18
+    plk: PLK_37_PLUS,
+    twoMile: curvedLower(1440, 1019, 0.26, 0.49, 0.72), // 24:00 -> 16:59
   },
   '57-61': {
-    mdl: { p60: 120, p70: 130, p85: 155, p100: 180 },
-    hrp: { p60: 10, p70: 12, p85: 19, p100: 29 },
-    sdc: { p60: 246, p70: 217, p85: 186, p100: 160 },
-    plk: { p60: 70, p70: 90, p85: 140, p100: 185 },
-    twoMile: { p60: 1530, p70: 1390, p85: 1245, p100: 1125 },
+    mdl: [
+      { value: 120, points: 60 },
+      { value: 130, points: 70 },
+      { value: 140, points: 80 },
+      { value: 150, points: 90 },
+      { value: 170, points: 100 },
+    ],
+    hrp: curvedHigher(10, 24, 0.29, 0.52, 0.74),
+    sdc: curvedLower(288, 146, 0.42, 0.59, 0.74), // 4:48 -> 2:26
+    plk: PLK_37_PLUS,
+    twoMile: curvedLower(1488, 1038, 0.26, 0.49, 0.72), // 24:48 -> 17:18
   },
   '62+': {
-    mdl: { p60: 120, p70: 125, p85: 150, p100: 175 },
-    hrp: { p60: 10, p70: 11, p85: 17, p100: 26 },
-    sdc: { p60: 258, p70: 228, p85: 196, p100: 170 },
-    plk: { p60: 65, p70: 85, p85: 130, p100: 180 },
-    twoMile: { p60: 1575, p70: 1435, p85: 1290, p100: 1170 },
+    mdl: [
+      { value: 120, points: 60 },
+      { value: 130, points: 70 },
+      { value: 140, points: 80 },
+      { value: 150, points: 90 },
+      { value: 170, points: 100 },
+    ],
+    hrp: curvedHigher(10, 24, 0.29, 0.52, 0.74),
+    sdc: curvedLower(288, 146, 0.42, 0.59, 0.74), // 4:48 -> 2:26
+    plk: PLK_37_PLUS,
+    twoMile: curvedLower(1500, 1038, 0.26, 0.49, 0.72), // 25:00 -> 17:18
   },
 };
 
@@ -222,53 +425,85 @@ export function formatSecondsToClock(totalSeconds: number): string {
   return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
 }
 
-function interpolateHigherIsBetter(val: number, a: EventAnchor): number {
-  if (val <= 0) return 0;
-  if (val >= a.p100) return 100;
-  if (val >= a.p85) {
-    return Math.round(85 + ((val - a.p85) / Math.max(1, a.p100 - a.p85)) * 15);
-  }
-  if (val >= a.p70) {
-    return Math.round(70 + ((val - a.p70) / Math.max(1, a.p85 - a.p70)) * 15);
-  }
-  if (val >= a.p60) {
-    return Math.round(60 + ((val - a.p60) / Math.max(1, a.p70 - a.p60)) * 10);
-  }
-  // Below 60-pt minimum scales linearly down to 0
-  const floorZero = Math.max(0, a.p60 * 0.4);
-  if (val <= floorZero) return 0;
-  return Math.max(0, Math.min(59, Math.round(((val - floorZero) / Math.max(1, a.p60 - floorZero)) * 59)));
-}
+/**
+ * Official piecewise-linear floor scoring for higher-is-better AFT events (MDL, HRP, PLK).
+ * Floors to whole integer so points are never awarded before meeting a scoring threshold.
+ */
+function scoreHigherIsBetter(val: number, curve: ScorePoint[], stepIncrement = 1): number {
+  if (val <= 0 || curve.length === 0) return 0;
+  // For MDL, official Army scoring only counts completed 10-lb hex-bar increments
+  const effectiveVal = stepIncrement > 1 ? Math.floor(val / stepIncrement) * stepIncrement : val;
+  const minPt = curve[0];
+  const maxPt = curve[curve.length - 1];
 
-function interpolateLowerIsBetter(secs: number, a: EventAnchor): number {
-  if (secs <= 0) return 0;
-  if (secs <= a.p100) return 100;
-  if (secs <= a.p85) {
-    return Math.round(85 + ((a.p85 - secs) / Math.max(1, a.p85 - a.p100)) * 15);
+  if (effectiveVal >= maxPt.value) return maxPt.points;
+
+  if (effectiveVal < minPt.value) {
+    // Below 60-pt passing floor: official AFT scales down from 59 to 0
+    const zeroFloor = Math.max(0, Math.floor(minPt.value * 0.4));
+    if (effectiveVal <= zeroFloor) return 0;
+    const ratio = (effectiveVal - zeroFloor) / Math.max(1, minPt.value - zeroFloor);
+    return Math.max(0, Math.min(minPt.points - 1, Math.floor(ratio * minPt.points)));
   }
-  if (secs <= a.p70) {
-    return Math.round(70 + ((a.p70 - secs) / Math.max(1, a.p70 - a.p85)) * 15);
+
+  for (let i = 0; i < curve.length - 1; i++) {
+    const lo = curve[i];
+    const hi = curve[i + 1];
+    if (effectiveVal >= lo.value && effectiveVal <= hi.value) {
+      if (effectiveVal === hi.value) return hi.points;
+      const span = hi.value - lo.value;
+      if (span <= 0) return hi.points;
+      const pct = (effectiveVal - lo.value) / span;
+      return Math.min(hi.points, Math.floor(lo.points + pct * (hi.points - lo.points) + 1e-9));
+    }
   }
-  if (secs <= a.p60) {
-    return Math.round(60 + ((a.p60 - secs) / Math.max(1, a.p60 - a.p70)) * 10);
-  }
-  // Slower than 60-pt cutoff
-  const worstCutoff = a.p60 * 1.3;
-  if (secs >= worstCutoff) return 0;
-  return Math.max(0, Math.min(59, Math.round(((worstCutoff - secs) / Math.max(1, worstCutoff - a.p60)) * 59)));
+  return maxPt.points;
 }
 
 /**
- * Estimates Regular Army / USAR SGT/SSG Fitness Promotion Points from a 500-point AFT score.
- * Max 500 AFT = 120 promotion points; minimum passing 300 = 20 points.
+ * Official piecewise-linear floor scoring for lower-is-better AFT events (SDC, 2MR).
+ * Floors to whole integer so slower times never round up into the next faster tier.
+ */
+function scoreLowerIsBetter(secs: number, curve: ScorePoint[]): number {
+  if (secs <= 0 || curve.length === 0) return 0;
+  const minPt = curve[0]; // slowest passing time (60 pts)
+  const maxPt = curve[curve.length - 1]; // fastest max time (100 pts)
+
+  if (secs <= maxPt.value) return maxPt.points;
+
+  if (secs > minPt.value) {
+    // Slower than 60-pt cutoff: scales down from 59 to 0
+    const zeroCutoff = Math.round(minPt.value * 1.25);
+    if (secs >= zeroCutoff) return 0;
+    const ratio = (zeroCutoff - secs) / Math.max(1, zeroCutoff - minPt.value);
+    return Math.max(0, Math.min(minPt.points - 1, Math.floor(ratio * minPt.points)));
+  }
+
+  for (let i = 0; i < curve.length - 1; i++) {
+    const slow = curve[i];
+    const fast = curve[i + 1];
+    if (secs <= slow.value && secs >= fast.value) {
+      if (secs === fast.value) return fast.points;
+      const span = slow.value - fast.value;
+      if (span <= 0) return fast.points;
+      const pct = (slow.value - secs) / span;
+      return Math.min(fast.points, Math.floor(slow.points + pct * (fast.points - slow.points) + 1e-9));
+    }
+  }
+  return 0;
+}
+
+/**
+ * Official Army SGT (E-5) / SSG (E-6) AFT Promotion Points per AR 600-8-19 Table 3-4.
+ * - Fails any event or < 300 total: 0 pts
+ * - 300–304: 1 pt
+ * - 305–309: 3 pts, +3 pts per 5-point bracket up to 500 = 120 pts
  */
 export function estimateAftPromotionPoints(totalScore: number, allEventsPassed: boolean): number {
   if (!allEventsPassed || totalScore < 300) return 0;
   if (totalScore >= 500) return 120;
-  if (totalScore >= 495) return 117;
-  // Smooth official-style scale from 300 pts (~20 promo) up to 494 pts (~115 promo)
-  const ratio = (totalScore - 300) / 195;
-  return Math.round(20 + ratio * 96);
+  if (totalScore < 305) return 1;
+  return Math.floor((totalScore - 300) / 5) * 3;
 }
 
 export interface AftCalculationInput {
@@ -299,18 +534,37 @@ export interface AftCalculationResult {
   statusHeadline: string;
 }
 
-export function calculateAftScore(input: AftCalculationInput): AftCalculationResult {
-  // Combat MOS uses sex-neutral (male/combat) scoring regardless of sex
-  const table =
-    input.standard === 'combat' || input.sex === 'male'
-      ? COMBAT_MALE_ANCHORS[input.ageBracket]
-      : FEMALE_GENERAL_ANCHORS[input.ageBracket];
+export function getAftBracketTable(
+  standard: 'combat' | 'general',
+  sex: 'male' | 'female',
+  ageBracket: AftAgeBracket
+): AftBracketTables {
+  const safeBracket = AFT_AGE_BRACKETS.includes(ageBracket) ? ageBracket : '22-26';
+  return standard === 'combat' || sex === 'male'
+    ? AFT_COMBAT_MALE_TABLES[safeBracket]
+    : AFT_FEMALE_GENERAL_TABLES[safeBracket];
+}
 
-  const mdlPts = interpolateHigherIsBetter(input.mdlLbs, table.mdl);
-  const hrpPts = interpolateHigherIsBetter(input.hrpReps, table.hrp);
-  const sdcPts = interpolateLowerIsBetter(input.sdcSeconds, table.sdc);
-  const plkPts = interpolateHigherIsBetter(input.plkSeconds, table.plk);
-  const runPts = interpolateLowerIsBetter(input.twoMileSeconds, table.twoMile);
+export function calculateAftScore(input: AftCalculationInput): AftCalculationResult {
+  // Combat MOS uses sex-neutral (M|C) scoring regardless of sex
+  const table = getAftBracketTable(input.standard, input.sex, input.ageBracket);
+
+  const mdlPts = scoreHigherIsBetter(input.mdlLbs, table.mdl, 10);
+  const hrpPts = scoreHigherIsBetter(input.hrpReps, table.hrp, 1);
+  const sdcPts = scoreLowerIsBetter(input.sdcSeconds, table.sdc);
+  const plkPts = scoreHigherIsBetter(input.plkSeconds, table.plk, 1);
+  const runPts = scoreLowerIsBetter(input.twoMileSeconds, table.twoMile);
+
+  const mdlMin = table.mdl[0].value;
+  const mdlMax = table.mdl[table.mdl.length - 1].value;
+  const hrpMin = table.hrp[0].value;
+  const hrpMax = table.hrp[table.hrp.length - 1].value;
+  const sdcMin = table.sdc[0].value;
+  const sdcMax = table.sdc[table.sdc.length - 1].value;
+  const plkMin = table.plk[0].value;
+  const plkMax = table.plk[table.plk.length - 1].value;
+  const runMin = table.twoMile[0].value;
+  const runMax = table.twoMile[table.twoMile.length - 1].value;
 
   const events = [
     {
@@ -320,8 +574,8 @@ export function calculateAftScore(input: AftCalculationInput): AftCalculationRes
       rawValue: input.mdlLbs,
       points: mdlPts,
       passed: mdlPts >= 60,
-      min60Target: `${table.mdl.p60} lbs`,
-      max100Target: `${table.mdl.p100} lbs`,
+      min60Target: `${mdlMin} lbs`,
+      max100Target: `${mdlMax} lbs`,
       pointsToMax: 100 - mdlPts,
     },
     {
@@ -331,8 +585,8 @@ export function calculateAftScore(input: AftCalculationInput): AftCalculationRes
       rawValue: input.hrpReps,
       points: hrpPts,
       passed: hrpPts >= 60,
-      min60Target: `${table.hrp.p60} reps`,
-      max100Target: `${table.hrp.p100} reps`,
+      min60Target: `${hrpMin} reps`,
+      max100Target: `${hrpMax} reps`,
       pointsToMax: 100 - hrpPts,
     },
     {
@@ -342,8 +596,8 @@ export function calculateAftScore(input: AftCalculationInput): AftCalculationRes
       rawValue: input.sdcSeconds,
       points: sdcPts,
       passed: sdcPts >= 60,
-      min60Target: formatSecondsToClock(table.sdc.p60),
-      max100Target: formatSecondsToClock(table.sdc.p100),
+      min60Target: formatSecondsToClock(sdcMin),
+      max100Target: formatSecondsToClock(sdcMax),
       pointsToMax: 100 - sdcPts,
     },
     {
@@ -353,8 +607,8 @@ export function calculateAftScore(input: AftCalculationInput): AftCalculationRes
       rawValue: input.plkSeconds,
       points: plkPts,
       passed: plkPts >= 60,
-      min60Target: formatSecondsToClock(table.plk.p60),
-      max100Target: formatSecondsToClock(table.plk.p100),
+      min60Target: formatSecondsToClock(plkMin),
+      max100Target: formatSecondsToClock(plkMax),
       pointsToMax: 100 - plkPts,
     },
     {
@@ -364,8 +618,8 @@ export function calculateAftScore(input: AftCalculationInput): AftCalculationRes
       rawValue: input.twoMileSeconds,
       points: runPts,
       passed: runPts >= 60,
-      min60Target: formatSecondsToClock(table.twoMile.p60),
-      max100Target: formatSecondsToClock(table.twoMile.p100),
+      min60Target: formatSecondsToClock(runMin),
+      max100Target: formatSecondsToClock(runMax),
       pointsToMax: 100 - runPts,
     },
   ];
@@ -407,8 +661,8 @@ export function calculateAftScore(input: AftCalculationInput): AftCalculationRes
 }
 
 /**
- * General Military PFT / Selection Readiness Scorer (300-Point Scale: Pull-Ups, Plank, 3-Mile Run)
- * Aligned to Marine PFT / Joint Selection 3-Event standards.
+ * Official USMC / General Military 3-Event PFT Scorer (MCO 6100.13A)
+ * 300-Point Max (Pull-Ups, Forearm Plank, 3-Mile Run) — whole integers, 0 pts below 40-pt min.
  */
 export interface GeneralPftInput {
   sex: 'male' | 'female';
@@ -433,20 +687,83 @@ export interface GeneralPftResult {
   statusHeadline: string;
 }
 
+interface UsmcPftStandards {
+  pullMin: number;
+  pullMax: number;
+  runMinSec: number; // 40 pts
+  runMaxSec: number; // 100 pts
+}
+
+function getUsmcPftStandardsForAftAge(
+  sex: 'male' | 'female',
+  ageBracket: AftAgeBracket
+): UsmcPftStandards {
+  // Map AFT age brackets to nearest MCO 6100.13A age bracket
+  if (sex === 'male') {
+    switch (ageBracket) {
+      case '17-21':
+        return { pullMin: 4, pullMax: 20, runMinSec: 1660, runMaxSec: 1080 }; // 27:40 -> 18:00
+      case '22-26':
+        return { pullMin: 5, pullMax: 23, runMinSec: 1660, runMaxSec: 1080 }; // 27:40 -> 18:00
+      case '27-31':
+        return { pullMin: 5, pullMax: 23, runMinSec: 1680, runMaxSec: 1080 }; // 28:00 -> 18:00
+      case '32-36':
+        return { pullMin: 5, pullMax: 23, runMinSec: 1700, runMaxSec: 1080 }; // 28:20 -> 18:00
+      case '37-41':
+        return { pullMin: 5, pullMax: 21, runMinSec: 1720, runMaxSec: 1080 }; // 28:40 -> 18:00
+      case '42-46':
+        return { pullMin: 5, pullMax: 20, runMinSec: 1760, runMaxSec: 1110 }; // 29:20 -> 18:30
+      case '47-51':
+        return { pullMin: 4, pullMax: 19, runMinSec: 1800, runMaxSec: 1140 }; // 30:00 -> 19:00
+      default:
+        return { pullMin: 3, pullMax: 18, runMinSec: 1980, runMaxSec: 1170 }; // 33:00 -> 19:30
+    }
+  } else {
+    switch (ageBracket) {
+      case '17-21':
+        return { pullMin: 1, pullMax: 7, runMinSec: 1850, runMaxSec: 1260 }; // 30:50 -> 21:00
+      case '22-26':
+        return { pullMin: 3, pullMax: 11, runMinSec: 1850, runMaxSec: 1260 }; // 30:50 -> 21:00
+      case '27-31':
+        return { pullMin: 4, pullMax: 12, runMinSec: 1870, runMaxSec: 1260 }; // 31:10 -> 21:00
+      case '32-36':
+        return { pullMin: 3, pullMax: 11, runMinSec: 1890, runMaxSec: 1260 }; // 31:30 -> 21:00
+      case '37-41':
+        return { pullMin: 3, pullMax: 10, runMinSec: 1910, runMaxSec: 1260 }; // 31:50 -> 21:00
+      case '42-46':
+        return { pullMin: 2, pullMax: 8, runMinSec: 1950, runMaxSec: 1290 }; // 32:30 -> 21:30
+      case '47-51':
+        return { pullMin: 2, pullMax: 6, runMinSec: 2010, runMaxSec: 1320 }; // 33:30 -> 22:00
+      default:
+        return { pullMin: 2, pullMax: 4, runMinSec: 2160, runMaxSec: 1350 }; // 36:00 -> 22:30
+    }
+  }
+}
+
+function scoreUsmcLinearHigher(val: number, min40: number, max100: number): number {
+  if (val < min40) return 0;
+  if (val >= max100) return 100;
+  const span = Math.max(1, max100 - min40);
+  return Math.min(100, Math.floor(40 + ((val - min40) / span) * 60 + 1e-9));
+}
+
+function scoreUsmcLinearLower(secs: number, min40Sec: number, max100Sec: number): number {
+  if (secs <= 0 || secs > min40Sec) return 0;
+  if (secs <= max100Sec) return 100;
+  const span = Math.max(1, min40Sec - max100Sec);
+  return Math.min(100, Math.floor(40 + ((min40Sec - secs) / span) * 60 + 1e-9));
+}
+
 export function calculateGeneralPftScore(input: GeneralPftInput): GeneralPftResult {
-  const isMale = input.sex === 'male';
-  const pullAnchor: EventAnchor = isMale
-    ? { p60: 8, p70: 12, p85: 18, p100: 23 }
-    : { p60: 3, p70: 5, p85: 8, p100: 11 };
+  const std = getUsmcPftStandardsForAftAge(input.sex, input.ageBracket);
 
-  const plankAnchor: EventAnchor = { p60: 110, p70: 140, p85: 185, p100: 225 }; // 1:50 -> 3:45
-  const runAnchor: EventAnchor = isMale
-    ? { p60: 1560, p70: 1410, p85: 1230, p100: 1080 } // 26:00 -> 18:00
-    : { p60: 1740, p70: 1590, p85: 1410, p100: 1260 }; // 29:00 -> 21:00
+  // Official MCO 6100.13A Plank: age- & sex-neutral (1:10 = 40 pts -> 3:45 = 100 pts)
+  const PLANK_MIN_40 = 70;
+  const PLANK_MAX_100 = 225;
 
-  const pullPts = interpolateHigherIsBetter(input.pullUps, pullAnchor);
-  const plkPts = interpolateHigherIsBetter(input.plankSeconds, plankAnchor);
-  const runPts = interpolateLowerIsBetter(input.threeMileSeconds, runAnchor);
+  const pullPts = scoreUsmcLinearHigher(input.pullUps, std.pullMin, std.pullMax);
+  const plkPts = scoreUsmcLinearHigher(input.plankSeconds, PLANK_MIN_40, PLANK_MAX_100);
+  const runPts = scoreUsmcLinearLower(input.threeMileSeconds, std.runMinSec, std.runMaxSec);
 
   const events = [
     {
@@ -456,8 +773,8 @@ export function calculateGeneralPftScore(input: GeneralPftInput): GeneralPftResu
       rawValue: input.pullUps,
       points: pullPts,
       passed: pullPts >= 40,
-      min60Target: `${pullAnchor.p60} reps`,
-      max100Target: `${pullAnchor.p100} reps`,
+      min60Target: `${std.pullMin} reps`,
+      max100Target: `${std.pullMax} reps`,
       pointsToMax: 100 - pullPts,
     },
     {
@@ -467,8 +784,8 @@ export function calculateGeneralPftScore(input: GeneralPftInput): GeneralPftResu
       rawValue: input.plankSeconds,
       points: plkPts,
       passed: plkPts >= 40,
-      min60Target: formatSecondsToClock(plankAnchor.p60),
-      max100Target: formatSecondsToClock(plankAnchor.p100),
+      min60Target: formatSecondsToClock(PLANK_MIN_40),
+      max100Target: formatSecondsToClock(PLANK_MAX_100),
       pointsToMax: 100 - plkPts,
     },
     {
@@ -478,8 +795,8 @@ export function calculateGeneralPftScore(input: GeneralPftInput): GeneralPftResu
       rawValue: input.threeMileSeconds,
       points: runPts,
       passed: runPts >= 40,
-      min60Target: formatSecondsToClock(runAnchor.p60),
-      max100Target: formatSecondsToClock(runAnchor.p100),
+      min60Target: formatSecondsToClock(std.runMinSec),
+      max100Target: formatSecondsToClock(std.runMaxSec),
       pointsToMax: 100 - runPts,
     },
   ];

@@ -13,6 +13,7 @@ import { useMasterProfile } from '../context/MasterProfileContext';
 import { useFirebase } from '../context/FirebaseContext';
 import { MILITARY_BRANCH_OPTIONS, MilitaryBranch } from '../types/programFamilies';
 import {
+  ArmyAftStandard,
   evaluateTestConfig,
   getBranchTestConfig,
   getMarineCftConfig,
@@ -40,6 +41,7 @@ export const MilitaryFitnessTestCalculator: React.FC<MilitaryFitnessTestCalculat
   );
   const { profile, updateProfile } = useMasterProfile();
   const [selectedBranch, setSelectedBranch] = useState<MilitaryBranch>(profile.militaryBranch);
+  const [armyStandard, setArmyStandard] = useState<ArmyAftStandard>('combat');
   const [marineTestVariant, setMarineTestVariant] = useState<'pft' | 'cft'>('pft');
   const [sex, setSex] = useState<MilitaryTestSex>('male');
   const [ageGroup, setAgeGroup] = useState<string>(() => {
@@ -82,8 +84,8 @@ export const MilitaryFitnessTestCalculator: React.FC<MilitaryFitnessTestCalculat
   }, [branchConfig, inputsByBranch, activeStorageKey]);
 
   const evaluation = useMemo(
-    () => evaluateTestConfig(branchConfig, sex, ageGroup, currentInputs),
-    [branchConfig, sex, ageGroup, currentInputs]
+    () => evaluateTestConfig(branchConfig, sex, ageGroup, currentInputs, { armyStandard }),
+    [branchConfig, sex, ageGroup, currentInputs, armyStandard]
   );
 
   const handleInputChange = (eventId: string, value: string) => {
@@ -158,9 +160,36 @@ export const MilitaryFitnessTestCalculator: React.FC<MilitaryFitnessTestCalculat
           </div>
         </div>
 
-        {/* Sex + Age Bracket Bar (+ Marine Corps PFT / CFT Toggle) */}
+        {/* Sex + Age Bracket Bar (+ Army Combat/General or Marine Corps PFT/CFT Toggle) */}
         <div className="mt-5 pt-4 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
+            {selectedBranch === 'army' && (
+              <div className="inline-flex bg-zinc-950 border border-amber-500/40 rounded-xl p-1">
+                <button
+                  type="button"
+                  onClick={() => setArmyStandard('combat')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                    armyStandard === 'combat'
+                      ? 'bg-amber-500 text-zinc-950'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  Combat (≥350)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setArmyStandard('general')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                    armyStandard === 'general'
+                      ? 'bg-amber-500 text-zinc-950'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  General (≥300)
+                </button>
+              </div>
+            )}
+
             {selectedBranch === 'marine_corps' && (
               <div className="inline-flex bg-zinc-950 border border-amber-500/40 rounded-xl p-1">
                 <button
@@ -189,20 +218,26 @@ export const MilitaryFitnessTestCalculator: React.FC<MilitaryFitnessTestCalculat
             )}
 
             <div className="inline-flex bg-zinc-950 border border-zinc-800 rounded-xl p-1">
-              {(['male', 'female'] as MilitaryTestSex[]).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setSex(option)}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
-                    sex === option
-                      ? 'bg-amber-500 text-zinc-950'
-                      : 'text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  {option}
-                </button>
-              ))}
+              {selectedBranch === 'army' && armyStandard === 'combat' ? (
+                <span className="px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider bg-zinc-800 text-zinc-300">
+                  Sex-Neutral (M|C)
+                </span>
+              ) : (
+                (['male', 'female'] as MilitaryTestSex[]).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => setSex(option)}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                      sex === option
+                        ? 'bg-amber-500 text-zinc-950'
+                        : 'text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    {option}
+                  </button>
+                ))
+              )}
             </div>
 
             <div className="flex items-center gap-2">
@@ -351,7 +386,11 @@ export const MilitaryFitnessTestCalculator: React.FC<MilitaryFitnessTestCalculat
                   <span className="text-red-300 font-semibold">
                     {!evaluation.allEventsPassed
                       ? 'One or more events are below component minimum'
-                      : `Needs ${(evaluation.minTotalPass - evaluation.totalScore).toFixed(1)} more points to pass`}
+                      : `Needs ${
+                          branchConfig.roundingMode === 'integer' && branchConfig.scoringMode === 'sum'
+                            ? Math.ceil(evaluation.minTotalPass - evaluation.totalScore)
+                            : (evaluation.minTotalPass - evaluation.totalScore).toFixed(1)
+                        } more points to pass`}
                   </span>
                 </>
               )}
@@ -394,7 +433,8 @@ export const MilitaryFitnessTestCalculator: React.FC<MilitaryFitnessTestCalculat
             >
               <span className="flex items-center gap-2">
                 <Award className="w-4 h-4 text-amber-400" />
-                View {branchConfig.shortName} Standards ({sex}, {ageGroup})
+                View {branchConfig.shortName} Standards (
+                {selectedBranch === 'army' && armyStandard === 'combat' ? 'Combat M|C' : sex}, {ageGroup})
               </span>
               {showStandardsTable ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             </button>

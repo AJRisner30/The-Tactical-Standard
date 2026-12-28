@@ -16,7 +16,11 @@ import {
   Lock,
   Flame,
 } from 'lucide-react';
-import { TacticalStandardCompanyEmblem } from './BrandingLogos';
+import {
+  TacticalStandardCompanyEmblem,
+  IssaCertifiedBadge,
+  IssaCertifiedSeal,
+} from './BrandingLogos';
 import { LegalDocTab } from './LegalModal';
 
 interface LandingPageProps {
@@ -406,34 +410,52 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <section className="py-16 sm:py-20 border-b border-zinc-800/80 bg-[#0b0e13]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="rounded-2xl bg-[#0e1217] border border-zinc-800 p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              <div className="lg:col-span-8 space-y-4">
-                <span className="text-xs font-mono uppercase tracking-widest text-amber-400 font-bold">
-                  Built By Coach AJ Risner · @ajrisner
-                </span>
-                <h2 className="text-2xl sm:text-3xl font-athletic font-black uppercase text-white">
-                  Practical Tactical Conditioning—Without the Fluff
-                </h2>
+              <div className="lg:col-span-8 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+                  <div className="shrink-0 flex items-center gap-4">
+                    <IssaCertifiedSeal size="lg" />
+                    <div className="sm:hidden">
+                      <span className="text-xs font-mono uppercase tracking-widest text-amber-400 font-bold block">
+                        Built By Coach AJ Risner · @ajrisner
+                      </span>
+                      <span className="text-[11px] text-zinc-400 font-medium">
+                        Official ISSA Certified Trainer
+                      </span>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <span className="hidden sm:block text-xs font-mono uppercase tracking-widest text-amber-400 font-bold">
+                      Built By Coach AJ Risner · @ajrisner
+                    </span>
+                    <h2 className="text-2xl sm:text-3xl font-athletic font-black uppercase text-white">
+                      Practical Tactical Conditioning—Without the Fluff
+                    </h2>
+                  </div>
+                </div>
                 <p className="text-sm sm:text-base text-zinc-300 leading-relaxed">
                   The Tactical Standard was built by Coach AJ Risner (ISSA Certified Fitness &amp; Tactical Conditioning Specialist) to put real, repeatable strength and conditioning in your pocket. Every program balances heavy strength, speed, aerobic base, and ruck durability—and Coach AJ logs his own sessions directly into the live training feed.
                 </p>
-                <div className="flex flex-wrap items-center gap-4 pt-1 text-xs font-mono">
-                  <a
-                    href="https://www.instagram.com/ajrisner"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-amber-400 hover:text-amber-300 font-bold"
-                  >
-                    <span>Instagram @ajrisner</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                  <span className="text-zinc-700">·</span>
-                  <a
-                    href="mailto:risnerathletics@gmail.com"
-                    className="inline-flex items-center gap-1.5 text-zinc-300 hover:text-white"
-                  >
-                    <Mail className="w-3.5 h-3.5 text-amber-400" />
-                    <span>risnerathletics@gmail.com</span>
-                  </a>
+                <div className="flex flex-wrap items-center gap-4 pt-1">
+                  <IssaCertifiedBadge />
+                  <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
+                    <a
+                      href="https://www.instagram.com/ajrisner"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-amber-400 hover:text-amber-300 font-bold"
+                    >
+                      <span>Instagram @ajrisner</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                    <span className="text-zinc-700">·</span>
+                    <a
+                      href="mailto:risnerathletics@gmail.com"
+                      className="inline-flex items-center gap-1.5 text-zinc-300 hover:text-white"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-amber-400" />
+                      <span>risnerathletics@gmail.com</span>
+                    </a>
+                  </div>
                 </div>
               </div>
 
@@ -689,6 +711,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <span className="font-semibold text-zinc-200">The Tactical Standard</span>
             <span className="text-zinc-600">·</span>
             <span>Coach AJ Risner</span>
+            <IssaCertifiedSeal size="xs" className="w-6 h-6 ring-1 ring-amber-500/40" />
           </div>
 
           <div className="flex items-center gap-3 flex-wrap justify-center">

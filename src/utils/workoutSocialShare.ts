@@ -845,3 +845,633 @@ export async function shareWorkoutCardNative(params: {
   await triggerDownloadPng(params.blob, params.filename);
   return 'downloaded';
 }
+
+export type SelfieOverlayStyle = 'hud' | 'editorial' | 'minimal';
+
+export interface SelfieOverlayOptions {
+  format: ShareCardFormat;
+  overlayStyle: SelfieOverlayStyle;
+  showWeights: boolean;
+  showAthleteName: boolean;
+  showExercises: boolean;
+  mirrorPhoto: boolean;
+  customTagline?: string;
+}
+
+function drawImageCover(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number,
+  options: { mirror?: boolean; focusY?: number } = {}
+) {
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  if (!iw || !ih) return;
+
+  const targetRatio = dw / dh;
+  const imgRatio = iw / ih;
+
+  let sx = 0;
+  let sy = 0;
+  let sw = iw;
+  let sh = ih;
+
+  const focusY = options.focusY ?? 0.35;
+
+  if (imgRatio > targetRatio) {
+    // Source is wider than target — crop horizontally centered
+    sw = ih * targetRatio;
+    sx = (iw - sw) / 2;
+  } else {
+    // Source is taller than target — crop vertically biased slightly toward top/face
+    sh = iw / targetRatio;
+    sy = (ih - sh) * focusY;
+  }
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(dx, dy, dw, dh);
+  ctx.clip();
+
+  if (options.mirror) {
+    ctx.translate(dx + dw, dy);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, dw, dh);
+  } else {
+    ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+  }
+  ctx.restore();
+}
+
+function getTopHighlightExercises(
+  workout: ShareableWorkout,
+  showWeights: boolean,
+  maxCount: number
+): Array<{ name: string; detail: string }> {
+  const items = workout.exercises.slice(0, maxCount).map((ex) => ({
+    name: ex.name,
+    detail: formatExerciseCompactSummary(ex, showWeights),
+  }));
+  return items;
+}
+
+function buildKeyMetrics(
+  workout: ShareableWorkout,
+  showWeights: boolean
+): Array<{ label: string; value: string; accent?: boolean }> {
+  const metrics: Array<{ label: string; value: string; accent?: boolean }> = [];
+
+  if (workout.durationMinutes && workout.durationMinutes > 0) {
+    metrics.push({ label: 'DURATION', value: `${workout.durationMinutes} min` });
+  }
+
+  metrics.push({
+    label: 'SETS',
+    value: String(workout.totalSets),
+    accent: true,
+  });
+
+  if (showWeights && workout.totalVolumeLbs > 0) {
+    metrics.push({
+      label: 'VOLUME',
+      value: `${workout.totalVolumeLbs.toLocaleString()} lb`,
+      accent: true,
+    });
+  } else if (workout.totalReps > 0) {
+    metrics.push({
+      label: 'REPS',
+      value: workout.totalReps.toLocaleString(),
+    });
+  }
+
+  metrics.push({
+    label: 'LIFTS',
+    value: String(workout.exercises.length),
+  });
+
+  return metrics.slice(0, 4);
+}
+
+/**
+ * Composites a post-workout selfie photo with high-contrast tactical workout telemetry overlay.
+ * Outputs 1080×1920 (Story 9:16) or 1080×1350 (Feed Post 4:5) PNG.
+ */
+export async function renderWorkoutSelfieOverlay(
+  workout: ShareableWorkout,
+  photoSrc: string,
+  options: SelfieOverlayOptions
+): Promise<{ dataUrl: string; blob: Blob; width: number; height: number }> {
+  try {
+    if (document.fonts && document.fonts.ready) {
+      await Promise.race([
+        document.fonts.ready,
+        new Promise((r) => setTimeout(r, 400)),
+      ]);
+    }
+  } catch {}
+
+  const [photoImg, logoImg] = await Promise.all([
+    loadImage(photoSrc),
+    loadImage(OFFICIAL_LOGO_SRC),
+  ]);
+
+  if (!photoImg) {
+    throw new Error('Could not load the captured photo.');
+  }
+
+  const width = 1080;
+  const height = options.format === 'story' ? 1920 : 1350;
+  const padX = 64;
+  const contentWidth = width - padX * 2;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+
+  // Base dark backdrop
+  ctx.fillStyle = '#090b0d';
+  ctx.fillRect(0, 0, width, height);
+
+  const metrics = buildKeyMetrics(workout, options.showWeights);
+  const maxExercises =
+    options.overlayStyle === 'minimal'
+      ? 3
+      : options.format === 'story'
+        ? 5
+        : 3;
+  const exerciseRows = options.showExercises
+    ? getTopHighlightExercises(workout, options.showWeights, maxExercises)
+    : [];
+  const remainingCount = Math.max(0, workout.exercises.length - exerciseRows.length);
+
+  if (options.overlayStyle === 'editorial') {
+    // ── STYLE 2: SPLIT EDITORIAL FRAME ──────────────────────────────────────
+    const panelHeight =
+      options.format === 'story'
+        ? options.showExercises && exerciseRows.length > 0
+          ? 640
+          : 440
+        : options.showExercises && exerciseRows.length > 0
+          ? 520
+          : 370;
+    const photoAreaHeight = height - panelHeight + 80;
+
+    // Draw selfie in upper portion
+    drawImageCover(ctx, photoImg, 0, 0, width, photoAreaHeight, {
+      mirror: options.mirrorPhoto,
+      focusY: 0.3,
+    });
+
+    // Subtle top scrim for brand header
+    const topScrim = ctx.createLinearGradient(0, 0, 0, 220);
+    topScrim.addColorStop(0, 'rgba(7, 9, 13, 0.72)');
+    topScrim.addColorStop(1, 'rgba(7, 9, 13, 0)');
+    ctx.fillStyle = topScrim;
+    ctx.fillRect(0, 0, width, 220);
+
+    // Feathered transition into bottom telemetry panel
+    const seamTop = height - panelHeight - 90;
+    const seamGrad = ctx.createLinearGradient(0, seamTop, 0, height - panelHeight + 85);
+    seamGrad.addColorStop(0, 'rgba(9, 11, 13, 0)');
+    seamGrad.addColorStop(0.55, 'rgba(9, 11, 13, 0.88)');
+    seamGrad.addColorStop(1, '#090b0d');
+    ctx.fillStyle = seamGrad;
+    ctx.fillRect(0, seamTop, width, 180);
+
+    // Solid bottom panel
+    ctx.fillStyle = '#090b0d';
+    ctx.fillRect(0, height - panelHeight + 70, width, panelHeight);
+
+    // Top-left brand crest + lockup
+    ctx.textBaseline = 'top';
+    let bx = padX;
+    if (logoImg) {
+      ctx.drawImage(logoImg, padX, 46, 62, 62);
+      bx = padX + 78;
+    }
+    ctx.font = `800 30px "Barlow Condensed", "Outfit", system-ui, sans-serif`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('THE TACTICAL ', bx, 54);
+    const w1 = ctx.measureText('THE TACTICAL ').width;
+    ctx.fillStyle = '#F59E0B';
+    ctx.fillText('STANDARD', bx + w1, 54);
+
+    ctx.font = `600 18px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    ctx.fillStyle = '#CBD5E1';
+    ctx.fillText(workout.date, bx, 88);
+
+    // Top-right athlete name (clean unboxed text)
+    if (options.showAthleteName && workout.athleteName) {
+      ctx.font = `700 21px "Outfit", system-ui, sans-serif`;
+      ctx.fillStyle = '#F8FAFC';
+      const nameW = ctx.measureText(workout.athleteName).width;
+      ctx.fillText(workout.athleteName, width - padX - nameW, 64);
+    }
+
+    // Bottom editorial content
+    let cursorY = height - panelHeight + 24;
+
+    // Gold accent rule
+    ctx.fillStyle = '#F59E0B';
+    drawRoundedRect(ctx, padX, cursorY, 72, 5, 2.5);
+    ctx.fill();
+    cursorY += 20;
+
+    // Workout title
+    ctx.font = `800 54px "Barlow Condensed", "Outfit", system-ui, sans-serif`;
+    ctx.fillStyle = '#FFFFFF';
+    const titleLines = wrapTextLines(ctx, workout.title.toUpperCase(), contentWidth).slice(0, 2);
+    titleLines.forEach((line) => {
+      ctx.fillText(line, padX, cursorY);
+      cursorY += 58;
+    });
+
+    if (options.customTagline && options.customTagline.trim()) {
+      ctx.font = `500 21px "Outfit", system-ui, sans-serif`;
+      ctx.fillStyle = '#FCD34D';
+      ctx.fillText(options.customTagline.trim().slice(0, 68), padX, cursorY + 2);
+      cursorY += 32;
+    }
+
+    cursorY += 16;
+
+    // KPI metric cards
+    const statGap = 16;
+    const statW = (contentWidth - statGap * (metrics.length - 1)) / metrics.length;
+    const statH = 104;
+    metrics.forEach((m, idx) => {
+      const sx = padX + idx * (statW + statGap);
+      drawRoundedRect(ctx, sx, cursorY, statW, statH, 14);
+      ctx.fillStyle = '#121722';
+      ctx.fill();
+      ctx.strokeStyle = '#242E42';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.font = `700 16px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.fillStyle = '#8B9BB4';
+      ctx.fillText(m.label, sx + 20, cursorY + 18);
+
+      ctx.font = `800 36px "Barlow Condensed", "Outfit", system-ui, sans-serif`;
+      ctx.fillStyle = m.accent ? '#F59E0B' : '#FFFFFF';
+      ctx.fillText(m.value, sx + 20, cursorY + 46);
+    });
+    cursorY += statH + 26;
+
+    // Optional exercise highlight list
+    if (exerciseRows.length > 0) {
+      exerciseRows.forEach((row) => {
+        ctx.font = `600 22px "Outfit", system-ui, sans-serif`;
+        ctx.fillStyle = '#F1F5F9';
+        const detailText = row.detail;
+        ctx.font = `600 20px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        const detailW = ctx.measureText(detailText).width;
+        const maxNameW = contentWidth - detailW - 28;
+
+        ctx.font = `600 22px "Outfit", system-ui, sans-serif`;
+        let displayName = row.name;
+        while (ctx.measureText(displayName).width > maxNameW && displayName.length > 6) {
+          displayName = `${displayName.slice(0, -2)}…`;
+        }
+        ctx.fillText(displayName, padX, cursorY);
+
+        ctx.font = `600 20px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.fillStyle = '#FCD34D';
+        ctx.fillText(detailText, width - padX - detailW, cursorY + 2);
+
+        cursorY += 36;
+      });
+
+      if (remainingCount > 0) {
+        ctx.font = `500 18px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.fillStyle = '#6B778D';
+        ctx.fillText(`+ ${remainingCount} more ${remainingCount === 1 ? 'exercise' : 'exercises'} logged`, padX, cursorY + 2);
+      }
+    }
+
+    // Bottom quiet footer
+    const footerY = height - 62;
+    ctx.strokeStyle = '#1E2635';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padX, footerY - 16);
+    ctx.lineTo(width - padX, footerY - 16);
+    ctx.stroke();
+
+    ctx.font = `600 18px "Outfit", system-ui, sans-serif`;
+    ctx.fillStyle = '#6B778D';
+    ctx.fillText('Tactical Readiness for the Modern Warfighter', padX, footerY);
+
+    ctx.font = `700 18px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    ctx.fillStyle = '#F59E0B';
+    const hash = '#TheTacticalStandard';
+    ctx.fillText(hash, width - padX - ctx.measureText(hash).width, footerY);
+  } else if (options.overlayStyle === 'minimal') {
+    // ── STYLE 3: MINIMAL CLEAN STAMP (MAX PHOTO VISIBILITY) ─────────────────
+    drawImageCover(ctx, photoImg, 0, 0, width, height, {
+      mirror: options.mirrorPhoto,
+      focusY: 0.35,
+    });
+
+    // Subtle top vignette
+    const topScrim = ctx.createLinearGradient(0, 0, 0, 210);
+    topScrim.addColorStop(0, 'rgba(0, 0, 0, 0.56)');
+    topScrim.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = topScrim;
+    ctx.fillRect(0, 0, width, 210);
+
+    // Subtle bottom-left vignette for ultra-clean legibility
+    const bottomScrimStart = height - (options.format === 'story' ? 680 : 540);
+    const botScrim = ctx.createLinearGradient(0, bottomScrimStart, 0, height);
+    botScrim.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    botScrim.addColorStop(0.45, 'rgba(7, 9, 13, 0.52)');
+    botScrim.addColorStop(1, 'rgba(7, 9, 13, 0.88)');
+    ctx.fillStyle = botScrim;
+    ctx.fillRect(0, bottomScrimStart, width, height - bottomScrimStart);
+
+    ctx.textBaseline = 'top';
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 3;
+
+    // Top-left minimal logo + brand
+    let bx = padX;
+    if (logoImg) {
+      ctx.drawImage(logoImg, padX, 48, 56, 56);
+      bx = padX + 70;
+    }
+    ctx.font = `800 28px "Barlow Condensed", "Outfit", system-ui, sans-serif`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('THE TACTICAL ', bx, 58);
+    const tw = ctx.measureText('THE TACTICAL ').width;
+    ctx.fillStyle = '#FBBF24';
+    ctx.fillText('STANDARD', bx + tw, 58);
+
+    // Hero stat calculation
+    const heroMetric =
+      options.showWeights && workout.totalVolumeLbs > 0
+        ? { value: `${workout.totalVolumeLbs.toLocaleString()} LB`, label: 'TOTAL VOLUME' }
+        : { value: `${workout.totalSets} SETS`, label: 'WORKOUT COMPLETE' };
+
+    const extraRowsH = exerciseRows.length > 0 ? exerciseRows.length * 34 + 26 : 0;
+    const taglineH = options.customTagline && options.customTagline.trim() ? 36 : 0;
+    let cursorY = height - 265 - extraRowsH - taglineH;
+
+    // Hero stat label + giant figure
+    ctx.font = `700 20px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    ctx.fillStyle = '#FBBF24';
+    ctx.fillText(heroMetric.label, padX, cursorY);
+    cursorY += 28;
+
+    ctx.font = `800 92px "Barlow Condensed", "Outfit", system-ui, sans-serif`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(heroMetric.value, padX, cursorY);
+    cursorY += 96;
+
+    // Workout title
+    ctx.font = `700 34px "Outfit", system-ui, sans-serif`;
+    ctx.fillStyle = '#F8FAFC';
+    const titleText =
+      workout.title.length > 42 ? `${workout.title.slice(0, 40)}…` : workout.title;
+    ctx.fillText(titleText, padX, cursorY);
+    cursorY += 44;
+
+    if (options.customTagline && options.customTagline.trim()) {
+      ctx.font = `500 22px "Outfit", system-ui, sans-serif`;
+      ctx.fillStyle = '#FDE68A';
+      ctx.fillText(options.customTagline.trim().slice(0, 64), padX, cursorY);
+      cursorY += 34;
+    }
+
+    // Inline stat strip with · separators
+    const inlineParts: string[] = [];
+    if (workout.durationMinutes && workout.durationMinutes > 0) {
+      inlineParts.push(`${workout.durationMinutes} min`);
+    }
+    inlineParts.push(`${workout.exercises.length} exercises`);
+    inlineParts.push(`${workout.totalSets} sets`);
+    if (options.showAthleteName && workout.athleteName) {
+      inlineParts.push(workout.athleteName);
+    }
+    inlineParts.push(workout.date);
+
+    ctx.font = `600 20px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    ctx.fillStyle = '#E2E8F0';
+    ctx.fillText(inlineParts.join('  ·  '), padX, cursorY);
+    cursorY += 40;
+
+    if (exerciseRows.length > 0) {
+      exerciseRows.forEach((row) => {
+        ctx.font = `600 20px "Outfit", system-ui, sans-serif`;
+        ctx.fillStyle = 'rgba(248, 250, 252, 0.92)';
+        const line = `${row.name}  —  ${row.detail}`;
+        ctx.fillText(line.length > 56 ? `${line.slice(0, 54)}…` : line, padX, cursorY);
+        cursorY += 32;
+      });
+    }
+
+    ctx.restore();
+  } else {
+    // ── STYLE 1: TACTICAL HUD (FULL-BLEED PHOTO + MEASURED SCRIMS) ──────────
+    drawImageCover(ctx, photoImg, 0, 0, width, height, {
+      mirror: options.mirrorPhoto,
+      focusY: 0.35,
+    });
+
+    // Top measured scrim
+    const topScrim = ctx.createLinearGradient(0, 0, 0, 260);
+    topScrim.addColorStop(0, 'rgba(7, 9, 13, 0.84)');
+    topScrim.addColorStop(0.65, 'rgba(7, 9, 13, 0.34)');
+    topScrim.addColorStop(1, 'rgba(7, 9, 13, 0)');
+    ctx.fillStyle = topScrim;
+    ctx.fillRect(0, 0, width, 260);
+
+    // Measure bottom HUD content height so scrim adapts cleanly without covering the face
+    ctx.font = `800 56px "Barlow Condensed", "Outfit", system-ui, sans-serif`;
+    const titleLines = wrapTextLines(ctx, workout.title.toUpperCase(), contentWidth).slice(0, 2);
+    const titleH = titleLines.length * 60;
+    const taglineH = options.customTagline && options.customTagline.trim() ? 36 : 0;
+    const exercisesH =
+      exerciseRows.length > 0
+        ? 34 + exerciseRows.length * 38 + (remainingCount > 0 ? 28 : 0)
+        : 0;
+    const hudContentHeight = 24 + titleH + taglineH + 26 + 104 + exercisesH + 74;
+    const hudTop = height - hudContentHeight - 44;
+
+    // Bottom measured contrast scrim
+    const scrimStart = Math.max(height * 0.36, hudTop - 200);
+    const bottomScrim = ctx.createLinearGradient(0, scrimStart, 0, height);
+    bottomScrim.addColorStop(0, 'rgba(7, 9, 13, 0)');
+    bottomScrim.addColorStop(0.32, 'rgba(7, 9, 13, 0.68)');
+    bottomScrim.addColorStop(0.68, 'rgba(7, 9, 13, 0.90)');
+    bottomScrim.addColorStop(1, 'rgba(7, 9, 13, 0.97)');
+    ctx.fillStyle = bottomScrim;
+    ctx.fillRect(0, scrimStart, width, height - scrimStart);
+
+    // Subtle crisp inner framing stroke
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 2;
+    drawRoundedRect(ctx, 26, 26, width - 52, height - 52, 24);
+    ctx.stroke();
+
+    // Top-left brand crest & wordmark
+    ctx.textBaseline = 'top';
+    let bx = padX;
+    if (logoImg) {
+      ctx.drawImage(logoImg, padX, 52, 68, 68);
+      bx = padX + 84;
+    }
+    ctx.font = `800 32px "Barlow Condensed", "Outfit", system-ui, sans-serif`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('THE TACTICAL ', bx, 58);
+    const partW = ctx.measureText('THE TACTICAL ').width;
+    ctx.fillStyle = '#F59E0B';
+    ctx.fillText('STANDARD', bx + partW, 58);
+
+    ctx.font = `600 18px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    ctx.fillStyle = '#CBD5E1';
+    ctx.fillText('POST-WORKOUT LOG', bx, 95);
+
+    // Top-right date + athlete
+    ctx.textAlign = 'right';
+    ctx.font = `700 20px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    ctx.fillStyle = '#FBBF24';
+    ctx.fillText(workout.date, width - padX, 60);
+    if (options.showAthleteName && workout.athleteName) {
+      ctx.font = `600 20px "Outfit", system-ui, sans-serif`;
+      ctx.fillStyle = '#E2E8F0';
+      ctx.fillText(workout.athleteName, width - padX, 90);
+    }
+    ctx.textAlign = 'left';
+
+    // Bottom HUD telemetry block
+    let cursorY = hudTop;
+
+    // Gold accent rule
+    const barGrad = ctx.createLinearGradient(padX, 0, padX + 96, 0);
+    barGrad.addColorStop(0, '#F59E0B');
+    barGrad.addColorStop(1, '#FDE68A');
+    ctx.fillStyle = barGrad;
+    drawRoundedRect(ctx, padX, cursorY, 84, 5, 2.5);
+    ctx.fill();
+    cursorY += 20;
+
+    // Workout Title
+    ctx.font = `800 56px "Barlow Condensed", "Outfit", system-ui, sans-serif`;
+    ctx.fillStyle = '#FFFFFF';
+    titleLines.forEach((line) => {
+      ctx.fillText(line, padX, cursorY);
+      cursorY += 60;
+    });
+
+    if (options.customTagline && options.customTagline.trim()) {
+      ctx.font = `500 22px "Outfit", system-ui, sans-serif`;
+      ctx.fillStyle = '#FDE68A';
+      ctx.fillText(options.customTagline.trim().slice(0, 68), padX, cursorY + 2);
+      cursorY += 36;
+    }
+
+    cursorY += 18;
+
+    // Frosted tactical telemetry bar with hairline dividers
+    drawRoundedRect(ctx, padX, cursorY, contentWidth, 102, 16);
+    ctx.fillStyle = 'rgba(15, 20, 29, 0.82)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.32)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    const colW = contentWidth / metrics.length;
+    metrics.forEach((m, idx) => {
+      const mx = padX + idx * colW;
+      if (idx > 0) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(mx, cursorY + 20);
+        ctx.lineTo(mx, cursorY + 82);
+        ctx.stroke();
+      }
+
+      ctx.font = `700 16px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.fillStyle = '#94A3B8';
+      ctx.fillText(m.label, mx + 24, cursorY + 18);
+
+      ctx.font = `800 38px "Barlow Condensed", "Outfit", system-ui, sans-serif`;
+      ctx.fillStyle = m.accent ? '#FBBF24' : '#FFFFFF';
+      ctx.fillText(m.value, mx + 24, cursorY + 46);
+    });
+    cursorY += 126;
+
+    // Exercise highlights
+    if (exerciseRows.length > 0) {
+      ctx.font = `700 16px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.fillStyle = '#F59E0B';
+      ctx.fillText('SESSION BREAKDOWN', padX, cursorY);
+      cursorY += 30;
+
+      exerciseRows.forEach((row) => {
+        ctx.font = `600 20px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        const detailW = ctx.measureText(row.detail).width;
+        const maxNameW = contentWidth - detailW - 28;
+
+        ctx.font = `600 22px "Outfit", system-ui, sans-serif`;
+        ctx.fillStyle = '#F8FAFC';
+        let displayName = row.name;
+        while (ctx.measureText(displayName).width > maxNameW && displayName.length > 6) {
+          displayName = `${displayName.slice(0, -2)}…`;
+        }
+        ctx.fillText(displayName, padX, cursorY);
+
+        ctx.font = `600 20px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.fillStyle = '#FCD34D';
+        ctx.fillText(row.detail, width - padX - detailW, cursorY + 2);
+
+        cursorY += 38;
+      });
+
+      if (remainingCount > 0) {
+        ctx.font = `500 18px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.fillStyle = '#94A3B8';
+        ctx.fillText(
+          `+ ${remainingCount} more ${remainingCount === 1 ? 'exercise' : 'exercises'} completed`,
+          padX,
+          cursorY + 2
+        );
+      }
+    }
+
+    // Bottom footer line
+    const footerY = height - 66;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padX, footerY - 14);
+    ctx.lineTo(width - padX, footerY - 14);
+    ctx.stroke();
+
+    ctx.font = `600 18px "Outfit", system-ui, sans-serif`;
+    ctx.fillStyle = '#94A3B8';
+    ctx.fillText('Tactical Readiness for the Modern Warfighter', padX, footerY);
+
+    ctx.font = `700 18px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    ctx.fillStyle = '#FBBF24';
+    const tag = '#TheTacticalStandard';
+    ctx.fillText(tag, width - padX - ctx.measureText(tag).width, footerY);
+  }
+
+  const dataUrl = canvas.toDataURL('image/png', 1.0);
+  const blob: Blob = await new Promise((resolve, reject) => {
+    canvas.toBlob((b) => {
+      if (b) resolve(b);
+      else reject(new Error('Failed to export selfie overlay PNG blob'));
+    }, 'image/png');
+  });
+
+  return { dataUrl, blob, width, height };
+}

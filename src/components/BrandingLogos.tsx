@@ -1,8 +1,36 @@
 import React, { useState, useEffect } from 'react';
-import { Award, ShieldCheck, X, Mail, Instagram, ExternalLink } from 'lucide-react';
+import { ShieldCheck, X, Mail, Instagram, ExternalLink } from 'lucide-react';
 
 export const OFFICIAL_LOGO_SRC =
   '/assets/aistudio/Gemini_Generated_Image_cc4d6aa13841777c_9bb6981d.png';
+
+export const ISSA_CERT_LOGO_SRC =
+  '/assets/aistudio/Cert_Logo_new__1__cbaba697.gif';
+
+/**
+ * Official International Sports Sciences Association (ISSA) Certified Seal
+ */
+export const IssaCertifiedSeal: React.FC<{
+  size?: 'xs' | 'sm' | 'md' | 'lg';
+  className?: string;
+}> = ({ size = 'md', className = '' }) => {
+  const sizeClasses = {
+    xs: 'w-7 h-7',
+    sm: 'w-10 h-10',
+    md: 'w-16 h-16',
+    lg: 'w-20 h-20 sm:w-24 sm:h-24',
+  }[size];
+
+  return (
+    <img
+      src={ISSA_CERT_LOGO_SRC}
+      alt="Official ISSA Certified — International Sports Sciences Association Seal"
+      className={`${sizeClasses} ${className} rounded-full bg-white p-0.5 ring-2 ring-amber-500/40 shadow-md object-contain select-none shrink-0`}
+      loading="lazy"
+      decoding="async"
+    />
+  );
+};
 
 /**
  * Official The Tactical Standard Emblem Logo Component
@@ -90,14 +118,13 @@ export const IssaCertifiedBadge: React.FC<{ compact?: boolean }> = ({ compact = 
       <button
         type="button"
         onClick={() => setShowModal(true)}
-        className="group relative flex items-center gap-2.5 px-3 py-1.5 bg-[#0e1217] hover:bg-[#141a21] border border-amber-500/40 hover:border-amber-400 rounded-lg shadow-md transition-all cursor-pointer text-left"
-        title="View ISSA Certified Trainer Verification"
+        className="group relative inline-flex items-center gap-2.5 px-3 py-1.5 bg-[#0e1217] hover:bg-[#141a21] border border-amber-500/40 hover:border-amber-400 rounded-xl shadow-md transition-all cursor-pointer text-left"
+        title="View Official ISSA Certified Credential"
       >
-        <div className="relative w-8 h-8 rounded-full bg-gradient-to-br from-amber-300 via-amber-500 to-zinc-700 p-0.5 shadow-sm shrink-0 flex items-center justify-center">
-          <div className="w-full h-full rounded-full bg-[#090b0d] flex flex-col items-center justify-center border border-amber-400/30">
-            <Award className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
-          </div>
-        </div>
+        <IssaCertifiedSeal
+          size="sm"
+          className="group-hover:scale-105 transition-transform ring-1 ring-amber-400/50"
+        />
 
         <div className="flex flex-col">
           <div className="flex items-center gap-1">
@@ -107,8 +134,8 @@ export const IssaCertifiedBadge: React.FC<{ compact?: boolean }> = ({ compact = 
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
           </div>
           {!compact && (
-            <span className="text-[9px] text-zinc-400 tracking-tight font-medium">
-              Military Strength &amp; Conditioning Specialist
+            <span className="text-[10px] text-zinc-400 tracking-tight font-medium">
+              Coach AJ Risner · View Credential
             </span>
           )}
         </div>
@@ -134,15 +161,10 @@ export const IssaCertifiedBadge: React.FC<{ compact?: boolean }> = ({ compact = 
             </button>
 
             <div className="flex flex-col items-center text-center pb-5 border-b border-zinc-800 pt-2 sm:pt-0">
-              <div className="mb-3">
-                <TacticalStandardCompanyEmblem size="lg" />
-              </div>
-
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-500 to-zinc-700 p-0.5 mb-2 shadow-lg flex items-center justify-center">
-                <div className="w-full h-full bg-[#090b0d] rounded-xl flex flex-col items-center justify-center p-1">
-                  <span className="text-amber-400 font-athletic font-black text-base tracking-tighter">ISSA</span>
-                  <span className="text-[7px] text-amber-200 font-bold uppercase tracking-wider">CERTIFIED</span>
-                </div>
+              <div className="flex items-center justify-center gap-4 mb-4">
+                <TacticalStandardCompanyEmblem size="md" />
+                <div className="h-10 w-px bg-zinc-800" aria-hidden="true" />
+                <IssaCertifiedSeal size="lg" />
               </div>
 
               <h3 className="text-xl font-bold text-white tracking-wide">
