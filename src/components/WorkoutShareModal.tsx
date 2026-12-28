@@ -349,6 +349,9 @@ export const WorkoutShareModal: React.FC<WorkoutShareModalProps> = ({
         setSelfiePhotoSrc(reader.result);
       }
     };
+    reader.onerror = () => {
+      setCameraError('Could not read the selected photo. Please try a JPG or PNG image.');
+    };
     reader.readAsDataURL(file);
   };
 
@@ -428,32 +431,37 @@ export const WorkoutShareModal: React.FC<WorkoutShareModalProps> = ({
   return (
     <div
       className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
-      onClick={handleCloseModal}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleCloseModal();
+      }}
       role="dialog"
       aria-modal="true"
       aria-label="Share Workout & Post-Workout Selfie Overlay"
     >
-      {/* Hidden photo pickers (gallery + direct mobile camera capture fallback) */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        onChange={handlePhotoFileSelected}
-        className="hidden"
-      />
-      <input
-        ref={nativeCameraInputRef}
-        type="file"
-        accept="image/*"
-        capture="user"
-        onChange={handlePhotoFileSelected}
-        className="hidden"
-      />
-
       <div
         className="relative w-full max-w-5xl bg-[#0e1217] border border-[#242E42] rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Photo pickers kept inside dialog so click events never bubble to backdrop */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          onClick={(e) => e.stopPropagation()}
+          onChange={handlePhotoFileSelected}
+          className="sr-only"
+          tabIndex={-1}
+        />
+        <input
+          ref={nativeCameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="user"
+          onClick={(e) => e.stopPropagation()}
+          onChange={handlePhotoFileSelected}
+          className="sr-only"
+          tabIndex={-1}
+        />
         {/* Modal Header with Mode Switcher */}
         <div className="px-4 sm:px-5 py-3.5 border-b border-[#1E2635] flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
