@@ -9,6 +9,7 @@ export type WarmupMode = 'universal' | 'dime';
 
 export const FAST_TRACK_STORAGE_KEY = 'tts_universal_warmup_fast_track_v1';
 export const WARMUP_MODE_STORAGE_KEY = 'preferredWarmupMode';
+export const BODYWEIGHT_WARMUP_STORAGE_KEY = 'tts_warmup_bodyweight_fallback_v1';
 
 export const MODALITY_DISPLAY_LABELS: Record<WarmupModality, string> = {
   STRENGTH: 'Strength',
@@ -19,20 +20,38 @@ export const MODALITY_DISPLAY_LABELS: Record<WarmupModality, string> = {
 };
 
 export function getStoredWarmupModePreference(): WarmupMode {
-  if (typeof window === 'undefined') return 'universal';
+  if (typeof window === 'undefined') return 'dime';
   try {
-    return localStorage.getItem(WARMUP_MODE_STORAGE_KEY) === 'dime'
-      ? 'dime'
-      : 'universal';
+    return localStorage.getItem(WARMUP_MODE_STORAGE_KEY) === 'universal'
+      ? 'universal'
+      : 'dime';
   } catch {
-    return 'universal';
+    return 'dime';
   }
 }
 
 export function saveWarmupModePreference(mode: WarmupMode): void {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(WARMUP_MODE_STORAGE_KEY, mode === 'dime' ? 'dime' : 'universal');
+    localStorage.setItem(WARMUP_MODE_STORAGE_KEY, mode === 'universal' ? 'universal' : 'dime');
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function getStoredBodyweightWarmupPreference(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return localStorage.getItem(BODYWEIGHT_WARMUP_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveBodyweightWarmupPreference(enabled: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(BODYWEIGHT_WARMUP_STORAGE_KEY, enabled ? 'true' : 'false');
   } catch {
     // Ignore storage quota errors
   }

@@ -1651,7 +1651,10 @@ function generateFallbackSingleWorkout(params: SingleWorkoutRequest) {
 
 async function startServer() {
   const app = express();
-  const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+  const PORT =
+    process.env.NODE_ENV === 'production' && process.env.PORT
+      ? parseInt(process.env.PORT, 10)
+      : 3000;
 
   app.use(express.json({ limit: '10mb' }));
 

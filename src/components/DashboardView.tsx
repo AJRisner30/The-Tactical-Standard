@@ -74,17 +74,8 @@ import { COACH_RULES } from '../data/protocolData';
 import { auth } from '../firebase';
 import { isCompoundMovement } from '../utils/compoundWarmup';
 import { CompoundWarmupInlinePanel } from './CompoundWarmupInlinePanel';
-import {
-  DimeWarmupBlock,
-  DIME_WARMUP_ROUTINE,
-  DimeWarmupStatus,
-} from './DimeWarmupBlock';
-import { GuidedWarmupModal } from './GuidedWarmupModal';
-import {
-  inferWorkoutModality,
-  MODALITY_DISPLAY_LABELS,
-  getStoredFastTrackPreference,
-} from '../utils/warmupModality';
+import { GuidedWarmupCard, GuidedWarmupModal } from './GuidedWarmupModal';
+import { inferWorkoutModality } from '../utils/warmupModality';
 import { WorkoutShareModal } from './WorkoutShareModal';
 import { ShareableWorkout, plannedSessionToShareable } from '../utils/workoutSocialShare';
 import {
@@ -271,8 +262,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [activeInfoDrawer, setActiveInfoDrawer] = useState<'overload' | 'cues' | null>(null);
   const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({});
   const [expandedWarmupId, setExpandedWarmupId] = useState<string | null>(null);
-  const [dimeStatusBySession, setDimeStatusBySession] = useState<Record<string, DimeWarmupStatus>>({});
-  const [dimeStepsBySession, setDimeStepsBySession] = useState<Record<string, string[]>>({});
+  const [warmupStatusBySession, setWarmupStatusBySession] = useState<
+    Record<string, 'pending' | 'completed' | 'skipped'>
+  >({});
   const [isGuidedWarmupOpen, setIsGuidedWarmupOpen] = useState<boolean>(false);
   const [sharingPlannedWorkout, setSharingPlannedWorkout] = useState<ShareableWorkout | null>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
@@ -1887,6 +1879,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             ) : (
               <>
                 {(() => {
+                  const sessionKey = `${displayedTrack.id}-w${currentWeekNumber}-d${currentDayInWeek}`;
+                  const sessionWarmupStatus = warmupStatusBySession[sessionKey] || 'pending';
                   const dayModality = inferWorkoutModality({
                     title: displayedTrack.title,
                     focus: transformed.focus,
@@ -1894,72 +1888,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     exercises: transformed.exercises,
                   });
                   return (
-                    <div className="px-4 sm:px-6 py-3 bg-[#0e1217] border-b border-[#222B3B] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-2 text-xs text-slate-400 font-mono">
-                          <span className="text-amber-400 font-semibold">Universal Tactical Warm-Up</span>
-                          <span aria-hidden="true" className="text-slate-600">·</span>
-                          <span>
-                            {dayModality === 'STRENGTH' || dayModality === 'HYPERTROPHY'
-                              ? 'General Prep'
-                              : `${MODALITY_DISPLAY_LABELS[dayModality]} Primer`}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-400">
-                          Guided 1-card mobility &amp; primer flow before Exercise 1.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setIsGuidedWarmupOpen(true)}
-                        className="min-h-[40px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0B0E14] text-xs font-black uppercase tracking-wider transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
-                      >
-                        <Flame className="w-3.5 h-3.5 shrink-0" />
-                        <span>
-                          Start Guided Warm-Up ({getStoredFastTrackPreference() ? '5' : '10'} min)
-                        </span>
-                      </button>
-                    </div>
-                  );
-                })()}
-                {(() => {
-                  const sessionKey = `${displayedTrack.id}-w${currentWeekNumber}-d${currentDayInWeek}`;
-                  const sessionDimeStatus: DimeWarmupStatus = dimeStatusBySession[sessionKey] || 'pending';
-                  const sessionDimeSteps: string[] = dimeStepsBySession[sessionKey] || [];
-
-                  return (
-                    <DimeWarmupBlock
-                      mode="inline_row"
-                      status={sessionDimeStatus}
-                      completedStepIds={sessionDimeSteps}
-                      onToggleStep={(stepId) => {
-                        setDimeStepsBySession((prev) => {
-                          const current = prev[sessionKey] || [];
-                          const next = current.includes(stepId)
-                            ? current.filter((id) => id !== stepId)
-                            : [...current, stepId];
-                          if (next.length === DIME_WARMUP_ROUTINE.steps.length) {
-                            setDimeStatusBySession((sPrev) => ({ ...sPrev, [sessionKey]: 'completed' }));
-                          } else if (sessionDimeStatus === 'completed') {
-                            setDimeStatusBySession((sPrev) => ({ ...sPrev, [sessionKey]: 'pending' }));
-                          }
-                          return { ...prev, [sessionKey]: next };
-                        });
-                      }}
-                      onCompleteAll={() => {
-                        setDimeStepsBySession((prev) => ({
-                          ...prev,
-                          [sessionKey]: DIME_WARMUP_ROUTINE.steps.map((s) => s.id),
-                        }));
-                        setDimeStatusBySession((prev) => ({ ...prev, [sessionKey]: 'completed' }));
+                    <GuidedWarmupCard
+                      key={sessionKey}
+                      variant="preview"
+                      modality={dayModality}
+                      defaultExpanded={false}
+                      firstExerciseName={transformed.exercises[0]?.name}
+                      completed={sessionWarmupStatus === 'completed'}
+                      skipped={sessionWarmupStatus === 'skipped'}
+                      onComplete={() => {
+                        setWarmupStatusBySession((prev) => ({ ...prev, [sessionKey]: 'completed' }));
                       }}
                       onSkip={() => {
-                        setDimeStatusBySession((prev) => ({ ...prev, [sessionKey]: 'skipped' }));
+                        setWarmupStatusBySession((prev) => ({ ...prev, [sessionKey]: 'skipped' }));
                       }}
                       onRestore={() => {
-                        setDimeStepsBySession((prev) => ({ ...prev, [sessionKey]: [] }));
-                        setDimeStatusBySession((prev) => ({ ...prev, [sessionKey]: 'pending' }));
+                        setWarmupStatusBySession((prev) => ({ ...prev, [sessionKey]: 'pending' }));
                       }}
+                      onOpenModal={() => setIsGuidedWarmupOpen(true)}
                     />
                   );
                 })()}
@@ -2747,7 +2693,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           category: displayedTrack.category,
           exercises: transformed.exercises,
         })}
+        firstExerciseName={transformed.exercises[0]?.name}
         onComplete={() => {
+          const sessionKey = `${displayedTrack.id}-w${currentWeekNumber}-d${currentDayInWeek}`;
+          setWarmupStatusBySession((prev) => ({ ...prev, [sessionKey]: 'completed' }));
           setIsGuidedWarmupOpen(false);
           handleLaunchSession(transformed, Boolean(activeFlexAdaptation));
         }}
