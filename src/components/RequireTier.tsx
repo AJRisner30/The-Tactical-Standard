@@ -139,7 +139,7 @@ export const RequireTier: React.FC<RequireTierProps> = ({
           </div>
           <div className="flex items-start gap-2 text-xs text-zinc-300">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-            <span>Automated RPE &amp; Double-Progression load increases (+2.5 to +10 lbs)</span>
+            <span>Automated Effort &amp; Double-Progression load increases (+2.5 to +10 lbs)</span>
           </div>
           <div className="flex items-start gap-2 text-xs text-zinc-300">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />

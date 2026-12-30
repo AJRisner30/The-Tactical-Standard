@@ -9,9 +9,9 @@ import {
 import { MuscleGroup, WorkoutProgram } from '../types';
 
 export const LEVEL_RPE_CUES: Record<Level, string> = {
-  beginner: 'RPE 6-7: Focus on control and crisp form.',
-  intermediate: 'RPE 7-8: Standard progression.',
-  advanced: 'RPE 8-9: Push top sets safely.',
+  beginner: 'EASY–MOD effort: Focus on control and crisp form.',
+  intermediate: 'MOD–HARD effort: Standard progression.',
+  advanced: 'HARD effort: Push top sets safely.',
 };
 
 export function getLevelCue(level: Level): string {

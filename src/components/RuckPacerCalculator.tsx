@@ -19,6 +19,7 @@ import {
   CartesianGrid,
   Tooltip,
 } from 'recharts';
+import { EffortBadge, EffortInfoButton, EffortSelectorPill } from './EffortControls';
 import { RuckSessionLog } from '../types';
 import { parseClockToSeconds, formatSecondsToClock } from '../utils/aftScoringEngine';
 import { getStoredRuckLogs, saveStoredRuckLogs } from '../utils/storage';
@@ -444,17 +445,14 @@ export const RuckPacerCalculator: React.FC = () => {
             </div>
 
             <div>
-              <label htmlFor="ruck-rpe" className="block text-xs font-bold text-zinc-400 mb-1">
-                Effort (RPE 1–10)
-              </label>
-              <input
-                id="ruck-rpe"
-                type="number"
-                min={1}
-                max={10}
+              <div className="flex items-center gap-1.5 mb-1">
+                <span className="text-xs font-bold text-zinc-400">Effort</span>
+                <EffortInfoButton align="right" />
+              </div>
+              <EffortSelectorPill
                 value={rpe}
-                onChange={(e) => setRpe(Math.max(1, Math.min(10, Number(e.target.value))))}
-                className="w-full px-2.5 py-2 rounded-xl bg-[#090b0d] border border-zinc-800 text-xs font-mono font-bold text-white focus:outline-none focus:border-amber-500"
+                targetRpe={7}
+                onChange={(mappedRpe) => setRpe(mappedRpe)}
               />
             </div>
           </div>
@@ -603,8 +601,9 @@ export const RuckPacerCalculator: React.FC = () => {
                   <tr key={log.id} className="hover:bg-zinc-900/40">
                     <td className="py-3 pr-4">
                       <div className="font-bold text-white">{log.title}</div>
-                      <div className="text-[11px] font-mono text-zinc-400">
-                        {log.date} · {log.terrain || 'Road'} {log.rpe ? `· RPE ${log.rpe}` : ''}
+                      <div className="text-[11px] font-mono text-zinc-400 flex items-center gap-1.5 flex-wrap">
+                        <span>{log.date} · {log.terrain || 'Road'}</span>
+                        {log.rpe ? <EffortBadge rpe={log.rpe} /> : null}
                       </div>
                       {log.notes && <div className="text-[11px] text-zinc-500 mt-0.5">{log.notes}</div>}
                     </td>

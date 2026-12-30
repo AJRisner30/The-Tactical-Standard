@@ -1450,7 +1450,7 @@ function _legacyUnusedWorkoutPlan(params: WorkoutGenerationRequest): GeneratedWo
     : isPat
     ? 'The Tactical Standard PT Periodization: Peak test scores require simultaneous anaerobic burst capacity (300m sprint), muscular endurance density (hand-release push-ups), and high-load carriage stamina (casualty drag).'
     : isStrength
-    ? 'Double Progression Strength Rule: When you can complete all prescribed sets at the upper rep target with clean technical RPE, increase load by 2.5-5 lbs on upper and 5-10 lbs on lower body.'
+    ? 'Double Progression Strength Rule: When you can complete all prescribed sets at the upper rep target with clean technical effort, increase load by 2.5-5 lbs on upper and 5-10 lbs on lower body.'
     : isBodyweightOnly
     ? 'Calisthenic Leverage & Tension: Progressive overload with bodyweight is achieved through mechanical leverage, controlled eccentric tempos (3-second descents), and increasing density.'
     : 'The Tactical Standard Combat Chassis: Compound multi-joint lifts always precede accessory work. Rest periods are strictly timed to balance ATP restoration with metabolic conditioning.';
@@ -1459,7 +1459,7 @@ function _legacyUnusedWorkoutPlan(params: WorkoutGenerationRequest): GeneratedWo
     hasHipInjury
       ? 'Never squat below parallel or through pinching pain. If anterior groin tightness occurs, substitute with backward sled drags.'
       : 'Log every working set weight and reps accurately to trigger the automatic +2.5 to 10 lbs overload calculator.',
-    'Maintain strict RPE discipline: stay at RPE 8 on compound movements during working weeks to prevent operational overtraining.',
+    'Maintain strict effort discipline: stay at HARD effort (1–2 clean reps left) on compound movements during working weeks to prevent operational overtraining.',
     'Hydrate with electrolytes before sessions, especially during sprint or tactical ruck training.',
   ];
 

@@ -18,6 +18,7 @@ import {
   saveAthleteAssignedTracksToFirestore
 } from '../utils/firebaseSync';
 import { isCoachSession, resetAthleteTrial } from '../utils/athleteAuth';
+import { EffortBadge } from './EffortControls';
 import { 
   subscribeToSquareConfig, 
   saveSquareConfig, 
@@ -1657,8 +1658,8 @@ export const OfficerPortalTab: React.FC<OfficerPortalTabProps> = ({
                                   </div>
                                   {ex.targetRpe && (
                                     <div className="px-2.5 py-1 rounded bg-[#090b0d] border border-zinc-800 text-center">
-                                      <span className="text-[9px] text-zinc-500 block">Target RPE</span>
-                                      <span className="font-bold text-amber-400">{ex.targetRpe}</span>
+                                      <span className="text-[9px] text-zinc-500 block mb-0.5">Effort</span>
+                                      <EffortBadge rpe={ex.targetRpe} />
                                     </div>
                                   )}
                                   <div className="px-2.5 py-1 rounded bg-[#090b0d] border border-zinc-800 text-center">

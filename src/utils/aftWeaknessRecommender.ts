@@ -70,7 +70,7 @@ function getSplitSuggestionForWeakness(
       return {
         section: 'Back',
         workoutTitle: 'Back 1: Heavy Posterior Chain & Vertical Pull',
-        reason: 'Features Trap Bar Deadlift (4×5 @ RPE 8–8.5) plus posterior chain reinforcement.',
+        reason: 'Features Trap Bar Deadlift (4×5 @ HARD effort) plus posterior chain reinforcement.',
       };
     case 'hrp':
       return {
@@ -268,7 +268,7 @@ export function recommendProgramFromAftResult(
         rationale: `Because your raw hinge strength (${mdlPts} pts) is already ahead of your aerobic engine (${runPts} pts) and muscular stamina (${hrpPts} pts), the 12-Week Hybrid Protocol preserves your deadlift while dramatically expanding Zone 2 base, tempo thresholds, and anaerobic run repeats.`,
         actionPoints: [
           `Prioritize every Zone 2, tempo, and interval run to drive your 2MR (${byKey.get('2mr')?.rawDisplay}) toward ${byKey.get('2mr')?.max100Target}.`,
-          'Maintain heavy barbell compounds at RPE 7.5–8.5 so MDL stays locked above 85+ pts without stealing leg recovery from runs.',
+          'Maintain heavy barbell compounds at MOD–HARD effort so MDL stays locked above 85+ pts without stealing leg recovery from runs.',
           'Track weekly body composition and push-up density to improve strength-to-bodyweight ratio.',
         ],
       },
@@ -332,7 +332,7 @@ export function recommendProgramFromAftResult(
           rationale: `Your 2-Mile Run (${primaryWeakness.rawDisplay}, ${primaryWeakness.points} pts) is the primary drag on your composite score. The 12-Week Hybrid Protocol pairs structured Zone 2 base runs, threshold tempo blocks, and track intervals with barbell strength so you drop 1:30–3:00+ off your 2MR without sacrificing your deadlift.`,
           actionPoints: [
             `Close the ${primaryWeakness.pointsToMax}-point gap toward ${primaryWeakness.max100Target} by hitting both Zone 2 aerobic volume and weekly threshold intervals.`,
-            'Keep easy runs genuinely conversational (RPE 3–4 / Zone 2) so your legs recover for heavy lower-body strength days.',
+            'Keep easy runs genuinely conversational (EASY / Zone 2) so your legs recover for heavy lower-body strength days.',
             'Track 400m/800m repeat splits each phase to lock in your target 2-mile race pace.',
           ],
         },
@@ -340,7 +340,7 @@ export function recommendProgramFromAftResult(
           programKey: 'military_prep',
           title: '8-Week Military Prep Program',
           badge: 'Time-Based Run Ramp (Easy · Interval · Tempo)',
-          reason: 'Best alternative if you prefer time-based RPE running progressions (15–55 min) or have minimal gym equipment.',
+          reason: 'Best alternative if you prefer time-based effort running progressions (15–55 min) or have minimal gym equipment.',
         },
         supplementarySplitSuggestion,
       };

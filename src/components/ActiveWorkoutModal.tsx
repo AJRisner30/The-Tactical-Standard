@@ -65,6 +65,16 @@ import {
   getStoredFastTrackPreference,
 } from '../utils/warmupModality';
 import { inferMovementPattern } from '../types/programFamilies';
+import {
+  EFFORT_TIERS,
+  EFFORT_TIER_META,
+  sanitizeEffortText,
+} from '../utils/effortScale';
+import {
+  EffortBadge,
+  EffortInfoButton,
+  EffortSelectorPill,
+} from './EffortControls';
 
 interface ActiveWorkoutModalProps {
   program: WorkoutProgram;
@@ -1852,7 +1862,7 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                       {currentExercise.targetRpe && (
                         <>
                           <span aria-hidden="true" className="text-zinc-600">·</span>
-                          <span className="text-amber-400 font-bold">Target RPE: {currentExercise.targetRpe}</span>
+                          <EffortBadge rpe={currentExercise.targetRpe} prefix="Target:" />
                         </>
                       )}
                       {currentExercise.targetReps && (
@@ -2208,7 +2218,7 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                 {currentExercise.notes && (
                   <div className="text-xs text-zinc-300/90 leading-relaxed border-t border-zinc-800/80 pt-2.5 flex items-start gap-2">
                     <ShieldCheck className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
-                    <span><strong className="text-amber-300 uppercase font-athletic text-[11px] mr-1">Cue:</strong>{currentExercise.notes}</span>
+                    <span><strong className="text-amber-300 uppercase font-athletic text-[11px] mr-1">Cue:</strong>{sanitizeEffortText(currentExercise.notes)}</span>
                   </div>
                 )}
               </div>
@@ -2315,12 +2325,13 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                               ? ` (${subsequentSetPacingMap[currentExercise.exerciseId].weightDeltaLbs} lbs)`
                               : ' (Locked)'}
                           </span>
-                          <span className="text-[10px] font-mono text-zinc-400">
-                            Target RPE {subsequentSetPacingMap[currentExercise.exerciseId].targetRpe}
-                          </span>
+                          <EffortBadge
+                            rpe={subsequentSetPacingMap[currentExercise.exerciseId].targetRpe}
+                            prefix="Target:"
+                          />
                         </div>
                         <p className="text-[11px] text-zinc-300 mt-0.5 leading-snug">
-                          {subsequentSetPacingMap[currentExercise.exerciseId].reason}
+                          {sanitizeEffortText(subsequentSetPacingMap[currentExercise.exerciseId].reason)}
                         </p>
                       </div>
                     </div>
@@ -2455,7 +2466,7 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                       }`}
                     >
                       <HelpCircle className="w-3.5 h-3.5 text-amber-400" />
-                      <span>RPE Scale</span>
+                      <span>Effort Guide</span>
                     </button>
                   </div>
                 </div>
@@ -2480,12 +2491,12 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                   />
                 )}
 
-                {/* Compact RPE Guide (when toggled) */}
+                {/* Compact Effort Scale Guide (when toggled) */}
                 {showRpeGuide && (
                   <div className="p-3 bg-[#090b0d] border border-amber-500/30 rounded-xl text-xs space-y-2 animate-in fade-in duration-150">
                     <div className="flex items-center justify-between pb-1.5 border-b border-zinc-800">
                       <span className="text-amber-400 font-athletic font-bold uppercase tracking-wider text-[11px]">
-                        RPE (Rate of Perceived Exertion / Reps In Reserve)
+                        4-Tier Effort Scale Guide
                       </span>
                       <button
                         type="button"
@@ -2495,23 +2506,16 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                         <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] tabular-nums">
-                      <div className="p-2 rounded-lg bg-red-950/40 border border-red-500/30">
-                        <div className="font-bold text-red-400 font-mono">RPE 10 (0 RIR)</div>
-                        <div className="text-zinc-400 text-[10px]">Max effort. 0 reps left.</div>
-                      </div>
-                      <div className="p-2 rounded-lg bg-amber-950/40 border border-amber-500/40">
-                        <div className="font-bold text-amber-300 font-mono">RPE 9 (1 RIR)</div>
-                        <div className="text-zinc-400 text-[10px]">Heavy strain. 1 rep in tank.</div>
-                      </div>
-                      <div className="p-2 rounded-lg bg-[#141a21] border border-amber-500/30">
-                        <div className="font-bold text-amber-400 font-mono">RPE 8 (2 RIR)</div>
-                        <div className="text-zinc-400 text-[10px]">Working zone. 2 solid reps left.</div>
-                      </div>
-                      <div className="p-2 rounded-lg bg-zinc-900 border border-zinc-800">
-                        <div className="font-bold text-emerald-400 font-mono">RPE 7 (3+ RIR)</div>
-                        <div className="text-zinc-400 text-[10px]">Warmup / Aerobic pace.</div>
-                      </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                      {EFFORT_TIERS.map((tier) => {
+                        const meta = EFFORT_TIER_META[tier];
+                        return (
+                          <div key={tier} className={`p-2 rounded-lg border ${meta.pillClass}`}>
+                            <div className="font-bold font-mono">{meta.label}</div>
+                            <div className="text-zinc-300 text-[10px] leading-snug mt-0.5">{meta.legend}</div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -2525,7 +2529,10 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                         <div className="col-span-2 hidden sm:block">Previous</div>
                         <div className="col-span-3 sm:col-span-3 text-center">Distance (mi)</div>
                         <div className="col-span-4 sm:col-span-3 text-center">Time / Stopwatch</div>
-                        <div className="col-span-2 sm:col-span-2 text-center text-amber-400 font-mono">RPE</div>
+                        <div className="col-span-2 sm:col-span-2 flex items-center justify-center gap-1 text-amber-400 font-mono">
+                          <span>EFFORT</span>
+                          <EffortInfoButton align="right" />
+                        </div>
                         <div className="col-span-2 sm:col-span-1 text-center">Done</div>
                       </div>
                     ) : currentExercise.isBodyweight ? (
@@ -2533,7 +2540,10 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                         <div className="col-span-2 sm:col-span-1 text-center font-mono">Set</div>
                         <div className="col-span-3 hidden sm:block">Previous Hold</div>
                         <div className="col-span-5 sm:col-span-4 text-center">Hold Timer</div>
-                        <div className="col-span-3 sm:col-span-2 text-center text-amber-400 font-mono">RPE</div>
+                        <div className="col-span-3 sm:col-span-2 flex items-center justify-center gap-1 text-amber-400 font-mono">
+                          <span>EFFORT</span>
+                          <EffortInfoButton align="right" />
+                        </div>
                         <div className="col-span-2 sm:col-span-2 text-center">Done</div>
                       </div>
                     ) : (
@@ -2542,7 +2552,10 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                         <div className="col-span-2 hidden sm:block">Previous</div>
                         <div className="col-span-3 sm:col-span-2 text-center">Weight (lbs)</div>
                         <div className="col-span-4 sm:col-span-4 text-center">Hold Timer</div>
-                        <div className="col-span-2 sm:col-span-2 text-center text-amber-400 font-mono">RPE</div>
+                        <div className="col-span-2 sm:col-span-2 flex items-center justify-center gap-1 text-amber-400 font-mono">
+                          <span>EFFORT</span>
+                          <EffortInfoButton align="right" />
+                        </div>
                         <div className="col-span-2 sm:col-span-1 text-center">Done</div>
                       </div>
                     )
@@ -2552,7 +2565,10 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                       <div className="col-span-2 hidden sm:block">Previous</div>
                       <div className="col-span-3 sm:col-span-3 text-center">Distance (m)</div>
                       <div className="col-span-4 sm:col-span-3 text-center">Time / Stopwatch</div>
-                      <div className="col-span-2 sm:col-span-2 text-center text-amber-400 font-mono">RPE</div>
+                      <div className="col-span-2 sm:col-span-2 flex items-center justify-center gap-1 text-amber-400 font-mono">
+                        <span>EFFORT</span>
+                        <EffortInfoButton align="right" />
+                      </div>
                       <div className="col-span-2 sm:col-span-1 text-center">Done</div>
                     </div>
                   ) : currentExercise.isCarryDistance ? (
@@ -2561,7 +2577,10 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                       <div className="col-span-2 hidden sm:block">Previous</div>
                       <div className="col-span-4 sm:col-span-3 text-center">Weight (lbs)</div>
                       <div className="col-span-2 sm:col-span-2 text-center">Distance (m)</div>
-                      <div className="col-span-3 sm:col-span-2 text-center text-amber-400 font-mono">RPE</div>
+                      <div className="col-span-3 sm:col-span-2 flex items-center justify-center gap-1 text-amber-400 font-mono">
+                        <span>EFFORT</span>
+                        <EffortInfoButton align="right" />
+                      </div>
                       <div className="col-span-2 sm:col-span-2 text-center">Done</div>
                     </div>
                   ) : currentExercise.isBodyweight ? (
@@ -2569,7 +2588,10 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                       <div className="col-span-2 sm:col-span-1 text-center font-mono">Set</div>
                       <div className="col-span-3 hidden sm:block">Previous</div>
                       <div className="col-span-4 sm:col-span-3 text-center">Reps</div>
-                      <div className="col-span-3 sm:col-span-3 text-center text-amber-400 font-mono">RPE</div>
+                      <div className="col-span-3 sm:col-span-3 flex items-center justify-center gap-1 text-amber-400 font-mono">
+                        <span>EFFORT</span>
+                        <EffortInfoButton align="right" />
+                      </div>
                       <div className="col-span-3 sm:col-span-2 text-center">Done</div>
                     </div>
                   ) : (
@@ -2578,7 +2600,10 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                       <div className="col-span-2 hidden sm:block">Previous</div>
                       <div className="col-span-4 sm:col-span-3 text-center">Weight (lbs)</div>
                       <div className="col-span-2 sm:col-span-2 text-center">Reps</div>
-                      <div className="col-span-3 sm:col-span-2 text-center text-amber-400 font-mono">RPE</div>
+                      <div className="col-span-3 sm:col-span-2 flex items-center justify-center gap-1 text-amber-400 font-mono">
+                        <span>EFFORT</span>
+                        <EffortInfoButton align="right" />
+                      </div>
                       <div className="col-span-2 sm:col-span-2 text-center">Done</div>
                     </div>
                   )
@@ -2609,22 +2634,21 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                               Superset Set {set.setNumber}
                             </span>
                             <div className="flex items-center gap-2">
-                              <label className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-400">
-                                <span>Round RPE</span>
-                                <input
-                                  type="number"
-                                  step="0.5"
-                                  min="1"
-                                  max="10"
-                                  placeholder="8"
-                                  value={set.rpe !== undefined ? set.rpe : ''}
-                                  onChange={(e) => {
-                                    const raw = e.target.value;
-                                    handleUpdateSet(activeExerciseIndex, setIdx, 'rpe', raw === '' ? undefined : parseFloat(raw));
-                                  }}
-                                  className="w-12 text-center font-mono font-bold text-xs bg-[#141a21] border border-zinc-700 rounded-lg py-1 text-white focus:outline-none focus:border-amber-500 tabular-nums"
-                                />
-                              </label>
+                              <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-400">
+                                <span>Effort</span>
+                                <EffortInfoButton align="right" />
+                                <div className="w-16">
+                                  <EffortSelectorPill
+                                    value={set.rpe}
+                                    targetRpe={currentExercise.targetRpe}
+                                    isTopSet={setIdx === currentExercise.sets.length - 1 || (currentExercise.targetRpe ?? 0) >= 8.75}
+                                    compact
+                                    onChange={(mappedRpe) =>
+                                      handleUpdateSet(activeExerciseIndex, setIdx, 'rpe', mappedRpe)
+                                    }
+                                  />
+                                </div>
+                              </div>
                               <button
                                 type="button"
                                 onClick={() => handleToggleCompleteSet(activeExerciseIndex, setIdx)}
@@ -2877,20 +2901,17 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
 
                             <div className="flex items-center gap-2">
                               <div className="flex-1">
-                                <label className="block text-[10px] font-mono uppercase text-zinc-400 mb-1">
-                                  Session RPE
-                                </label>
-                                <input
-                                  type="number"
-                                  step="0.5"
-                                  min="1"
-                                  max="10"
-                                  value={set.rpe !== undefined ? set.rpe : ''}
-                                  onChange={(e) => {
-                                    const raw = e.target.value;
-                                    handleUpdateSet(activeExerciseIndex, setIdx, 'rpe', raw === '' ? undefined : parseFloat(raw));
-                                  }}
-                                  className="w-full text-center font-mono font-bold text-sm bg-[#141a21] border border-zinc-700 rounded-lg py-2 text-white focus:outline-none focus:border-amber-500 tabular-nums"
+                                <div className="flex items-center gap-1 text-[10px] font-mono uppercase text-zinc-400 mb-1">
+                                  <span>Effort</span>
+                                  <EffortInfoButton align="left" />
+                                </div>
+                                <EffortSelectorPill
+                                  value={set.rpe}
+                                  targetRpe={currentExercise.targetRpe}
+                                  isTopSet={true}
+                                  onChange={(mappedRpe) =>
+                                    handleUpdateSet(activeExerciseIndex, setIdx, 'rpe', mappedRpe)
+                                  }
                                 />
                               </div>
                               <button
@@ -2931,20 +2952,18 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                               ? `${currentExercise.emomIntervalSeconds || 60}s Interval Work`
                               : set.timeFormatted || 'Complete All Stations'}
                           </div>
-                          <div className="col-span-3 sm:col-span-3 flex items-center justify-center gap-1">
-                            <span className="text-[10px] font-mono text-zinc-500">RPE</span>
-                            <input
-                              type="number"
-                              step="0.5"
-                              min="1"
-                              max="10"
-                              value={set.rpe !== undefined ? set.rpe : ''}
-                              onChange={(e) => {
-                                const raw = e.target.value;
-                                handleUpdateSet(activeExerciseIndex, setIdx, 'rpe', raw === '' ? undefined : parseFloat(raw));
-                              }}
-                              className="w-12 text-center font-mono font-bold text-xs bg-[#141a21] border border-zinc-700 rounded-lg py-1 text-white focus:outline-none focus:border-amber-500 tabular-nums"
-                            />
+                          <div className="col-span-3 sm:col-span-3 flex items-center justify-center">
+                            <div className="w-full max-w-[4.5rem]">
+                              <EffortSelectorPill
+                                value={set.rpe}
+                                targetRpe={currentExercise.targetRpe}
+                                isTopSet={setIdx === currentExercise.sets.length - 1}
+                                compact
+                                onChange={(mappedRpe) =>
+                                  handleUpdateSet(activeExerciseIndex, setIdx, 'rpe', mappedRpe)
+                                }
+                              />
+                            </div>
                           </div>
                           <div className="col-span-2 flex items-center justify-end">
                             <button
@@ -3054,19 +3073,17 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                               </div>
 
                               <div className={`${currentExercise.isBodyweight ? 'col-span-3 sm:col-span-2' : 'col-span-2 sm:col-span-2'} flex items-center justify-center`}>
-                                <input
-                                  type="number"
-                                  step="0.5"
-                                  min="1"
-                                  max="10"
-                                  placeholder="8"
-                                  value={set.rpe !== undefined ? set.rpe : ''}
-                                  onChange={(e) => {
-                                    const raw = e.target.value;
-                                    handleUpdateSet(activeExerciseIndex, setIdx, 'rpe', raw === '' ? undefined : parseFloat(raw));
-                                  }}
-                                  className="w-full max-w-[3.4rem] text-center font-mono font-bold text-xs bg-[#141a21] border border-zinc-700 rounded-lg py-1.5 text-white focus:outline-none focus:border-amber-500 tabular-nums"
-                                />
+                                <div className="w-full max-w-[4.25rem]">
+                                  <EffortSelectorPill
+                                    value={set.rpe}
+                                    targetRpe={currentExercise.targetRpe}
+                                    isTopSet={setIdx === currentExercise.sets.length - 1 || (currentExercise.targetRpe ?? 0) >= 8.75}
+                                    compact
+                                    onChange={(mappedRpe) =>
+                                      handleUpdateSet(activeExerciseIndex, setIdx, 'rpe', mappedRpe)
+                                    }
+                                  />
+                                </div>
                               </div>
 
                               <div className={`${currentExercise.isBodyweight ? 'col-span-2 sm:col-span-2' : 'col-span-2 sm:col-span-1'} flex items-center justify-center gap-1`}>
@@ -3176,19 +3193,17 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                             </div>
 
                             <div className="col-span-2 sm:col-span-2 flex items-center justify-center">
-                              <input
-                                type="number"
-                                step="0.5"
-                                min="1"
-                                max="10"
-                                placeholder="8"
-                                value={set.rpe !== undefined ? set.rpe : ''}
-                                onChange={(e) => {
-                                  const raw = e.target.value;
-                                  handleUpdateSet(activeExerciseIndex, setIdx, 'rpe', raw === '' ? undefined : parseFloat(raw));
-                                }}
-                                className="w-full max-w-[3.4rem] text-center font-mono font-bold text-xs bg-[#141a21] border border-zinc-700 rounded-lg py-1.5 text-white focus:outline-none focus:border-amber-500 tabular-nums"
-                              />
+                              <div className="w-full max-w-[4.25rem]">
+                                <EffortSelectorPill
+                                  value={set.rpe}
+                                  targetRpe={currentExercise.targetRpe}
+                                  isTopSet={setIdx === currentExercise.sets.length - 1 || (currentExercise.targetRpe ?? 0) >= 8.75}
+                                  compact
+                                  onChange={(mappedRpe) =>
+                                    handleUpdateSet(activeExerciseIndex, setIdx, 'rpe', mappedRpe)
+                                  }
+                                />
+                              </div>
                             </div>
 
                             <div className="col-span-2 sm:col-span-1 flex items-center justify-center">
@@ -3292,19 +3307,17 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                           </div>
 
                           <div className="col-span-2 sm:col-span-2 flex items-center justify-center">
-                            <input
-                              type="number"
-                              step="0.5"
-                              min="1"
-                              max="10"
-                              placeholder="8"
-                              value={set.rpe !== undefined ? set.rpe : ''}
-                              onChange={(e) => {
-                                const raw = e.target.value;
-                                handleUpdateSet(activeExerciseIndex, setIdx, 'rpe', raw === '' ? undefined : parseFloat(raw));
-                              }}
-                              className="w-full max-w-[3.4rem] text-center font-mono font-bold text-xs bg-[#141a21] border border-zinc-700 rounded-lg py-1.5 text-white focus:outline-none focus:border-amber-500 tabular-nums"
-                            />
+                            <div className="w-full max-w-[4.25rem]">
+                              <EffortSelectorPill
+                                value={set.rpe}
+                                targetRpe={currentExercise.targetRpe}
+                                isTopSet={setIdx === currentExercise.sets.length - 1 || (currentExercise.targetRpe ?? 0) >= 8.75}
+                                compact
+                                onChange={(mappedRpe) =>
+                                  handleUpdateSet(activeExerciseIndex, setIdx, 'rpe', mappedRpe)
+                                }
+                              />
+                            </div>
                           </div>
 
                           <div className="col-span-2 sm:col-span-1 flex items-center justify-center gap-1">
@@ -3402,21 +3415,17 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                           </div>
 
                           <div className="col-span-3 sm:col-span-2 flex items-center justify-center">
-                            <input
-                              type="number"
-                              step="0.5"
-                              min="1"
-                              max="10"
-                              placeholder="8"
-                              value={set.rpe !== undefined ? set.rpe : ''}
-                              onChange={(e) => {
-                                const raw = e.target.value;
-                                const val = raw === '' ? undefined : parseFloat(raw);
-                                handleUpdateSet(activeExerciseIndex, setIdx, 'rpe', val);
-                              }}
-                              className="w-full max-w-[3.6rem] text-center font-mono font-bold text-xs sm:text-sm rounded-lg py-1.5 bg-[#141a21] border border-zinc-700 text-white focus:outline-none focus:border-amber-500 tabular-nums"
-                              title="Rate of Perceived Exertion (1 to 10 scale)"
-                            />
+                            <div className="w-full max-w-[4.5rem]">
+                              <EffortSelectorPill
+                                value={set.rpe}
+                                targetRpe={currentExercise.targetRpe}
+                                isTopSet={setIdx === currentExercise.sets.length - 1 || (currentExercise.targetRpe ?? 0) >= 8.75}
+                                compact
+                                onChange={(mappedRpe) =>
+                                  handleUpdateSet(activeExerciseIndex, setIdx, 'rpe', mappedRpe)
+                                }
+                              />
+                            </div>
                           </div>
 
                           <div className="col-span-2 sm:col-span-2 flex items-center justify-center gap-1.5">
@@ -3493,21 +3502,17 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                           </div>
 
                           <div className="col-span-3 sm:col-span-3 flex items-center justify-center">
-                            <input
-                              type="number"
-                              step="0.5"
-                              min="1"
-                              max="10"
-                              placeholder="8"
-                              value={set.rpe !== undefined ? set.rpe : ''}
-                              onChange={(e) => {
-                                const raw = e.target.value;
-                                const val = raw === '' ? undefined : parseFloat(raw);
-                                handleUpdateSet(activeExerciseIndex, setIdx, 'rpe', val);
-                              }}
-                              className="w-full max-w-[3.8rem] text-center font-mono font-bold text-xs sm:text-sm rounded-lg py-1.5 bg-[#141a21] border border-zinc-700 text-white focus:outline-none focus:border-amber-500 tabular-nums"
-                              title="Rate of Perceived Exertion (1 to 10 scale)"
-                            />
+                            <div className="w-full max-w-[4.75rem]">
+                              <EffortSelectorPill
+                                value={set.rpe}
+                                targetRpe={currentExercise.targetRpe}
+                                isTopSet={setIdx === currentExercise.sets.length - 1 || (currentExercise.targetRpe ?? 0) >= 8.75}
+                                compact
+                                onChange={(mappedRpe) =>
+                                  handleUpdateSet(activeExerciseIndex, setIdx, 'rpe', mappedRpe)
+                                }
+                              />
+                            </div>
                           </div>
 
                           <div className="col-span-3 sm:col-span-2 flex items-center justify-center gap-1.5">
@@ -3602,21 +3607,17 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                         </div>
 
                         <div className="col-span-3 sm:col-span-2 flex items-center justify-center">
-                          <input
-                            type="number"
-                            step="0.5"
-                            min="1"
-                            max="10"
-                            placeholder="8"
-                            value={set.rpe !== undefined ? set.rpe : ''}
-                            onChange={(e) => {
-                              const raw = e.target.value;
-                              const val = raw === '' ? undefined : parseFloat(raw);
-                              handleUpdateSet(activeExerciseIndex, setIdx, 'rpe', val);
-                            }}
-                            className="w-full max-w-[3.6rem] text-center font-mono font-bold text-xs sm:text-sm rounded-lg py-1.5 bg-[#141a21] border border-zinc-700 text-white focus:outline-none focus:border-amber-500 tabular-nums"
-                            title="Rate of Perceived Exertion (1 to 10 scale)"
-                          />
+                          <div className="w-full max-w-[4.5rem]">
+                            <EffortSelectorPill
+                              value={set.rpe}
+                              targetRpe={currentExercise.targetRpe}
+                              isTopSet={setIdx === currentExercise.sets.length - 1 || (currentExercise.targetRpe ?? 0) >= 8.75}
+                              compact
+                              onChange={(mappedRpe) =>
+                                handleUpdateSet(activeExerciseIndex, setIdx, 'rpe', mappedRpe)
+                              }
+                            />
+                          </div>
                         </div>
 
                         <div className="col-span-2 sm:col-span-2 flex items-center justify-center gap-1.5">
@@ -3670,18 +3671,16 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                     </div>
                   )}
 
-                  {/* Calculated 1RM / Volume and Avg RPE */}
+                  {/* Calculated 1RM / Volume and Avg Effort */}
                   {(() => {
                     const currentExCompletedSets = currentExercise.sets.filter((s) => s.completed);
                     const currentExRpeSets = currentExCompletedSets.filter(
                       (s) => s.rpe !== undefined && s.rpe > 0
                     );
-                    const currentExAvgRpe =
+                    const currentExAvgRpeNum =
                       currentExRpeSets.length > 0
-                        ? (
-                            currentExRpeSets.reduce((sum, s) => sum + (s.rpe || 0), 0) /
-                            currentExRpeSets.length
-                          ).toFixed(1)
+                        ? currentExRpeSets.reduce((sum, s) => sum + (s.rpe || 0), 0) /
+                          currentExRpeSets.length
                         : null;
 
                     const supersetPeak1RM =
@@ -3728,13 +3727,11 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                             </span>
                           </div>
                         )}
-                        {currentExAvgRpe && (
+                        {currentExAvgRpeNum !== null && (
                           <div className="flex items-center gap-1.5">
                             {(showSuperset1RM || showStraight1RM) && <span className="text-zinc-700">·</span>}
-                            <span className="text-zinc-500">Avg RPE:</span>
-                            <span className="font-bold text-amber-400">
-                              {currentExAvgRpe}
-                            </span>
+                            <span className="text-zinc-500">Avg Effort:</span>
+                            <EffortBadge rpe={currentExAvgRpeNum} />
                           </div>
                         )}
                       </div>
@@ -3856,9 +3853,9 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
             {(() => {
               const completedSetsList = exercises.flatMap((ex) => ex.sets).filter((s) => s.completed);
               const rpeSetsList = completedSetsList.filter((s) => s.rpe !== undefined && s.rpe > 0);
-              const avgRpeVal =
+              const avgRpeNum =
                 rpeSetsList.length > 0
-                  ? (rpeSetsList.reduce((acc, s) => acc + (s.rpe || 0), 0) / rpeSetsList.length).toFixed(1)
+                  ? rpeSetsList.reduce((acc, s) => acc + (s.rpe || 0), 0) / rpeSetsList.length
                   : null;
 
               return (
@@ -3890,13 +3887,15 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                     </span>
                   </div>
 
-                  <div className="p-3 bg-[#090b0d] rounded-xl border border-zinc-800 text-center">
-                    <span className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider block">
-                      Avg Session RPE
+                  <div className="p-3 bg-[#090b0d] rounded-xl border border-zinc-800 text-center flex flex-col items-center justify-center">
+                    <span className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider block mb-1">
+                      Avg Effort
                     </span>
-                    <span className="font-mono text-lg sm:text-xl font-black text-amber-400 tabular-nums">
-                      {avgRpeVal ? `${avgRpeVal}/10` : '—'}
-                    </span>
+                    {avgRpeNum !== null ? (
+                      <EffortBadge rpe={avgRpeNum} size="sm" />
+                    ) : (
+                      <span className="font-mono text-lg font-black text-zinc-500">—</span>
+                    )}
                   </div>
                 </div>
               );

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Zap, Timer, CheckCircle2, Pause, Play, X, ShieldCheck, Flame } from 'lucide-react';
 import { parseCircuitDetails, CircuitInfo } from '../utils/circuitParser';
+import { EffortBadge } from './EffortControls';
 
 interface TacticalCircuitCardProps {
   exercise: any;
@@ -53,9 +54,7 @@ export const TacticalCircuitCard: React.FC<TacticalCircuitCardProps> = ({
           <span className="px-2 py-1 rounded-lg bg-zinc-900 border border-amber-500/40 text-amber-300 font-mono font-bold text-xs">
             {circuit.workRestScheme}
           </span>
-          <span className="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-200 font-mono tabular-nums font-bold text-xs">
-            RPE {circuit.targetRpe}
-          </span>
+          <EffortBadge rpe={circuit.targetRpe} size="sm" />
         </div>
       </div>
 

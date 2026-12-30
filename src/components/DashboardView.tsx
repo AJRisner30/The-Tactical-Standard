@@ -39,6 +39,8 @@ import {
 } from '../types/trainingTracks';
 import { mergeWorkoutLogsIntoBenchmarks } from '../data/trainingTracksData';
 import { useMasterProfile } from '../context/MasterProfileContext';
+import { sanitizeEffortText } from '../utils/effortScale';
+import { EffortBadge, EffortInfoButton, EffortSelectorPill } from './EffortControls';
 import {
   buildAllProgramTracks,
   normalizeTrackId,
@@ -1061,7 +1063,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       if (isFatiguedOrNightShift) {
         targetRpe = Math.max(6, Math.min(targetRpe, 7));
         if (sets >= 4 && !ex.isEasyRun) sets = sets - 1;
-        reasons.push('Capped intensity at RPE 7 (2-3 RIR) to protect CNS recovery');
+        reasons.push('Capped intensity at MOD effort to protect CNS recovery');
       }
 
       const bm = globalBenchmarks.find((b) => b.movement_id === movementId || b.movement_id === ex.movement_id);
@@ -2055,18 +2057,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                   {fx.notes && (
                                     <>
                                       <span aria-hidden="true">·</span>
-                                      <span className="text-slate-400">{fx.notes}</span>
+                                      <span className="text-slate-400">{sanitizeEffortText(fx.notes)}</span>
                                     </>
                                   )}
                                 </div>
                               </div>
 
                               <div className="pl-6 md:pl-0 flex flex-wrap md:flex-col md:items-end gap-1 shrink-0 font-mono tabular-nums">
-                                <div className="text-sm font-semibold text-white">
-                                  {fx.sets} × {fx.reps}{' '}
-                                  <span className="text-xs font-normal text-slate-400">
-                                    @ RPE {fx.targetRpe}
-                                  </span>
+                                <div className="text-sm font-semibold text-white flex items-center gap-1.5">
+                                  <span>{fx.sets} × {fx.reps}</span>
+                                  <EffortBadge rpe={fx.targetRpe} />
                                 </div>
                                 {fx.prescribedLoadNote && (
                                   <div className="text-xs text-amber-300">{fx.prescribedLoadNote}</div>
@@ -2283,7 +2283,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                         isNoteExpanded ? '' : 'line-clamp-1'
                                       }`}
                                     >
-                                      {ex.notes}
+                                      {sanitizeEffortText(ex.notes)}
                                     </button>
                                   </div>
                                 )}
@@ -2300,20 +2300,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                     </span>
                                   </div>
                                 ) : isSuperset ? (
-                                  <div className="text-sm font-semibold text-white">
-                                    {ex.sets} Rounds
-                                    <span className="text-xs font-normal text-slate-400 ml-1.5">
-                                      RPE {ex.targetRpe}
-                                      {ex.restSeconds > 0 ? ` · ${ex.restSeconds}s` : ''}
-                                    </span>
+                                  <div className="text-sm font-semibold text-white flex items-center flex-wrap gap-1.5 md:justify-end">
+                                    <span>{ex.sets} Rounds</span>
+                                    <EffortBadge rpe={ex.targetRpe} />
+                                    {ex.restSeconds > 0 && (
+                                      <span className="text-xs font-normal text-slate-400">
+                                        · {ex.restSeconds}s
+                                      </span>
+                                    )}
                                   </div>
                                 ) : (
-                                  <div className="text-sm font-semibold text-white">
-                                    {ex.sets} × {ex.reps}
-                                    <span className="text-xs font-normal text-slate-400 ml-1.5">
-                                      RPE {ex.targetRpe}
-                                      {ex.restSeconds > 0 ? ` · ${ex.restSeconds}s` : ''}
-                                    </span>
+                                  <div className="text-sm font-semibold text-white flex items-center flex-wrap gap-1.5 md:justify-end">
+                                    <span>{ex.sets} × {ex.reps}</span>
+                                    <EffortBadge rpe={ex.targetRpe} />
+                                    {ex.restSeconds > 0 && (
+                                      <span className="text-xs font-normal text-slate-400">
+                                        · {ex.restSeconds}s
+                                      </span>
+                                    )}
                                   </div>
                                 )}
 
@@ -2484,16 +2488,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                     )}
                                   </>
                                 )}
-                                <div className="w-full sm:w-20">
-                                  <label className="block text-[11px] text-slate-400 mb-1">RPE</label>
-                                  <input
-                                    type="number"
-                                    step="0.5"
-                                    min="1"
-                                    max="10"
-                                    value={quickRpeInput}
-                                    onChange={(e) => setQuickRpeInput(e.target.value)}
-                                    className="w-full min-h-[38px] px-3 rounded-lg bg-[#11161F] border border-[#262F40] text-xs font-mono text-white tabular-nums focus:outline-none focus:border-amber-400"
+                                <div className="w-full sm:w-24">
+                                  <div className="flex items-center gap-1 text-[11px] text-slate-400 mb-1">
+                                    <span className="uppercase tracking-wider font-mono text-[10px] font-bold">EFFORT</span>
+                                    <EffortInfoButton align="right" />
+                                  </div>
+                                  <EffortSelectorPill
+                                    value={parseFloat(quickRpeInput) || ex.targetRpe || 8}
+                                    targetRpe={ex.targetRpe || 8}
+                                    onChange={(mappedRpe) => setQuickRpeInput(String(mappedRpe))}
                                   />
                                 </div>
                                 <button
@@ -2689,7 +2692,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
           <ul className="space-y-1.5 list-disc pl-4 text-slate-400">
             <li>
-              <strong className="text-slate-200">Double Progression:</strong> Start at the low end of each rep range. When all sets reach the top of the range at RPE ≤ 8.5, add weight next session.
+              <strong className="text-slate-200">Double Progression:</strong> Start at the low end of each rep range. When all sets reach the top of the range at HARD effort or easier, add weight next session.
             </li>
             <li>
               <strong className="text-slate-200">Load Increments:</strong> +10 lbs lower compounds, +5 lbs upper compounds and carries, +2.5–5 lbs accessories and dumbbells.

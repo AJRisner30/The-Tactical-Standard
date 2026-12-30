@@ -19,6 +19,8 @@ import {
   isContinuousRunOrRuckExercise,
 } from '../types';
 import { soundManager } from '../utils/audio';
+import { sanitizeEffortText } from '../utils/effortScale';
+import { EffortBadge } from './EffortControls';
 import { 
   generateSingleDayWorkoutClient, 
   SingleDayWorkoutRequest,
@@ -1116,8 +1118,8 @@ export const AISingleDayWorkoutModal: React.FC<AISingleDayWorkoutModalProps> = (
                                     {sub.reps}
                                   </div>
                                   <div className="sm:col-span-1 sm:text-center font-mono text-amber-300">
-                                    <span className="sm:hidden text-zinc-500 mr-1">Intensity:</span>
-                                    {sub.intensityLabel}
+                                    <span className="sm:hidden text-zinc-500 mr-1">Effort:</span>
+                                    {sanitizeEffortText(sub.intensityLabel)}
                                   </div>
                                   <div className="sm:col-span-2 sm:text-right font-mono text-zinc-400">
                                     <span className="sm:hidden text-zinc-500 mr-1">Rest:</span>
@@ -1173,8 +1175,8 @@ export const AISingleDayWorkoutModal: React.FC<AISingleDayWorkoutModalProps> = (
                                   {ex.reps}
                                 </div>
                                 <div className="sm:col-span-1 sm:text-center text-amber-300">
-                                  <span className="sm:hidden text-zinc-500 mr-1">Intensity:</span>
-                                  {ex.intensityLabel}
+                                  <span className="sm:hidden text-zinc-500 mr-1">Effort:</span>
+                                  {sanitizeEffortText(ex.intensityLabel)}
                                 </div>
                                 <div className="sm:col-span-2 flex sm:justify-end">
                                   <button
@@ -1484,7 +1486,7 @@ export const AISingleDayWorkoutModal: React.FC<AISingleDayWorkoutModalProps> = (
                     })}
                   </div>
                   <span className="text-[10px] text-zinc-400 font-mono block">
-                    {intensity === 'High' ? 'Target RPE 8-9: Maximum training stimulus & high density.' : intensity === 'Moderate' ? 'Target RPE 7-8: Steady-state volume, minimal nervous system fatigue.' : 'Target RPE 6: Joint-friendly recovery flush and light conditioning.'}
+                    {intensity === 'High' ? 'Target Effort: HARD — Maximum training stimulus & high density.' : intensity === 'Moderate' ? 'Target Effort: MOD–HARD — Steady-state volume, minimal nervous system fatigue.' : 'Target Effort: EASY — Joint-friendly recovery flush and light conditioning.'}
                   </span>
                 </div>
 
@@ -1815,9 +1817,9 @@ export const AISingleDayWorkoutModal: React.FC<AISingleDayWorkoutModalProps> = (
                               <span className="text-xs font-black font-mono tabular-nums text-white block">
                                 {ex.defaultSets} sets × {ex.targetReps}
                               </span>
-                              <span className="text-[10px] font-mono tabular-nums text-amber-400 block">
-                                Target RPE {ex.targetRpe || 8}
-                              </span>
+                              <div className="mt-0.5 flex justify-end">
+                                <EffortBadge rpe={ex.targetRpe || 8} />
+                              </div>
                             </>
                           )}
                         </div>

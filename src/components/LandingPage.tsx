@@ -204,10 +204,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                           <TrendingUp className="w-3.5 h-3.5 text-amber-400" />
                           Set 1 Auto-Pacing &amp; Overload
                         </span>
-                        <span className="font-mono text-[10px] text-emerald-400">RPE-Guided</span>
+                        <span className="font-mono text-[10px] text-emerald-400">Effort-Guided</span>
                       </div>
                       <p className="text-xs text-zinc-400 leading-relaxed">
-                        Log Set 1 weight, reps, and RPE—the live workout tracker computes working loads for remaining sets, tracks estimated 1RM, and runs your rest clock automatically.
+                        Log Set 1 weight, reps, and effort (EASY / MOD / HARD / MAX)—the live workout tracker computes working loads for remaining sets, tracks estimated 1RM, and runs your rest clock automatically.
                       </p>
                     </div>
 
@@ -311,7 +311,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 {
                   icon: Dumbbell,
                   title: 'Live Workout Tracker & Rest Clock',
-                  desc: 'Log weight, reps, RPE, and timed intervals with automatic 1RM estimates, an audible rest timer, and an always-available 18-workout off-program split library.',
+                  desc: 'Log weight, reps, effort tier, and timed intervals with automatic 1RM estimates, an audible rest timer, and an always-available 18-workout off-program split library.',
                 },
                 {
                   icon: Calculator,

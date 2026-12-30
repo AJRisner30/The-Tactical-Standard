@@ -42,6 +42,7 @@ import {
   GeneratedExercise,
   WorkoutGenerationRequest,
 } from './aiWorkoutService';
+import { rpeToEffortTier, sanitizeEffortText } from './effortScale';
 
 export interface MasterProgramMetadata {
   key: ProgramKey;
@@ -445,21 +446,21 @@ function scalePrescriptionForAbility(
       reps = '6-8';
       adjustments.push(`6-8 reps for motor control`);
     }
-    adjustments.push(`RPE ${rpe} cap`);
+    adjustments.push(`${rpeToEffortTier(rpe)} effort cap`);
   } else if (level.includes('advanced')) {
     rpe = isCompound ? 8.5 : 8.5;
     if (isCompound && weekNum % 4 === 3) {
       sets = Math.min(5, sets + 1);
       adjustments.push(`+1 peak volume set`);
     }
-    adjustments.push(`RPE ${rpe} intensity`);
+    adjustments.push(`${rpeToEffortTier(rpe)} effort`);
   } else if (level.includes('elite')) {
     if (isCompound && sets < 5) {
       sets = sets + 1;
       adjustments.push(`+1 Elite working set`);
     }
     rpe = isCompound ? 9.0 : 8.5;
-    adjustments.push(`Elite RPE ${rpe}`);
+    adjustments.push(`Elite ${rpeToEffortTier(rpe)} effort`);
   } else {
     // Intermediate baseline
     // Apply subtle weekly wave progression across 4-week blocks
@@ -472,7 +473,7 @@ function scalePrescriptionForAbility(
   if (isDeloadWeek) {
     sets = Math.max(2, sets - 1);
     rpe = 6.5;
-    adjustments.push(`Deload Week (-1 set, RPE 6.5)`);
+    adjustments.push(`Deload Week (-1 set, MOD effort)`);
   } else if (isPeakWeek && isCompound) {
     rpe = Math.min(9.5, rpe + 0.5);
     adjustments.push(`Peak Benchmark Effort`);
@@ -1012,8 +1013,8 @@ export function adaptCustomCoachProgram(params: WorkoutGenerationRequest): Gener
             emomMovements: adaptedMovements,
             originalExerciseName: anySwap ? tmpl.name : undefined,
             adaptationReason: anySwap?.adaptationReason || (scaledMins !== origMins ? `Scaled EMOM from ${origMins}m to ${scaledMins}m for ${fitnessLevel}` : undefined),
-            scalingNote: `${scaledMins}m @ RPE ${targetRpe}`,
-            notes: tmpl.notes || 'Complete work cleanly inside each interval.',
+            scalingNote: `${scaledMins}m @ ${rpeToEffortTier(targetRpe)} effort`,
+            notes: sanitizeEffortText(tmpl.notes) || 'Complete work cleanly inside each interval.',
           };
         }
 
@@ -1060,8 +1061,8 @@ export function adaptCustomCoachProgram(params: WorkoutGenerationRequest): Gener
             amrapMovements: adaptedMovements,
             originalExerciseName: anySwap ? tmpl.name : undefined,
             adaptationReason: anySwap?.adaptationReason || (scaledMins !== origMins ? `Scaled time cap from ${origMins}m to ${scaledMins}m for ${fitnessLevel}` : undefined),
-            scalingNote: `${scaledMins}m Cap @ RPE ${targetRpe}`,
-            notes: tmpl.notes || 'Steady sustained effort across full duration.',
+            scalingNote: `${scaledMins}m Cap @ ${rpeToEffortTier(targetRpe)} effort`,
+            notes: sanitizeEffortText(tmpl.notes) || 'Steady sustained effort across full duration.',
           };
         }
 
@@ -1189,12 +1190,12 @@ export function adaptCustomCoachProgram(params: WorkoutGenerationRequest): Gener
       : `${weeksCount}-Week Adapted Custom Program`,
     estimatedDurationMinutes: customProg.estimatedDurationMinutes || params.sessionDurationMinutes || 60,
     description: `Adapted from Coach Risner's custom blueprint "${customProg.title}" preserving Straight Sets, Supersets, EMOM, AMRAP, and Circuit structures calibrated for ${fitnessLevel} ability.`,
-    coachingPhilosophy: `Format-Aware Coach Adaptation: Every paired Superset, EMOM interval, AMRAP time cap, and Circuit station keeps its intended metabolic stimulus while movements, volume, and RPE adapt around your injuries and gear.`,
+    coachingPhilosophy: `Format-Aware Coach Adaptation: Every paired Superset, EMOM interval, AMRAP time cap, and Circuit station keeps its intended metabolic stimulus while movements, volume, and effort adapt around your injuries and gear.`,
     weeklyProgressionTips: [
-      `Follow target RPE caps across Straight Sets and Supersets before increasing external load.`,
+      `Follow target effort caps across Straight Sets and Supersets before increasing external load.`,
       activeInjuryLabels.length > 0
         ? `Joint Guardrails Active: ${clinicalSwapsCount} movement(s) inside Coach's template were safely swapped (${activeInjuryLabels.join(', ')}).`
-        : `Ability Calibration (${fitnessLevel}): Sets, interval lengths, and RPE match your recovery profile.`,
+        : `Ability Calibration (${fitnessLevel}): Sets, interval lengths, and effort match your recovery profile.`,
     ],
     nutritionAdvice:
       'Consume 1.0g protein per lb lean body weight daily and prioritize hydration + electrolytes around conditioning blocks.',
@@ -1705,16 +1706,16 @@ export function adaptMasterProgram(params: WorkoutGenerationRequest): GeneratedW
       : is52WeekBuiltIn
       ? `Built-In 52-Week Progression + Joint/Equipment Protection: Sets and reps remain 100% faithful to the Military 52-Week Fitness & Readiness Program's annual progression, low-end range initialization, and 4th-week 40% deloads—while movements automatically adapt for your injuries and available gear.`
       : isTacticalBodybuilding
-      ? `12-Week Military Tactical Bodybuilding Architecture: Preserves the 7-Day Garrison Cycle split (Armor & Base → Power-Building → Peak & Combat Velocity), Mandatory 8-Min DIME Warm-Up, Deload Weeks 4/8/12 (-40% sets, 2-mi unweighted walk), Unit PT Adjustment Rule, FTX/Range Protocol, and strict Zero Olympic/Burpee/Jump-Rope guardrails while adapting equipment, injuries, and RPE to ${fitnessLevel}.`
-      : `Master Program Integrity + Individualized Biomechanics: Instead of random exercises, you are running Coach Risner's exact ${meta.title} split and progression laws—with movements, sets, reps, target RPE, and conditioning calibrated to your current ability tier and joint profile.`,
+      ? `12-Week Military Tactical Bodybuilding Architecture: Preserves the 7-Day Garrison Cycle split (Armor & Base → Power-Building → Peak & Combat Velocity), Mandatory 8-Min DIME Warm-Up, Deload Weeks 4/8/12 (-40% sets, 2-mi unweighted walk), Unit PT Adjustment Rule, FTX/Range Protocol, and strict Zero Olympic/Burpee/Jump-Rope guardrails while adapting equipment, injuries, and target effort to ${fitnessLevel}.`
+      : `Master Program Integrity + Individualized Biomechanics: Instead of random exercises, you are running Coach Risner's exact ${meta.title} split and progression laws—with movements, sets, reps, target effort, and conditioning calibrated to your current ability tier and joint profile.`,
     weeklyProgressionTips: [
       isAftInjuryOnly
         ? `AFT 4-Step Progression Law: 1. Reps First (+1–2 reps/set from Week 1 to Week 2 of each block) → 2. Weight Second (+2.5–5 lbs upper / +5–10 lbs deadlifts & squats) → 3. Sets Third (+1 set in Week 2 of block; cut volume 50% in Week 8) → 4. Running & SDC (+0.5 mi easy run every 2 wks; shave 3–5s off 250m SDC in Wks 5–7).`
         : is52WeekBuiltIn
-        ? `Built-In 3-Step Overload: Starts at the low end of prescribed set/rep ranges — 1. Reps First (hit top of rep range with 1–2 RIR) → 2. Weight Second (+2.5–5 lbs upper / +5–10 lbs lower) → 3. Sets Third.`
+        ? `Built-In 3-Step Overload: Starts at the low end of prescribed set/rep ranges — 1. Reps First (hit top of rep range with 1–2 clean reps left) → 2. Weight Second (+2.5–5 lbs upper / +5–10 lbs lower) → 3. Sets Third.`
         : isTacticalBodybuilding
-        ? `Double Progression & Unit PT Rule: Add +5 lbs (upper) or +10 lbs (lower) once hitting top reps with 1–2 RIR. If morning unit PT includes >3 mi running or high-rep leg calisthenics, drop 1 working set from lower-body accessories.`
-        : `Master Overload Law: Follow the prescribed rep targets on every compound lift. When you hit the top of the rep range at or below target RPE, add +5 lbs (upper) or +10 lbs (lower).`,
+        ? `Double Progression & Unit PT Rule: Add +5 lbs (upper) or +10 lbs (lower) once hitting top reps at HARD effort (1–2 clean reps left). If morning unit PT includes >3 mi running or high-rep leg calisthenics, drop 1 working set from lower-body accessories.`
+        : `Master Overload Law: Follow the prescribed rep targets on every compound lift. When you hit the top of the rep range at or below target effort, add +5 lbs (upper) or +10 lbs (lower).`,
       activeInjuryLabels.length > 0
         ? `Clinical Joint Guardrail Active: ${clinicalSwapsCount} movements in ${meta.shortTitle} were automatically swapped to joint-sparing variations (${activeInjuryLabels.join(', ')}). Never force range of motion through pain.`
         : isAftInjuryOnly
@@ -1723,14 +1724,14 @@ export function adaptMasterProgram(params: WorkoutGenerationRequest): GeneratedW
         ? `Built-In Sets & Reps Preserved: Rep and set prescriptions are excluded from ability scaling so your 52-week progression, ruck rules, and Set 1 auto-pacing remain exact.`
         : isTacticalBodybuilding
         ? `Mandated 8-Min DIME & FTX Protocol: Complete the 8-Minute DIME Warm-Up before EVERY session. During multi-day field exercises (FTX), pause heavy barbell loading and maintain with 15–20m bodyweight PT.`
-        : `Ability Tier Scaling (${fitnessLevel}): Sets, target RPE, and running volume have been calibrated to your ${fitnessLevel} recovery capacity.`,
+        : `Ability Tier Scaling (${fitnessLevel}): Sets, target effort, and running volume have been calibrated to your ${fitnessLevel} recovery capacity.`,
       isAftInjuryOnly
         ? `Mandatory 10-Min DIME Warm-Up & Spine Safety: Perform the 9-move DIME warm-up before every session. Hinge at the hips with a flat 360-degree braced back on every deadlift/squat and avoid straight-leg sit-ups or standing trunk twists.`
         : is52WeekBuiltIn
         ? `Every-4th-Week 40% Deloads & Set 1 Pacing: Weeks 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, and 48 cut volume 40%, while Set 1 auto-pacing calculates subsequent set weights in real time.`
         : isTacticalBodybuilding
         ? `12-Week Periodized Deload Rhythm: Weeks 4, 8, and 12 automatically cut working sets by 40% (~80% prior load) and cap Day 6 rucking at 2 miles unweighted.`
-        : `Deload & Peak Rhythm: Week 4 and Week 8 automatically reduce working sets and cap RPE at 6.5 to flush systemic fatigue before the next intensification block.`,
+        : `Deload & Peak Rhythm: Week 4 and Week 8 automatically reduce working sets and cap effort at MOD to flush systemic fatigue before the next intensification block.`,
     ],
     nutritionAdvice:
       'Consume 1.0g of high-quality protein per pound of lean body weight daily. Hydrate with 1/2 oz water per lb body weight + electrolytes prior to training and conditioning sessions.',

@@ -1,4 +1,5 @@
 import { WorkoutSessionLog, isExerciseTimed, isBodyweightExercise } from '../types';
+import { rpeToEffortTier } from './effortScale';
 
 export interface OverloadRecommendation {
   exerciseName: string;
@@ -255,7 +256,7 @@ export function getAutoOverloadRecommendation(
         lastRpe: effectiveRpe,
         status: 'rep_progression',
         reason: isTimed
-          ? `Previous hold logged on ${matchingSession.date} @ RPE ${effectiveRpe.toFixed(1)}. Maintain crisp tension and extend hold duration.`
+          ? `Previous hold logged on ${matchingSession.date} @ ${rpeToEffortTier(effectiveRpe)} effort. Maintain crisp tension and extend hold duration.`
           : `Bodyweight Overload: Advance from ${prevReps} → ${nextReps} clean reps (${recommendedSets} sets) at strict form.`,
         isLowerBodyCompound,
         isUpperBodyCompound,
@@ -311,7 +312,7 @@ export function getAutoOverloadRecommendation(
       targetRepsText,
       lastRpe: effectiveRpe,
       status: 'overload_applied',
-      reason: `Top of rep range (${prevReps} reps @ RPE ${effectiveRpe.toFixed(1)}) achieved on ${matchingSession.date}! Added +${defaultIncrement} lbs (${recommendedWeight} lbs) and reset target to ${repRangeMin} reps (${recommendedSets} sets).`,
+      reason: `Top of rep range (${prevReps} reps @ ${rpeToEffortTier(effectiveRpe)} effort) achieved on ${matchingSession.date}! Added +${defaultIncrement} lbs (${recommendedWeight} lbs) and reset target to ${repRangeMin} reps (${recommendedSets} sets).`,
       isLowerBodyCompound,
       isUpperBodyCompound,
       isDumbbell,
@@ -365,7 +366,7 @@ export function getAutoOverloadRecommendation(
     targetRepsText,
     lastRpe: effectiveRpe,
     status: 'maintain',
-    reason: `Consolidate Load: Maintain ${prevWeight} lbs (${safeSetMin} sets × ${Math.max(repRangeMin, prevReps || repRangeMin)} reps). Effort was RPE ${effectiveRpe.toFixed(1)} on ${matchingSession.date}.`,
+    reason: `Consolidate Load: Maintain ${prevWeight} lbs (${safeSetMin} sets × ${Math.max(repRangeMin, prevReps || repRangeMin)} reps). Effort was ${rpeToEffortTier(effectiveRpe)} on ${matchingSession.date}.`,
     isLowerBodyCompound,
     isUpperBodyCompound,
     isDumbbell,
@@ -399,7 +400,7 @@ export function calculateSubsequentSetsWeight(
       recommendedSubsequentWeightLbs: 0,
       weightDeltaLbs: 0,
       direction: 'maintain',
-      reason: `Bodyweight / unloaded movement logged at RPE ${safeSet1Rpe}. Maintain crisp tempo across remaining sets to hold Target RPE ${safeTargetRpe}.`,
+      reason: `Bodyweight / unloaded movement logged at ${rpeToEffortTier(safeSet1Rpe)} effort. Maintain crisp tempo across remaining sets to hold ${rpeToEffortTier(safeTargetRpe)} effort.`,
     };
   }
 
@@ -441,7 +442,7 @@ export function calculateSubsequentSetsWeight(
       recommendedSubsequentWeightLbs: nextWeight,
       weightDeltaLbs: deltaLbs,
       direction: 'increase',
-      reason: `Set 1 logged below target effort (${set1WeightLbs} lbs × ${set1Reps} @ RPE ${safeSet1Rpe} vs Target RPE ${safeTargetRpe}). Auto-recommended +${deltaLbs} lbs (${nextWeight} lbs) for Sets 2+ to hit target effort.`,
+      reason: `Set 1 logged below target effort (${set1WeightLbs} lbs × ${set1Reps} @ ${rpeToEffortTier(safeSet1Rpe)} vs Target ${rpeToEffortTier(safeTargetRpe)}). Auto-recommended +${deltaLbs} lbs (${nextWeight} lbs) for Sets 2+ to hit target effort.`,
     };
   }
 
@@ -460,7 +461,7 @@ export function calculateSubsequentSetsWeight(
       recommendedSubsequentWeightLbs: nextWeight,
       weightDeltaLbs: -deltaLbs,
       direction: 'decrease',
-      reason: `Set 1 exceeded target effort (${set1WeightLbs} lbs × ${set1Reps} @ RPE ${safeSet1Rpe} vs Target RPE ${safeTargetRpe}). Auto-recommended -${deltaLbs} lbs (${nextWeight} lbs) for Sets 2+ to maintain target effort without form breakdown.`,
+      reason: `Set 1 exceeded target effort (${set1WeightLbs} lbs × ${set1Reps} @ ${rpeToEffortTier(safeSet1Rpe)} vs Target ${rpeToEffortTier(safeTargetRpe)}). Auto-recommended -${deltaLbs} lbs (${nextWeight} lbs) for Sets 2+ to maintain target effort without form breakdown.`,
     };
   }
 
@@ -473,7 +474,7 @@ export function calculateSubsequentSetsWeight(
     recommendedSubsequentWeightLbs: set1WeightLbs,
     weightDeltaLbs: 0,
     direction: 'maintain',
-    reason: `Set 1 hit target effort (${set1WeightLbs} lbs × ${set1Reps} @ RPE ${safeSet1Rpe} • Target RPE ${safeTargetRpe}). Locked ${set1WeightLbs} lbs across all remaining sets.`,
+    reason: `Set 1 hit target effort (${set1WeightLbs} lbs × ${set1Reps} @ ${rpeToEffortTier(safeSet1Rpe)} · Target ${rpeToEffortTier(safeTargetRpe)}). Locked ${set1WeightLbs} lbs across all remaining sets.`,
   };
 }
 

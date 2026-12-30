@@ -23,6 +23,8 @@ import {
 import { MASTER_PROGRAMS_CATALOG, getMasterProgramMetadata } from '../utils/masterProgramAdapter';
 import { useRestTimer } from '../hooks/useRestTimer';
 import { saveActiveCustomAIProgram } from '../utils/storage';
+import { rpeToEffortTier, sanitizeEffortText } from '../utils/effortScale';
+import { EffortBadge, EffortInfoButton } from './EffortControls';
 import { isCircuitExercise } from '../utils/circuitParser';
 import { TacticalCircuitCard } from './TacticalCircuitCard';
 import { useMasterProfile } from '../context/MasterProfileContext';
@@ -312,22 +314,22 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
   const fitnessLevelOptions = [
     {
       id: 'Beginner',
-      label: 'Beginner / Rebuild (-1 Set • +2 Reps • RPE 7-7.5)',
+      label: 'Beginner / Rebuild (-1 Set • +2 Reps • MOD Effort)',
       desc: 'Reduces heavy set volume by 1 set per lift, raises target reps for motor control, and adds +15s rest for joint & CNS recovery.',
     },
     {
       id: 'Intermediate',
-      label: 'Intermediate / Operational Standard (As Prescribed • RPE 8)',
+      label: 'Intermediate / Operational Standard (As Prescribed • HARD Effort)',
       desc: 'Preserves Coach Risner’s baseline sets, reps, and rest intervals with structured double progression.',
     },
     {
       id: 'Advanced',
-      label: 'Advanced Operator (+1 Working Set on Compounds • RPE 8.5)',
+      label: 'Advanced Operator (+1 Working Set on Compounds • HARD Effort)',
       desc: 'Adds 1 working set to primary compound lifts and increases conditioning density for veteran operators.',
     },
     {
       id: 'Elite',
-      label: 'Elite / Special Operations Readiness (+1 Set • High Density • RPE 9)',
+      label: 'Elite / Special Operations Readiness (+1 Set • High Density • HARD/MAX Effort)',
       desc: 'Maximum work capacity, tighter rest intervals (-15s), and +20% conditioning distance/interval output.',
     },
   ];
@@ -581,9 +583,9 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
         md += `*Active Recovery & Mobility*\n\n`;
       } else {
         d.exercises.forEach((ex: any, idx: number) => {
-          md += `${idx + 1}. **${ex.name}** (${ex.muscleGroup}): ${ex.defaultSets} sets × ${ex.targetReps} | Rest: ${ex.restPeriodSeconds}s | RPE: ${ex.targetRpe || 8}\n`;
+          md += `${idx + 1}. **${ex.name}** (${ex.muscleGroup}): ${ex.defaultSets} sets × ${ex.targetReps} | Rest: ${ex.restPeriodSeconds}s | Effort: ${rpeToEffortTier(ex.targetRpe || 8)}\n`;
           if (ex.originalExerciseName) md += `   - *Adapted From*: ${ex.originalExerciseName} (${ex.adaptationReason || 'Clinical/Equipment Swap'})\n`;
-          if (ex.notes) md += `   - *Coaching Cue*: ${ex.notes}\n`;
+          if (ex.notes) md += `   - *Coaching Cue*: ${sanitizeEffortText(ex.notes)}\n`;
         });
         md += `\n`;
       }
@@ -720,7 +722,7 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
                       ? '3. Locking official AFT 8-week sets, reps, weights & 4 weekly runs'
                       : !selectedCustomProgram && baseProgramKey === 'apex_protocol'
                       ? '3. Preserving built-in 52-week sets, reps & progression rules'
-                      : `3. Scaling sets, reps, RPE & conditioning to ${fitnessLevel}`}
+                      : `3. Scaling sets, reps, effort & conditioning to ${fitnessLevel}`}
                   </span>
                 </div>
               </div>
@@ -1019,7 +1021,10 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
                         <div className="col-span-6 sm:col-span-5">Exercise &amp; Adaptation Status</div>
                         <div className="col-span-3 sm:col-span-2 text-center">Sets × Reps</div>
                         <div className="col-span-3 sm:col-span-2 text-center">Rest Period</div>
-                        <div className="hidden sm:block sm:col-span-3 text-right">Target RPE</div>
+                        <div className="hidden sm:flex sm:col-span-3 items-center justify-end gap-1">
+                          <span>EFFORT</span>
+                          <EffortInfoButton align="right" />
+                        </div>
                       </div>
 
                       {generatedPlan.schedule[activeDayIndex].exercises.map((ex: any, exIdx: number) => {
@@ -1253,11 +1258,9 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
                               )}
                             </div>
 
-                            {/* RPE & Quick Note */}
-                            <div className="hidden sm:block sm:col-span-3 text-right">
-                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950/80 border border-amber-500/30 text-amber-300 font-bold">
-                                RPE {ex.targetRpe || 8}
-                              </span>
+                            {/* Effort Badge */}
+                            <div className="hidden sm:flex sm:col-span-3 justify-end">
+                              <EffortBadge rpe={ex.targetRpe || 8} />
                             </div>
                           </div>
 
@@ -1265,7 +1268,7 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
                           {ex.notes && (
                             <div className="pt-2 border-t border-zinc-800/60 text-[11px] text-zinc-300 flex items-start gap-1.5 pl-7">
                               <Info className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
-                              <span className="italic">{ex.notes}</span>
+                              <span className="italic">{sanitizeEffortText(ex.notes)}</span>
                             </div>
                           )}
                         </div>
@@ -1341,7 +1344,7 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
                     Adapt Coach Risner&apos;s Core Programs to Your Injuries &amp; Ability
                   </strong>
                   <span>
-                    Instead of building random workouts from scratch, this engine takes Coach Risner&apos;s proven master protocols and surgically alters exercises, set/rep volume, target RPE, and conditioning runs around your exact injuries, equipment, and ability level.
+                    Instead of building random workouts from scratch, this engine takes Coach Risner&apos;s proven master protocols and surgically alters exercises, set/rep volume, target effort, and conditioning runs around your exact injuries, equipment, and ability level.
                   </span>
                 </div>
               </div>
@@ -1530,7 +1533,7 @@ export const AIWorkoutGeneratorModal: React.FC<AIWorkoutGeneratorModalProps> = (
                 <div className="flex items-center justify-between flex-wrap gap-1">
                   <label className="text-sm font-black uppercase tracking-wide text-white font-athletic flex items-center gap-2">
                     <span className="w-5 h-5 rounded-md bg-amber-500 text-black text-[11px] font-mono flex items-center justify-center">2</span>
-                    <span>Ability Level (Scales Sets, Reps, Rest &amp; Target RPE)</span>
+                    <span>Ability Level (Scales Sets, Reps, Rest &amp; Target Effort)</span>
                   </label>
                   <span className="text-[11px] font-mono text-amber-400">
                     {!selectedCustomProgram && baseProgramKey === 'aft_protocol'

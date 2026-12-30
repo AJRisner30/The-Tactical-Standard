@@ -140,7 +140,7 @@ export const TRAINING_TRACKS: TrainingTrack[] = [
             minimalGearSwap: {
               movement_id: 'two-mile-run',
               name: '4 x 3:00 Outdoor/Treadmill Tempo Intervals',
-              reps: '3:00 @ RPE 8',
+              reps: '3:00 @ HARD',
               notes: 'Sustained Zone 4 aerobic effort with 90s walk recovery.',
               reason: 'No track markers required; time-based pacing.',
             },
@@ -1229,7 +1229,7 @@ export const TRAINING_TRACKS: TrainingTrack[] = [
             blockType: 'Engine',
             muscleGroup: 'Full Body',
             sets: 4,
-            reps: '500m @ RPE 7.5',
+            reps: '500m @ MOD',
             targetRpe: 7.5,
             restSeconds: 75,
             isAccessory: true,

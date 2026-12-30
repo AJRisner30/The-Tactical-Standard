@@ -54,6 +54,7 @@ import {
 } from '../utils/workoutFormats';
 import rawProgramFamilies from './programFamilies.json';
 import { ProgramFamily, Track } from '../types/programFamilies';
+import { sanitizeEffortText } from '../utils/effortScale';
 
 const LEGACY_TRACK_ID_MAP: Record<string, TrackId> = {
   'hybrid-tactical': 'hybrid_protocol',
@@ -647,7 +648,7 @@ function buildLawEnforcement52Track(): TrainingTrack | null {
               movementPattern: ex.movementPattern,
               targetType: ex.targetType,
               isPrimary: ex.isPrimary,
-              notes: ex.notes,
+              notes: sanitizeEffortText(ex.notes),
             })),
       });
     }
@@ -1268,7 +1269,7 @@ function adaptCardioForConstraintMode(
         ...cardio,
         originalRun: cardio.run,
         run: `${cardio.intervalSets || 6} × 90s Zero-Impact SkiErg / RowErg / Bike Threshold Repeats`,
-        pace: 'Zone 4 Threshold Effort (RPE 8) · 60–90s easy spin recovery — Zero Ground Impact',
+        pace: 'Zone 4 Threshold Effort (HARD) · 60–90s easy spin recovery — Zero Ground Impact',
         intervalSets: cardio.intervalSets || 6,
         intervalReps: '90s hard',
         wasSwapped: true,
@@ -1593,7 +1594,7 @@ function buildPrescribedExercisesFromTemplates(
       isCarryDistance: isCarry,
       isBodyweight: isBw,
       distanceMiles: tpl.distance_miles || (isEasyRun ? extractDistanceMiles(tpl.name, tpl.targetReps) : undefined),
-      pace: tpl.pace,
+      pace: tpl.pace ? sanitizeEffortText(tpl.pace) : undefined,
       sourceTemplate: tpl,
     };
   });
@@ -1604,11 +1605,12 @@ function buildCardioPrescription(
   exercises: PrescribedExercise[],
   constraintMode: ConstraintMode
 ): CardioPrescription {
+  const cleanPace = day.pace ? sanitizeEffortText(day.pace) : '';
   const hasRealRun = isRealConditioningRunEntry(day.run);
   if (!hasRealRun) {
     return {
       run: day.run || 'Rest — No Separate Cardio',
-      pace: day.pace || 'Recovery / Included in Session',
+      pace: cleanPace || 'Recovery / Included in Session',
       isRest: true,
       isEasyRun: false,
       isInterval: false,
@@ -1626,7 +1628,7 @@ function buildCardioPrescription(
   if (alreadyListedInStrength && !day.runSkippedByUnitPt) {
     return {
       run: day.run,
-      pace: day.pace,
+      pace: cleanPace,
       isRest: false,
       isEasyRun: !isInterval,
       isInterval,
@@ -1639,7 +1641,7 @@ function buildCardioPrescription(
   const intervalSpec = isInterval ? parseIntervalSetsAndReps(day.run, day.pace) : null;
   const baseCardio: CardioPrescription = {
     run: day.run.trim(),
-    pace: day.pace || 'Target Pace as Prescribed',
+    pace: cleanPace || 'Target Pace as Prescribed',
     isRest: false,
     isEasyRun: !isInterval,
     isInterval,
@@ -2099,13 +2101,13 @@ export function buildWorkoutProgramForLaunch(
       restPeriodSeconds: ex.restSeconds,
       weight_lbs: ex.prescribedWeightLbs ?? baseTpl?.weight_lbs,
       distance_miles: ex.distanceMiles ?? baseTpl?.distance_miles,
-      pace: ex.pace ?? baseTpl?.pace,
+      pace: (ex.pace ?? baseTpl?.pace) ? sanitizeEffortText(ex.pace ?? baseTpl?.pace ?? '') : undefined,
       progression_rules: progressionRuleObj,
       originalExerciseName: ex.originalName,
       adaptationReason: ex.swapReason,
       notes: [
         ex.prescribedWeightLbs ? `Target Load: ${ex.prescribedWeightLbs} lb` : undefined,
-        ex.notes,
+        ex.notes ? sanitizeEffortText(ex.notes) : undefined,
         ex.swapReason ? `Constraint Swap: ${ex.swapReason}` : undefined,
       ]
         .filter(Boolean)

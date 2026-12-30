@@ -106,19 +106,19 @@ export const LEVEL_OPTIONS: Array<{
     value: 'beginner',
     label: 'Beginner',
     summary: '-1 set (min 2), +20s rest',
-    rpeCue: 'RPE 6-7: Focus on control and crisp form.',
+    rpeCue: 'EASY–MOD effort: Focus on control and crisp form.',
   },
   {
     value: 'intermediate',
     label: 'Intermediate',
     summary: 'As authored',
-    rpeCue: 'RPE 7-8: Standard progression.',
+    rpeCue: 'MOD–HARD effort: Standard progression.',
   },
   {
     value: 'advanced',
     label: 'Advanced',
     summary: '+1 primary set, -15s rest (min 45s)',
-    rpeCue: 'RPE 8-9: Push top sets safely.',
+    rpeCue: 'HARD effort: Push top sets safely.',
   },
 ];
 

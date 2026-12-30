@@ -776,7 +776,7 @@ export function getPeriodizedPhaseParams(weekNumber: number, goalStr: string, _l
       restAccessory = 60;
       targetRpeCompound = 8.5;
       targetRpeAccessory = 8;
-      overloadCue = 'Week 3 Peak Volume: Push compound sets to RPE 8.5 (1-2 reps in reserve). Maximize muscular tension before deload.';
+      overloadCue = 'Week 3 Peak Volume: Push compound sets to HARD effort (1–2 clean reps left). Maximize muscular tension before deload.';
     }
   } else if (phase === 2) {
     phaseName = isDeload
@@ -825,7 +825,7 @@ export function getPeriodizedPhaseParams(weekNumber: number, goalStr: string, _l
       restAccessory = 90;
       targetRpeCompound = 9;
       targetRpeAccessory = 8.5;
-      overloadCue = 'Week 7 Peak Intensification: Maximum working sets at RPE 9. Drive maximum barbell velocity out of the bottom.';
+      overloadCue = 'Week 7 Peak Intensification: Maximum working sets at HARD effort. Drive maximum barbell velocity out of the bottom.';
     }
   } else {
     phaseName = isPeakTesting
@@ -844,7 +844,7 @@ export function getPeriodizedPhaseParams(weekNumber: number, goalStr: string, _l
       restAccessory = 90;
       targetRpeCompound = 9.5;
       targetRpeAccessory = 7.5;
-      overloadCue = 'Week 12 Benchmark Protocol: Warm up thoroughly. Perform 3 heavy benchmark test triples at RPE 9.5. Log PRs.';
+      overloadCue = 'Week 12 Benchmark Protocol: Warm up thoroughly. Perform 3 heavy benchmark test triples at MAX effort. Log PRs.';
     } else if (weekNumber === 9) {
       setsCompound = 4;
       repsCompound = isStrength ? '4 reps' : '5 reps';
@@ -1401,7 +1401,7 @@ export function buildDynamicCalibratedPlan(params: WorkoutGenerationRequest): Ge
         : 'Apply progressive overload: when all prescribed reps are achieved with perfect form, increase load by 2.5-5 lbs on upper lifts and 5-10 lbs on lower lifts.',
       weeksCount >= 8
         ? 'Phase 2 (Weeks 5-8 Intensification): Lifts rotate to heavy compound bilateral drivers (4-6 reps). Enforce double progression (+5 lbs upper, +10 lbs lower).'
-        : 'Maintain 1-2 reps in reserve (RPE 8) on heavy sets to prevent central nervous system depletion before field operations.',
+        : 'Maintain HARD effort (1–2 clean reps left) on heavy sets to prevent central nervous system depletion before field operations.',
       weeksCount >= 12
         ? 'Phase 3 (Weeks 9-12 Peak Combat Power): Lifts rotate to explosive speed and heavy carries (3-5 reps). Week 12 features benchmark testing & tactical taper.'
         : 'Sleep minimum 7-8 hours nightly to facilitate myofibrillar protein synthesis and hormonal recovery.',

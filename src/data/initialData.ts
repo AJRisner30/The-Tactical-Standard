@@ -1877,7 +1877,7 @@ export const INITIAL_SUPPLEMENTS: SupplementProtocol[] = [
     phaseLabel: 'Pre-Workout Priming',
     timingWindow: 'T-Minus 20-30 Min Prior to Training',
     benefit: 'Prime your CNS and lock in focus with 6,000 mg L-Citrulline pump complex. For empty stomach training, consume 20 mins prior. If you\'ve had a meal, allow 45 mins. Formulated for heavy lifting or intense interval days.',
-    issaGuideline: 'ISSA Protocol: High-potency stimulants elevate motor unit firing rates and delay perceived exertion during high-RPE lifting or track intervals.',
+    issaGuideline: 'ISSA Protocol: High-potency stimulants elevate motor unit firing rates and delay perceived exertion during high-effort lifting or track intervals.',
     takenToday: false
   },
   {

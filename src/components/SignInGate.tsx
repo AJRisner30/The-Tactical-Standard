@@ -743,7 +743,7 @@ export const SignInGate: React.FC<SignInGateProps> = ({
               </span>
             </div>
             <p className="text-xs text-zinc-300 leading-relaxed">
-              Data-driven progression (+2.5 to +10 lbs) calculated automatically from completed sets, reps, and RPE telemetry.
+              Data-driven progression (+2.5 to +10 lbs) calculated automatically from completed sets, reps, and set effort.
             </p>
           </div>
 

@@ -14,6 +14,14 @@ import { AftScoreCalculator } from './AftScoreCalculator';
 import { RuckPacerCalculator } from './RuckPacerCalculator';
 import { MilitaryFitnessTestCalculator } from './MilitaryFitnessTestCalculator';
 import { useTrackConfig } from '../hooks/useTrackConfig';
+import {
+  EFFORT_TIERS,
+  EFFORT_TIER_META,
+  effortTierToRpe,
+  getEffortMeta,
+  rpeToEffortTier,
+} from '../utils/effortScale';
+import { EffortInfoButton } from './EffortControls';
 
 export type CalculationFormula = 'epley' | 'brzycki' | 'lombardi' | 'consensus';
 export type WeightUnit = 'lbs' | 'kg';
@@ -558,7 +566,7 @@ export const RepLoadCalculatorTab: React.FC<RepLoadCalculatorTabProps> = ({
                 1RM &amp; <span className="text-amber-400">Rep Load</span> Calculator
               </h1>
               <p className="text-xs sm:text-sm text-zinc-400 mt-1 max-w-2xl leading-relaxed">
-                Prescribe precise working barbell &amp; dumbbell weights for any rep count based on your estimated 1RM, target reps, and RPE effort level.
+                Prescribe precise working barbell &amp; dumbbell weights for any rep count based on your estimated 1RM, target reps, and effort level.
               </p>
             </div>
 
@@ -742,42 +750,42 @@ export const RepLoadCalculatorTab: React.FC<RepLoadCalculatorTabProps> = ({
               </div>
             </div>
 
-            {/* Input 3: Target RPE / RIR (Rate of Perceived Exertion) */}
+            {/* Input 3: Target Effort (4-Tier Scale) */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-xs font-bold text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Flame className="w-3.5 h-3.5 text-amber-400" />
-                  Target Effort (RPE / Reps In Reserve)
+                  <span>Target Effort</span>
+                  <EffortInfoButton align="left" />
                 </label>
-                <span className="text-xs font-mono text-zinc-300 tabular-nums">
-                  {targetRpe === 10 ? 'RPE 10 (0 RIR • Failure)' : `RPE ${targetRpe} (${10 - targetRpe} RIR)`}
+                <span className={`text-xs font-mono font-bold ${getEffortMeta(targetRpe).textClass}`}>
+                  {getEffortMeta(targetRpe).label} · {getEffortMeta(targetRpe).hint}
                 </span>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {[
-                  { rpe: 10, label: 'RPE 10 (0 RIR)', desc: 'Max Effort / Failure' },
-                  { rpe: 9, label: 'RPE 9 (1 RIR)', desc: '1 Rep in Reserve' },
-                  { rpe: 8, label: 'RPE 8 (2 RIR)', desc: 'Crisp Heavy Working Set' },
-                  { rpe: 7, label: 'RPE 7 (3 RIR)', desc: 'Speed / Submaximal' },
-                ].map((item) => (
-                  <button
-                    key={item.rpe}
-                    type="button"
-                    onClick={() => {
-                      setTargetRpe(item.rpe);
-                      soundManager.playSetLogged();
-                    }}
-                    className={`p-2 rounded-xl text-left border transition-all cursor-pointer ${
-                      targetRpe === item.rpe
-                        ? 'bg-amber-500/15 border-amber-500 text-white shadow-sm'
-                        : 'bg-zinc-950 border-zinc-800/80 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
-                    }`}
-                  >
-                    <span className="text-xs font-bold block font-mono">{item.label}</span>
-                    <span className="text-[10px] text-zinc-400 block mt-0.5">{item.desc}</span>
-                  </button>
-                ))}
+                {EFFORT_TIERS.map((tier) => {
+                  const meta = EFFORT_TIER_META[tier];
+                  const isSelected = rpeToEffortTier(targetRpe) === tier;
+                  return (
+                    <button
+                      key={tier}
+                      type="button"
+                      onClick={() => {
+                        setTargetRpe(effortTierToRpe(tier));
+                        soundManager.playSetLogged();
+                      }}
+                      className={`p-2 rounded-xl text-left border transition-all cursor-pointer ${
+                        isSelected
+                          ? meta.activePillClass
+                          : 'bg-zinc-950 border-zinc-800/80 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                      }`}
+                    >
+                      <span className="text-xs font-bold block font-mono">{meta.label}</span>
+                      <span className="text-[10px] text-zinc-400 block mt-0.5">{meta.hint}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -961,7 +969,7 @@ export const RepLoadCalculatorTab: React.FC<RepLoadCalculatorTabProps> = ({
               {/* Target Reps Readout */}
               <div className="inline-flex items-center gap-1.5 mt-3 text-xs font-mono font-bold text-amber-300 tabular-nums">
                 <Dumbbell className="w-3.5 h-3.5 text-amber-400" />
-                <span>{targetReps} Reps @ {targetRpe === 10 ? 'RPE 10 (0 RIR)' : `RPE ${targetRpe} (${10 - targetRpe} RIR)`}</span>
+                <span>{targetReps} Reps @ {getEffortMeta(targetRpe).label} ({getEffortMeta(targetRpe).hint})</span>
               </div>
             </div>
 
@@ -1083,7 +1091,7 @@ export const RepLoadCalculatorTab: React.FC<RepLoadCalculatorTabProps> = ({
               <span>Coach AJ&apos;s Directive: Progressive Overload</span>
             </div>
             <p className="text-[11px] leading-relaxed text-zinc-400">
-              When you achieve all target reps at <span className="text-zinc-200 font-bold">RPE 8 or lower</span> across all working sets, advance the working weight by <span className="text-amber-400 font-bold">5 lbs (barbell)</span> or <span className="text-amber-400 font-bold">2.5 lbs (dumbbell per hand)</span> on your subsequent workout session.
+              When you achieve all target reps at <span className="text-zinc-200 font-bold">HARD effort or easier</span> across all working sets, advance the working weight by <span className="text-amber-400 font-bold">5 lbs (barbell)</span> or <span className="text-amber-400 font-bold">2.5 lbs (dumbbell per hand)</span> on your subsequent workout session.
             </p>
           </div>
         </div>
@@ -1234,20 +1242,25 @@ export const RepLoadCalculatorTab: React.FC<RepLoadCalculatorTabProps> = ({
               </div>
 
               <div>
-                <label className="text-xs font-bold text-zinc-300 uppercase tracking-wider block mb-1">
-                  Perceived Effort (RPE)
-                </label>
+                <div className="flex items-center gap-1.5 mb-1">
+                  <label className="text-xs font-bold text-zinc-300 uppercase tracking-wider">
+                    Set Effort
+                  </label>
+                  <EffortInfoButton align="left" />
+                </div>
                 <select
-                  value={estimatorRpe}
-                  onChange={(e) => setEstimatorRpe(Number(e.target.value))}
+                  value={rpeToEffortTier(estimatorRpe)}
+                  onChange={(e) => setEstimatorRpe(effortTierToRpe(e.target.value as 'EASY' | 'MOD' | 'HARD' | 'MAX', true))}
                   className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-xs font-mono text-zinc-200 focus:outline-none cursor-pointer"
                 >
-                  <option value={10}>RPE 10 (Could not do any more reps • To Failure)</option>
-                  <option value={9.5}>RPE 9.5 (Maybe 1 rep left with grinding form)</option>
-                  <option value={9}>RPE 9 (Definitely 1 rep left in the tank)</option>
-                  <option value={8.5}>RPE 8.5 (1-2 reps left in reserve)</option>
-                  <option value={8}>RPE 8 (Solid 2 reps left in reserve)</option>
-                  <option value={7}>RPE 7 (3 reps left • Speed / Submaximal)</option>
+                  {EFFORT_TIERS.map((tier) => {
+                    const meta = EFFORT_TIER_META[tier];
+                    return (
+                      <option key={tier} value={tier}>
+                        {meta.label} — {meta.legend}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
             </div>
@@ -1261,7 +1274,7 @@ export const RepLoadCalculatorTab: React.FC<RepLoadCalculatorTabProps> = ({
                 {calculatedEstimator1RM} <span className="text-sm font-bold text-zinc-400">{unit}</span>
               </div>
               <span className="text-[11px] text-zinc-400 block tabular-nums">
-                Based on {estimatorWeight} {unit} × {estimatorReps} reps @ RPE {estimatorRpe}
+                Based on {estimatorWeight} {unit} × {estimatorReps} reps @ {getEffortMeta(estimatorRpe).label} effort
               </span>
             </div>
 

@@ -25,6 +25,7 @@ import { useFirebase } from '../context/FirebaseContext';
 import { saveWorkoutLogToFirestore, deleteWorkoutLogFromFirestore } from '../utils/firebaseSync';
 import { getLocalTodayDateStr } from '../utils/dateUtils';
 import { COACH_AJ_EMAIL, COACH_AJ_NAME } from '../data/coachLogsData';
+import { EffortBadge } from './EffortControls';
 
 interface WorkoutLogsTabProps {
   logs: WorkoutSessionLog[];
@@ -541,7 +542,7 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
                 Coach AJ Risner's Real-Time Tactical Logbook
               </h2>
               <p className="text-xs text-zinc-300 mt-0.5 leading-relaxed max-w-2xl">
-                Every tactical workout, heavy compound set, and conditioning split completed by Coach AJ is broadcast live to every warfighter. Review the weights, reps, RPE, and notes below, or run his exact workout.
+                Every tactical workout, heavy compound set, and conditioning split completed by Coach AJ is broadcast live to every warfighter. Review the weights, reps, effort, and notes below, or run his exact workout.
               </p>
             </div>
           </div>
@@ -1322,7 +1323,7 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
                                   >
                                     <div className="text-[10px] text-zinc-500 font-mono flex items-center justify-between">
                                       <span>SET {set.setNumber}</span>
-                                      {set.rpe && <span className="text-amber-400 font-bold">RPE {set.rpe}</span>}
+                                      {set.rpe && <EffortBadge rpe={set.rpe} />}
                                     </div>
                                     {isInterval ? (
                                       <div className="font-mono font-bold text-sm text-emerald-400 my-0.5">

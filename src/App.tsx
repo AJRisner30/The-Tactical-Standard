@@ -13,6 +13,7 @@ import {
   getStoredActiveProgramKey
 } from './utils/storage';
 import { WorkoutProgram, WorkoutSessionLog, ProgramKey, QuestionnaireAnswers, SubscriptionRecord } from './types';
+import { rpeToEffortTier } from './utils/effortScale';
 import { Navbar, TabType } from './components/Navbar';
 import { WorkoutsTab } from './components/WorkoutsTab';
 import { OfficerPortalTab } from './components/OfficerPortalTab';
@@ -861,8 +862,8 @@ export default function App() {
         null as (typeof ex.sets)[number] | null
       );
       if (bestSet && bestSet.weightLbs > 0) {
-        const rpeSuffix = bestSet.rpe ? ` @RPE ${bestSet.rpe}` : '';
-        return `${ex.exerciseName} (${bestSet.weightLbs} lb × ${bestSet.reps}${rpeSuffix})`;
+        const effortSuffix = bestSet.rpe ? ` · ${rpeToEffortTier(bestSet.rpe)}` : '';
+        return `${ex.exerciseName} (${bestSet.weightLbs} lb × ${bestSet.reps}${effortSuffix})`;
       }
       if (bestSet && bestSet.timeFormatted) {
         return `${ex.exerciseName} (${bestSet.timeFormatted})`;

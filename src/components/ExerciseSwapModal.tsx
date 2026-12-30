@@ -197,7 +197,7 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
       coachingCue:
         reason === 'Discomfort / injury'
           ? 'Keep reps controlled within a pain-free range of motion.'
-          : 'Maintain crisp form and match your prescribed RPE.',
+          : 'Maintain crisp form and match your prescribed effort tier.',
     });
     setSuggestion(null);
     setOptionalNote('');

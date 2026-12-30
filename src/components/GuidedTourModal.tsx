@@ -93,7 +93,7 @@ export const TOUR_STEPS: TourStep[] = [
     features: [
       'Adapts Proven Core Programs: Modifies any of Coach Risner’s 4 master tracks—preserving authentic splits, mesocycles, and deload weeks instead of building random workouts.',
       '1-for-1 Clinical Injury Swaps: Automatically intercepts movements that aggravate hip labrum, lumbar disc, shoulder, or knee limitations and tags replacements ("Replaced: [Original]").',
-      'Ability-Level Calibration: Scales sets, target reps, rest periods, and target RPE across Beginner, Intermediate, Advanced, and Elite tiers.',
+      'Ability-Level Calibration: Scales sets, target reps, rest periods, and target effort across Beginner, Intermediate, Advanced, and Elite tiers.',
       'Equipment & Conditioning Scaling: Converts barbell lifts to DB/bodyweight when deployed or away from a gym and swaps high-impact runs to low-impact tactical circuits.',
       'On-Demand Single Day Ops Sessions: Launch a standalone workout anytime without overwriting your active multi-week adapted plan.'
     ],
@@ -111,12 +111,12 @@ export const TOUR_STEPS: TourStep[] = [
     iconColor: 'text-emerald-400',
     locationTip: 'Found in: Workouts Tab → Tap any scheduled day → "Start Live Workout"',
     features: [
-      'Friction-free set logging: Log weights, reps, and RPE with instant completion checkmarks.',
+      'Friction-free set logging: Log weights, reps, and set effort (EASY, MOD, HARD, MAX) with instant completion checkmarks.',
       'Uncluttered Rest Countdown: Prominent countdown digits, visual progress bar, +30s adjustment, and audible cues.',
       'Conditioning Stopwatch: Live split times and lap pacing for timed runs, interval sprints, and isometric holds.',
       'Dynamic 1RM Engine: Live calculation of your peak estimated one-rep max as you complete each set.'
     ],
-    promoPitch: 'Zero clutter and built for the gym floor. Log your weights and RPE with one tap, hear your rest countdown, and monitor your estimated 1RM cleanly.',
+    promoPitch: 'Zero clutter and built for the gym floor. Log your weights and effort tier with one tap, hear your rest countdown, and monitor your estimated 1RM cleanly.',
     socialHook: 'High-contrast live workout execution with audible rest timers and instant 1RM telemetry.',
     visualPreviewType: 'live_tracker'
   },
@@ -132,7 +132,7 @@ export const TOUR_STEPS: TourStep[] = [
     features: [
       'Low-End Range Start: Prescriptions with set/rep ranges (e.g., 3–4 × 10–12) automatically start at the low end (3 × 10) until your logged sessions earn volume expansion.',
       '3-Step Double Progression: 1. Reps First (hit top of rep range) → 2. Weight Second (+2.5–5 lbs upper / +5–10 lbs lower) → 3. Sets Third.',
-      'Intra-Session Set 1 Auto-Pacing: As soon as you log Set 1, the engine automatically calculates and recommends weights for all remaining sets to maintain your target RPE.',
+      'Intra-Session Set 1 Auto-Pacing: As soon as you log Set 1, the engine automatically calculates and recommends weights for all remaining sets to maintain your target effort.',
       'Every-4th-Week 40% Deloads: Built-in structural recovery weeks prevent overtraining and operational fatigue.'
     ],
     promoPitch: 'Never guess what weight to put on the bar again. Log your first set and The Tactical Standard calculates the exact working load for your remaining sets.',
@@ -554,7 +554,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
                   <div className="p-2 rounded-lg bg-[#090b0d] border border-amber-500/40 space-y-1">
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="font-bold text-white">Box Squat to Parallel</span>
-                      <span className="font-mono text-amber-300 font-bold tabular-nums">3 × 8-10 · RPE 7.5</span>
+                      <span className="font-mono text-amber-300 font-bold tabular-nums">3 × 8-10 · MOD</span>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap text-[10px] font-mono">
                       <span className="text-amber-300 flex items-center gap-1">

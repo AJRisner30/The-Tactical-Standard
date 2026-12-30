@@ -451,10 +451,10 @@ function resolveAbilityAndTier(
 
   const abilityScalingSummary =
     abilityLevel === 'beginner'
-      ? 'Beginner Scaling: Start at the bottom of prescribed set/rep ranges (RPE 6–7), focus on crisp form and Zone 2 aerobic base before adding load.'
+      ? 'Beginner Scaling: Start at the bottom of prescribed set/rep ranges (EASY–MOD effort), focus on crisp form and Zone 2 aerobic base before adding load.'
       : abilityLevel === 'advanced'
-      ? 'Advanced Scaling: Train toward the top of prescribed set/rep ranges (RPE 8–9), push progressive overload, and execute full conditioning targets.'
-      : 'Intermediate Scaling: Follow standard double progression (Reps First → Weight Second → Sets Third) at RPE 7–8 with full every-4th-week deloads.';
+      ? 'Advanced Scaling: Train toward the top of prescribed set/rep ranges (HARD effort), push progressive overload, and execute full conditioning targets.'
+      : 'Intermediate Scaling: Follow standard double progression (Reps First → Weight Second → Sets Third) at MOD–HARD effort with full every-4th-week deloads.';
 
   return { abilityLevel, fitnessTier, benchmarkScore, abilityScalingSummary };
 }
@@ -788,7 +788,7 @@ export function calculateProgramRecommendation(
         keyActionPoints: [
           abilityScalingSummary,
           'Builds push-up volume systematically via 5×(max reps - 2) and a 10-minute Push-up Density block.',
-          'Time-based running (RPE 3–4 easy, RPE 5–6 steady, RPE 7–8 intervals) builds aerobic capacity safely at your current pace.',
+          'Time-based running (EASY aerobic runs, MOD steady runs, HARD intervals) builds aerobic capacity safely at your current pace.',
         ],
         equipmentNotice:
           'Equipment: 1 adjustable dumbbell (up to 20 lbs), single-stack cable machine, bodyweight only.',

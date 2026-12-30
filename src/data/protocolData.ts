@@ -1,3 +1,5 @@
+import { sanitizeEffortText } from '../utils/effortScale';
+
 export interface ProtocolDay {
   day: string;
   focus: string;
@@ -673,8 +675,19 @@ export function parseExerciseString(exerciseStr: string): ParsedExercise {
       if (!isNaN(parsedRpe) && parsedRpe >= 1 && parsedRpe <= 10) {
         targetRpe = parsedRpe;
       }
+    } else if (/\bMAX\b/.test(overloadHint)) {
+      targetRpe = 10;
+    } else if (/\bHARD\b/.test(overloadHint)) {
+      targetRpe = 8.5;
+    } else if (/\bMOD\b/.test(overloadHint)) {
+      targetRpe = 7;
+    } else if (/\bEASY\b/.test(overloadHint)) {
+      targetRpe = 6;
     }
   }
+
+  const cleanHint = sanitizeEffortText(overloadHint);
+  const cleanNotes = sanitizeEffortText(notes);
 
   return {
     name,
@@ -686,8 +699,8 @@ export function parseExerciseString(exerciseStr: string): ParsedExercise {
     repRangeMax,
     targetRpe,
     restSeconds,
-    notes,
-    overloadHint
+    notes: cleanNotes,
+    overloadHint: cleanHint
   };
 }
 

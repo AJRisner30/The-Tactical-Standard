@@ -12,6 +12,7 @@ import {
   SupersetMovementItem,
   BlockMovementItem,
 } from '../types';
+import { EffortSelectorPill } from './EffortControls';
 
 interface CoachProgramBuilderModalProps {
   isOpen: boolean;
@@ -874,15 +875,12 @@ export const CoachProgramBuilderModal: React.FC<CoachProgramBuilderModalProps> =
                                 />
                               </div>
                               <div className="sm:col-span-1">
-                                <label className="text-[10px] font-mono text-zinc-400 block mb-1">RPE</label>
-                                <input
-                                  type="number"
-                                  step="0.5"
-                                  min="5"
-                                  max="10"
+                                <label className="text-[10px] font-mono text-zinc-400 block mb-1">EFFORT</label>
+                                <EffortSelectorPill
                                   value={block.targetRpe ?? 8}
-                                  onChange={(e) => handleUpdateBlock(bIdx, { targetRpe: parseFloat(e.target.value) || 8 })}
-                                  className="w-full bg-[#141a21] border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-white font-mono text-center"
+                                  targetRpe={8}
+                                  compact
+                                  onChange={(mappedRpe) => handleUpdateBlock(bIdx, { targetRpe: mappedRpe })}
                                 />
                               </div>
                             </div>
@@ -923,15 +921,12 @@ export const CoachProgramBuilderModal: React.FC<CoachProgramBuilderModalProps> =
                                   />
                                 </div>
                                 <div className="sm:col-span-2">
-                                  <label className="text-[10px] font-mono text-zinc-400 block mb-1">Target RPE</label>
-                                  <input
-                                    type="number"
-                                    step="0.5"
-                                    min="5"
-                                    max="10"
+                                  <label className="text-[10px] font-mono text-zinc-400 block mb-1">Target Effort</label>
+                                  <EffortSelectorPill
                                     value={block.targetRpe ?? 8}
-                                    onChange={(e) => handleUpdateBlock(bIdx, { targetRpe: parseFloat(e.target.value) || 8 })}
-                                    className="w-full bg-[#141a21] border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-white font-mono text-center"
+                                    targetRpe={8}
+                                    compact
+                                    onChange={(mappedRpe) => handleUpdateBlock(bIdx, { targetRpe: mappedRpe })}
                                   />
                                 </div>
                               </div>
@@ -1076,15 +1071,12 @@ export const CoachProgramBuilderModal: React.FC<CoachProgramBuilderModalProps> =
                                   </select>
                                 </div>
                                 <div className="sm:col-span-2">
-                                  <label className="text-[10px] font-mono text-zinc-400 block mb-1">Target RPE</label>
-                                  <input
-                                    type="number"
-                                    step="0.5"
-                                    min="5"
-                                    max="10"
+                                  <label className="text-[10px] font-mono text-zinc-400 block mb-1">Target Effort</label>
+                                  <EffortSelectorPill
                                     value={block.targetRpe ?? 8.5}
-                                    onChange={(e) => handleUpdateBlock(bIdx, { targetRpe: parseFloat(e.target.value) || 8.5 })}
-                                    className="w-full bg-[#141a21] border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-white font-mono text-center"
+                                    targetRpe={8.5}
+                                    compact
+                                    onChange={(mappedRpe) => handleUpdateBlock(bIdx, { targetRpe: mappedRpe })}
                                   />
                                 </div>
                               </div>
@@ -1178,15 +1170,12 @@ export const CoachProgramBuilderModal: React.FC<CoachProgramBuilderModalProps> =
                                   />
                                 </div>
                                 <div className="sm:col-span-3">
-                                  <label className="text-[10px] font-mono text-zinc-400 block mb-1">Target RPE</label>
-                                  <input
-                                    type="number"
-                                    step="0.5"
-                                    min="5"
-                                    max="10"
+                                  <label className="text-[10px] font-mono text-zinc-400 block mb-1">Target Effort</label>
+                                  <EffortSelectorPill
                                     value={block.targetRpe ?? 8.5}
-                                    onChange={(e) => handleUpdateBlock(bIdx, { targetRpe: parseFloat(e.target.value) || 8.5 })}
-                                    className="w-full bg-[#141a21] border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-white font-mono text-center"
+                                    targetRpe={8.5}
+                                    compact
+                                    onChange={(mappedRpe) => handleUpdateBlock(bIdx, { targetRpe: mappedRpe })}
                                   />
                                 </div>
                               </div>

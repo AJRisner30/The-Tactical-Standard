@@ -21,6 +21,7 @@ import { WorkoutProgram, AthleteProfile } from '../types';
 import { useMasterProfile } from '../context/MasterProfileContext';
 import { useTrackConfig } from '../hooks/useTrackConfig';
 import { useFirebase } from '../context/FirebaseContext';
+import { sanitizeEffortText } from '../utils/effortScale';
 import {
   getLevelCue,
   programFamilyDayToWorkoutProgram,
@@ -504,7 +505,7 @@ export const ProgramFamiliesSection: React.FC<ProgramFamiliesSectionProps> = ({
                               </span>
                             </div>
                             {ex.notes && (
-                              <p className="text-[11px] text-slate-400 mt-0.5 pl-4">{ex.notes}</p>
+                              <p className="text-[11px] text-slate-400 mt-0.5 pl-4">{sanitizeEffortText(ex.notes)}</p>
                             )}
                           </div>
 

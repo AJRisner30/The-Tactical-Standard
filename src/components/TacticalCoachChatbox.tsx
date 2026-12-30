@@ -145,7 +145,7 @@ function buildQuickPrompts(context?: TacticalCoachChatContext): string[] {
   if (context?.recentWorkouts && context.recentWorkouts.length > 0) {
     prompts.push('Review my recent workouts & readiness — what should I adjust this week?');
   } else {
-    prompts.push('How should I set my starting weights and RPE for my active program?');
+    prompts.push('How should I set my starting weights and effort targets for my active program?');
   }
 
   if (context?.latestPtTest?.weakestEvent) {

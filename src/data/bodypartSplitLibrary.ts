@@ -1,4 +1,5 @@
 import { ExerciseTemplate, MuscleGroup, WorkoutProgram } from '../types';
+import { sanitizeEffortText } from '../utils/effortScale';
 
 export type BodypartSectionId = 'Chest' | 'Back' | 'Shoulders' | 'Legs' | 'Arms' | 'Core';
 
@@ -543,8 +544,8 @@ export const MASTER_BODYPART_SPLIT_LIBRARY: BodypartSplitWorkout[] = [
       '5 min Assault Bike + Kettlebell Arm Bars (2×30 sec/side) + Band External Rotations (2×12/side)',
     conditioningCategory: 'Tempo Run',
     conditioningPrescription:
-      '10 min warm-up jog + 3 × 5 min @ Tempo/Lactate Threshold pace (RPE 7.5–8) w/ 90 sec walk/jog recovery + 5 min cooldown.',
-    conditioningExerciseName: 'Conditioning: Tempo Run Intervals (3 × 5 min @ RPE 7.5–8)',
+      '10 min warm-up jog + 3 × 5 min @ Tempo/Lactate Threshold pace (MOD–HARD effort) w/ 90 sec walk/jog recovery + 5 min cooldown.',
+    conditioningExerciseName: 'Conditioning: Tempo Run Intervals (3 × 5 min @ MOD–HARD)',
     conditioningTargetReps: '10m warm-up + 3×5m Tempo (90s rec) + 5m cooldown',
     estimatedMinutes: 55,
     exercises: [
@@ -676,7 +677,7 @@ export const MASTER_BODYPART_SPLIT_LIBRARY: BodypartSplitWorkout[] = [
       '5 min Row + Bottoms-Up Kettlebell Carry (2×30 sec/side) + Scapular Wall Slides (2×10)',
     conditioningCategory: 'VO2 Max Repeats',
     conditioningPrescription:
-      '6 × 400m @ 5K race pace (RPE 8.5–9) w/ 90 sec standing/walking rest.',
+      '6 × 400m @ 5K race pace (HARD effort) w/ 90 sec standing/walking rest.',
     conditioningExerciseName: 'Conditioning: 400m Track Repeats (VO2 Max)',
     conditioningTargetReps: '6 × 400m @ 5K race pace (90s rest)',
     estimatedMinutes: 50,
@@ -1489,7 +1490,7 @@ export function buildWorkoutProgramFromBodypartSplit(
   const templates: ExerciseTemplate[] = workout.exercises.map((ex, idx) => {
     const notesParts: string[] = [];
     if (ex.executionNote) notesParts.push(ex.executionNote);
-    notesParts.push(`Intensity: ${ex.intensityLabel}`);
+    notesParts.push(`Effort: ${sanitizeEffortText(ex.intensityLabel)}`);
     notesParts.push(`Rest: ${ex.restLabel}`);
 
     if (ex.format === 'superset' && ex.supersetMovements && ex.supersetMovements.length > 0) {
@@ -1508,7 +1509,7 @@ export function buildWorkoutProgramFromBodypartSplit(
           name: sub.executionNote ? `${sub.name} (${sub.executionNote})` : sub.name,
           muscleGroup: sub.muscleGroup,
           targetReps: sub.reps,
-          notes: `Intensity: ${sub.intensityLabel} · Rest: ${sub.restLabel}`,
+          notes: `Effort: ${sanitizeEffortText(sub.intensityLabel)} · Rest: ${sub.restLabel}`,
         })),
       };
     }
@@ -1538,7 +1539,7 @@ export function buildWorkoutProgramFromBodypartSplit(
       targetReps: workout.conditioningTargetReps,
       targetRpe: 7.5,
       restPeriodSeconds: 0,
-      notes: `${workout.conditioningCategory}: ${workout.conditioningPrescription}`,
+      notes: sanitizeEffortText(`${workout.conditioningCategory}: ${workout.conditioningPrescription}`),
     });
   }
 
@@ -1557,7 +1558,9 @@ export function buildWorkoutProgramFromBodypartSplit(
       ? workout.estimatedMinutes
       : Math.max(30, workout.estimatedMinutes - 20),
     recommendedWarmupId: 'warmup-dime-mandatory',
-    description: `Warm-Up: ${workout.warmUp} | Conditioning (${workout.conditioningCategory}): ${workout.conditioningPrescription}`,
+    description: sanitizeEffortText(
+      `Warm-Up: ${workout.warmUp} | Conditioning (${workout.conditioningCategory}): ${workout.conditioningPrescription}`
+    ),
     programKind: 'single_workout',
     exercises: templates,
   };
