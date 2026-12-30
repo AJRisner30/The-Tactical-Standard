@@ -432,9 +432,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     </h2>
                   </div>
                 </div>
-                <p className="text-sm sm:text-base text-zinc-300 leading-relaxed">
-                  The Tactical Standard was built by Coach AJ Risner (ISSA Certified Fitness &amp; Tactical Conditioning Specialist) to put real, repeatable strength and conditioning in your pocket. Every program balances heavy strength, speed, aerobic base, and ruck durability—and Coach AJ logs his own sessions directly into the live training feed.
-                </p>
+                <div className="space-y-3 text-sm sm:text-base text-zinc-300 leading-relaxed">
+                  <p>
+                    The Tactical Standard was built by <strong className="text-white">Coach AJ Risner</strong>—an <strong className="text-white">Active Duty U.S. Army Soldier</strong>, <strong className="text-white">Former Police Officer</strong>, and <strong className="text-white">Former Commercial Truck Driver</strong> who understands firsthand what shift work, long hours on the road, heavy kit, and high-tempo duty demands do to the body. Backed by an <strong className="text-white">Associate of Science in Exercise Science</strong>, years of <strong className="text-white">ultramarathon running</strong>, and <strong className="text-white">ISSA Elite Trainer</strong> credentials, he builds practical, repeatable strength and endurance training that holds up under real-world stress.
+                  </p>
+                  <p className="text-zinc-400 text-sm">
+                    His coaching centers on <strong className="text-zinc-200">prehab, injury prevention, and tactical athlete longevity</strong>—pairing genetics-informed programming, bodybuilding durability, and smart running progression so warfighters, officers, and everyday athletes stay strong, fast, and resilient for the long haul.
+                  </p>
+                </div>
                 <div className="flex flex-wrap items-center gap-4 pt-1">
                   <IssaCertifiedBadge />
                   <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
@@ -460,21 +465,29 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
 
               <div className="lg:col-span-4 rounded-xl bg-[#090b0d] border border-zinc-800 p-5 space-y-3">
-                <div className="text-xs font-mono uppercase tracking-wider text-zinc-400">
-                  Core Training Principles
+                <div className="text-xs font-mono uppercase tracking-wider text-amber-400 font-bold">
+                  Credentials &amp; Background
                 </div>
-                <ul className="space-y-2.5 text-xs text-zinc-300">
+                <ul className="space-y-2 text-xs text-zinc-300">
                   <li className="flex items-start gap-2">
                     <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                    <span>Structured double-progression overload (reps first, then weight, then sets)</span>
+                    <span>Active Duty U.S. Army Soldier · Former Police Officer · Former Commercial Truck Driver</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                    <span>Official all-branch PT &amp; loaded ruck performance standards</span>
+                    <span>Associate of Science in Exercise Science</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                    <span>Offline-ready logging with full JSON data export anytime</span>
+                    <span>ISSA Elite Trainer · CPT · Running Coach · Bodybuilding Specialist · Genetics-Based Programmer</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                    <span>Years of ultramarathon running experience</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                    <span>Coaching Focus: Prehab, injury prevention &amp; tactical athlete longevity</span>
                   </li>
                 </ul>
               </div>

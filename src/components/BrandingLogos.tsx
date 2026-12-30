@@ -149,7 +149,7 @@ export const IssaCertifiedBadge: React.FC<{ compact?: boolean }> = ({ compact = 
           }}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-in fade-in duration-200"
         >
-          <div className="relative w-full max-w-md bg-[#0e1217] border border-amber-500/40 rounded-2xl p-6 shadow-2xl">
+          <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[#0e1217] border border-amber-500/40 rounded-2xl p-6 shadow-2xl">
             <button
               type="button"
               onClick={() => setShowModal(false)}
@@ -168,33 +168,34 @@ export const IssaCertifiedBadge: React.FC<{ compact?: boolean }> = ({ compact = 
               </div>
 
               <h3 className="text-xl font-bold text-white tracking-wide">
-                International Sports Sciences Association
+                Coach AJ Risner · ISSA Elite Trainer
               </h3>
               <p className="text-xs text-amber-400 font-semibold tracking-wider uppercase mt-0.5">
-                Military Tactical Conditioning &amp; Strength Specialist
+                Active Duty U.S. Army Soldier · A.S. Exercise Science
               </p>
             </div>
 
             <div className="mt-5 space-y-3 text-sm">
-              <div className="p-3 bg-[#090b0d] rounded-xl border border-zinc-800 flex justify-between items-center">
-                <span className="text-zinc-400">Head Coach:</span>
-                <span className="text-white font-bold tracking-wide">Coach AJ Risner, ISSA-CPT</span>
-              </div>
+              <p className="p-3.5 bg-[#090b0d] rounded-xl border border-zinc-800 text-xs text-zinc-300 leading-relaxed">
+                Active Duty U.S. Army soldier, former police officer, and former commercial truck driver with an <strong className="text-white">Associate of Science in Exercise Science</strong> and years of <strong className="text-white">ultramarathon running</strong>. Coaching focus centered on <strong className="text-white">prehab, injury prevention, and tactical athlete longevity</strong>.
+              </p>
 
-              <div className="p-3 bg-[#090b0d] rounded-xl border border-zinc-800 flex justify-between items-center">
-                <span className="text-zinc-400">Platform:</span>
-                <span className="text-amber-400 font-bold">The Tactical Standard</span>
+              <div className="p-3 bg-[#090b0d] rounded-xl border border-zinc-800 flex justify-between items-center gap-2">
+                <span className="text-zinc-400 shrink-0 text-xs">Service &amp; Background:</span>
+                <span className="text-zinc-200 font-medium text-xs text-right">
+                  Active Duty U.S. Army · Former Police Officer · Former Commercial Truck Driver
+                </span>
               </div>
 
               <div className="p-3 bg-[#090b0d] rounded-xl border border-zinc-800 flex justify-between items-center gap-2">
-                <span className="text-zinc-400 shrink-0">Mission:</span>
+                <span className="text-zinc-400 shrink-0 text-xs">Education &amp; Endurance:</span>
                 <span className="text-zinc-200 font-medium text-xs text-right">
-                  Tactical Readiness for the Modern Warfighter.
+                  A.S. Exercise Science · Years of Ultramarathon Running
                 </span>
               </div>
 
               <div className="p-3 bg-[#090b0d] rounded-xl border border-zinc-800 flex justify-between items-center">
-                <span className="text-zinc-400 flex items-center gap-1.5">
+                <span className="text-zinc-400 flex items-center gap-1.5 text-xs">
                   <Mail className="w-3.5 h-3.5 text-amber-400" />
                   Contact Email:
                 </span>
@@ -207,7 +208,7 @@ export const IssaCertifiedBadge: React.FC<{ compact?: boolean }> = ({ compact = 
               </div>
 
               <div className="p-3 bg-[#090b0d] rounded-xl border border-zinc-800 flex justify-between items-center">
-                <span className="text-zinc-400 flex items-center gap-1.5">
+                <span className="text-zinc-400 flex items-center gap-1.5 text-xs">
                   <Instagram className="w-3.5 h-3.5 text-amber-400" />
                   Instagram:
                 </span>
@@ -222,26 +223,30 @@ export const IssaCertifiedBadge: React.FC<{ compact?: boolean }> = ({ compact = 
                 </a>
               </div>
 
-              <div className="pt-2">
+              <div className="pt-1">
                 <span className="text-xs text-zinc-400 font-semibold block mb-2">
-                  Verified Military Performance Competencies:
+                  ISSA Certifications &amp; Coaching Focus:
                 </span>
                 <div className="grid grid-cols-2 gap-2 text-[11px] text-zinc-300">
                   <div className="flex items-center gap-1.5 bg-[#090b0d] p-2 rounded-lg border border-zinc-800">
                     <ShieldCheck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>Combat Chassis Durability</span>
+                    <span>ISSA CPT &amp; Elite Trainer</span>
                   </div>
                   <div className="flex items-center gap-1.5 bg-[#090b0d] p-2 rounded-lg border border-zinc-800">
                     <ShieldCheck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>Armor &amp; Ruck Carriage</span>
+                    <span>Running Coach</span>
                   </div>
                   <div className="flex items-center gap-1.5 bg-[#090b0d] p-2 rounded-lg border border-zinc-800">
                     <ShieldCheck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>Combat Sprint Velocity</span>
+                    <span>Genetics-Based Programmer</span>
                   </div>
                   <div className="flex items-center gap-1.5 bg-[#090b0d] p-2 rounded-lg border border-zinc-800">
                     <ShieldCheck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>AFT / PFT / CFT Readiness</span>
+                    <span>Bodybuilding Specialist</span>
+                  </div>
+                  <div className="col-span-2 flex items-center gap-1.5 bg-[#090b0d] p-2 rounded-lg border border-emerald-500/30 text-emerald-200">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span>Prehab, Injury Prevention &amp; Tactical Athlete Longevity</span>
                   </div>
                 </div>
               </div>

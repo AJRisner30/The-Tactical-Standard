@@ -374,12 +374,12 @@ Sent via The Tactical Standard (Tactical Readiness for the Modern Warfighter)`;
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-athletic font-black uppercase tracking-wider text-amber-400">
-                    ISSA Certified Trainer
+                    ISSA Elite Trainer
                   </span>
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 </div>
                 <p className="text-[11px] text-zinc-300 leading-snug mt-0.5">
-                  Coach AJ Risner, ISSA-CPT — International Sports Sciences Association
+                  Coach AJ Risner · Active Duty U.S. Army Soldier · A.S. Exercise Science
                 </p>
                 <div className="mt-2">
                   <IssaCertifiedBadge compact />
@@ -387,13 +387,19 @@ Sent via The Tactical Standard (Tactical Readiness for the Modern Warfighter)`;
               </div>
             </div>
 
-            <div className="space-y-2.5 text-xs text-zinc-300">
+            {/* Coach Bio */}
+            <p className="text-xs text-zinc-300 leading-relaxed mb-4">
+              Active Duty U.S. Army soldier, former police officer, and former commercial truck driver with an <strong className="text-white">Associate of Science in Exercise Science</strong> and years of <strong className="text-white">ultramarathon running</strong>. Coach AJ combines real-world operational experience with evidence-based training—focusing on <strong className="text-white">prehab, injury prevention, and tactical athlete longevity</strong> so you stay durable across every season of service and life.
+            </p>
+
+            <div className="space-y-2 text-xs text-zinc-300">
               {[
-                'Military tactical physical conditioning & combat readiness',
-                'ISSA Certified Fitness & Tactical Conditioning Specialist',
-                'Body armor, combat kit & heavy ruck structural load adaptation',
-                'Sprint velocity, anaerobic power, and sustained combat work capacity',
-                'AFT / PFT / CFT Military Physical Readiness preparation & benchmarks',
+                'Active Duty U.S. Army Soldier · Former Police Officer · Former Commercial Truck Driver',
+                'Associate of Science in Exercise Science',
+                'ISSA Elite Trainer · Certified Personal Trainer (CPT)',
+                'ISSA Running Coach · Years of Ultramarathon Running Experience',
+                'ISSA Genetics-Based Programmer & Bodybuilding Specialist',
+                'Coaching Focus: Prehab, Injury Prevention & Tactical Athlete Longevity',
               ].map((point, idx) => (
                 <div key={idx} className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
