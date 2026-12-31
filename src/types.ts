@@ -99,6 +99,7 @@ export interface WorkoutProgram {
   createdByEmail?: string;
   createdAt?: string;
   updatedAt?: string;
+  adaptationTag?: WorkoutAdaptationTag;
 }
 
 export interface SupersetLiveEntry {
@@ -249,6 +250,54 @@ export interface WorkoutSessionLog {
       supersetEntries?: SupersetLiveEntry[];
     }[];
   }[];
+  kudosBy?: string[];
+  adaptationTag?: WorkoutAdaptationTag;
+  shareToSquad?: boolean;
+}
+
+export type TacticalRankTier =
+  | 'Recruit'
+  | 'Operator'
+  | 'Veteran'
+  | 'Standard Bearer';
+
+export type WorkoutAdaptationTag =
+  | 'FLEX BLOCK ADAPTED'
+  | 'PAIN TOGGLE'
+  | 'FIELD TOGGLE';
+
+export interface AthleteMilestone {
+  id: string;
+  type: 'estimated_1rm' | 'threshold_pace';
+  title: string;
+  metricLabel: string;
+  liftName?: string;
+  value: number;
+  achievedAt: string;
+}
+
+export interface MonthlyChallengeConfig {
+  id: string;
+  monthKey: string;
+  title: string;
+  description: string;
+  metricType: 'sessions' | 'dime_warmups';
+  targetCount: number;
+  badgeLabel: string;
+  secondaryTitle?: string;
+  secondaryTargetCount?: number;
+  updatedAt?: string;
+}
+
+export interface CalloutNudgeNotification {
+  id: string;
+  recipientUserId: string;
+  senderUserId: string;
+  senderName: string;
+  message: string;
+  type: 'callout_nudge';
+  read: boolean;
+  createdAt: string;
 }
 
 export type ProgramKey =
@@ -478,6 +527,11 @@ export interface AthleteProfile {
     tier: 'pro' | 'standard';
     status: 'trialing' | 'active_subscriber' | 'expired' | 'unpaid';
   };
+  totalSessions?: number;
+  currentRank?: TacticalRankTier;
+  milestones?: AthleteMilestone[];
+  monthlyDimeWarmups?: Record<string, number>;
+  lastWorkoutDate?: string;
 }
 
 /**

@@ -12,8 +12,33 @@ import {
   saveActiveProgramKey,
   getStoredActiveProgramKey
 } from './utils/storage';
-import { WorkoutProgram, WorkoutSessionLog, ProgramKey, QuestionnaireAnswers, SubscriptionRecord } from './types';
+import {
+  WorkoutProgram,
+  WorkoutSessionLog,
+  ProgramKey,
+  QuestionnaireAnswers,
+  SubscriptionRecord,
+  MonthlyChallengeConfig,
+  CalloutNudgeNotification,
+} from './types';
 import { rpeToEffortTier } from './utils/effortScale';
+import { EngagementTopBanners } from './components/EngagementWidgets';
+import {
+  DIME_WARMUP_COMPLETED_EVENT,
+  MILESTONE_BANNER_EVENT,
+  MilestoneBannerPayload,
+  dismissCalloutNudge,
+  evaluateNew1RMMilestone,
+  evaluateNewThresholdPaceMilestone,
+  formatAdaptationTagForCard,
+  getCurrentMonthKey,
+  getDefaultMonthlyChallenge,
+  getTacticalRankForSessions,
+  resolveTotalSessions,
+  resolveWorkoutAdaptationTag,
+  subscribeToMonthlyChallenge,
+  subscribeToUserCalloutNudges,
+} from './utils/engagementService';
 import { Navbar, TabType } from './components/Navbar';
 import { WorkoutsTab } from './components/WorkoutsTab';
 import { OfficerPortalTab } from './components/OfficerPortalTab';
@@ -72,6 +97,7 @@ import {
   subscribeToOfficerProgram,
   subscribeToUserCustomPrograms,
   subscribeToCoachWorkoutLogs,
+  subscribeToSquadWorkoutLogs,
   subscribeToCoachPublishedPrograms,
   cleanUpLegacyMockCoachLogs,
   saveWorkoutLogToFirestore,
@@ -110,6 +136,12 @@ export default function App() {
   const [programs, setPrograms] = useState<WorkoutProgram[]>(() => getStoredPrograms());
   const [logs, setLogs] = useState<WorkoutSessionLog[]>(() => getStoredWorkoutLogs());
   const [coachLogs, setCoachLogs] = useState<WorkoutSessionLog[]>([]);
+  const [squadLogs, setSquadLogs] = useState<WorkoutSessionLog[]>([]);
+  const [monthlyChallenge, setMonthlyChallenge] = useState<MonthlyChallengeConfig>(() =>
+    getDefaultMonthlyChallenge()
+  );
+  const [milestoneBanner, setMilestoneBanner] = useState<MilestoneBannerPayload | null>(null);
+  const [calloutNudges, setCalloutNudges] = useState<CalloutNudgeNotification[]>([]);
   const [currentAthlete, setCurrentAthlete] = useState<AthleteProfile>(() => getCurrentAthlete());
   const [isAthleteModalOpen, setIsAthleteModalOpen] = useState<boolean>(false);
   const [isQuestionnaireOpen, setIsQuestionnaireOpen] = useState<boolean>(false);
@@ -485,7 +517,18 @@ export default function App() {
       setCoachPublishedPrograms(incoming);
     });
 
-    // 6. Clean up any legacy fictitious mock coach logs from Firestore
+    // 6. Subscribe to Squad Feed shared workouts, Monthly Challenge, and Callout Nudge notifications
+    const unsubscribeSquadLogs = subscribeToSquadWorkoutLogs((incomingSquad) => {
+      setSquadLogs(incomingSquad);
+    });
+    const unsubscribeMonthlyChallenge = subscribeToMonthlyChallenge((challenge) => {
+      setMonthlyChallenge(challenge);
+    }, isMasterExempt);
+    const unsubscribeNudges = subscribeToUserCalloutNudges(user.uid, (incomingNudges) => {
+      setCalloutNudges(incomingNudges);
+    });
+
+    // 7. Clean up any legacy fictitious mock coach logs from Firestore
     cleanUpLegacyMockCoachLogs().catch((err) => {
       console.warn('[Firebase] Legacy coach logs cleanup note:', err);
     });
@@ -497,8 +540,97 @@ export default function App() {
       unsubscribeOfficerProg();
       unsubscribeCustomProgs();
       unsubscribeCoachProgs();
+      unsubscribeSquadLogs();
+      unsubscribeMonthlyChallenge();
+      unsubscribeNudges();
     };
   }, [user, isMasterExempt]);
+
+  // Listen for PR / Threshold milestone banners and DIME warm-up completions across modals/tabs
+  useEffect(() => {
+    const handleMilestoneEvent = (e: Event) => {
+      const detail = (e as CustomEvent<MilestoneBannerPayload>).detail;
+      if (detail) setMilestoneBanner(detail);
+    };
+
+    const handleDimeCompleted = (e: Event) => {
+      const detail = (e as CustomEvent<{ monthKey: string; count: number }>).detail;
+      const monthKey = detail?.monthKey || getCurrentMonthKey();
+      const localCount = detail?.count || 1;
+      setCurrentAthlete((prev) => {
+        const existingMap = prev.monthlyDimeWarmups || {};
+        const nextCount = Math.max(Number(existingMap[monthKey]) || 0, localCount);
+        const updatedAthlete: AthleteProfile = {
+          ...prev,
+          monthlyDimeWarmups: {
+            ...existingMap,
+            [monthKey]: nextCount,
+          },
+        };
+        updateAthleteProfile(updatedAthlete.id, updatedAthlete);
+        if (user) {
+          saveAthleteToFirestore(updatedAthlete, user.uid).catch((err) => {
+            console.warn('[Firebase] DIME warm-up count sync note:', err);
+          });
+        }
+        return updatedAthlete;
+      });
+    };
+
+    window.addEventListener(MILESTONE_BANNER_EVENT, handleMilestoneEvent);
+    window.addEventListener(DIME_WARMUP_COMPLETED_EVENT, handleDimeCompleted);
+    return () => {
+      window.removeEventListener(MILESTONE_BANNER_EVENT, handleMilestoneEvent);
+      window.removeEventListener(DIME_WARMUP_COMPLETED_EVENT, handleDimeCompleted);
+    };
+  }, [user]);
+
+  const handleRecord1RMMilestone = (liftName: string, estimated1RMLbs: number): boolean => {
+    const result = evaluateNew1RMMilestone(currentAthlete.milestones || [], liftName, estimated1RMLbs);
+    if (!result) return false;
+    const updatedAthlete: AthleteProfile = {
+      ...currentAthlete,
+      milestones: result.updatedMilestones,
+    };
+    setCurrentAthlete(updatedAthlete);
+    updateAthleteProfile(updatedAthlete.id, updatedAthlete);
+    setMilestoneBanner(result.banner);
+    if (user) {
+      saveAthleteToFirestore(updatedAthlete, user.uid).catch((err) => {
+        console.warn('[Firebase] 1RM milestone sync note:', err);
+      });
+    }
+    return true;
+  };
+
+  const handleRecordThresholdPace = (paceSecPerMile: number, formattedPace: string): boolean => {
+    const result = evaluateNewThresholdPaceMilestone(
+      currentAthlete.milestones || [],
+      paceSecPerMile,
+      formattedPace
+    );
+    if (!result) return false;
+    const updatedAthlete: AthleteProfile = {
+      ...currentAthlete,
+      milestones: result.updatedMilestones,
+    };
+    setCurrentAthlete(updatedAthlete);
+    updateAthleteProfile(updatedAthlete.id, updatedAthlete);
+    setMilestoneBanner(result.banner);
+    if (user) {
+      saveAthleteToFirestore(updatedAthlete, user.uid).catch((err) => {
+        console.warn('[Firebase] Threshold pace milestone sync note:', err);
+      });
+    }
+    return true;
+  };
+
+  const handleDismissCalloutNudge = (notificationId: string) => {
+    setCalloutNudges((prev) => prev.filter((n) => n.id !== notificationId));
+    if (user?.uid) {
+      dismissCalloutNudge(user.uid, notificationId).catch(() => {});
+    }
+  };
 
   // Mandatory Once-Daily Readiness Questionnaire at First Login of the Day for Everyone
   useEffect(() => {
@@ -595,6 +727,7 @@ export default function App() {
       isCoach
     );
 
+    const adaptationTag = resolveWorkoutAdaptationTag(newLog);
     const stampedLog: WorkoutSessionLog = {
       ...newLog,
       userId: user?.uid || newLog.userId,
@@ -602,19 +735,56 @@ export default function App() {
       isCoachLog: isCoachUser,
       userEmail: isCoachUser ? 'risneraryan@gmail.com' : (user?.email || undefined),
       athleteName: isCoachUser ? 'Coach AJ Risner' : (currentAthlete?.name || 'Tactical Warfighter'),
+      shareToSquad: newLog.shareToSquad !== false,
+      kudosBy: Array.isArray(newLog.kudosBy) ? newLog.kudosBy : [],
+      adaptationTag,
     };
 
     const updatedLocalLogs = saveWorkoutLog(stampedLog);
     setLogs(updatedLocalLogs);
+    setSquadLogs((prev) => [stampedLog, ...prev.filter((l) => l.id !== stampedLog.id)]);
     if (isCoachUser) {
       setCoachLogs((prev) => [stampedLog, ...prev.filter((l) => l.id !== stampedLog.id)]);
     }
+
+    // Increment persistent totalSessions and recompute Operator Rank tier
+    const personalLogsCount = updatedLocalLogs.filter((l) => {
+      if (user?.uid && l.userId === user.uid) return true;
+      if (l.athleteId && l.athleteId === currentAthlete.id) return true;
+      return !l.userId && !l.athleteId;
+    }).length;
+    const prevTotal = resolveTotalSessions(currentAthlete, logs);
+    const nextTotalSessions = Math.max(prevTotal + 1, personalLogsCount);
+    const nextRank = getTacticalRankForSessions(nextTotalSessions);
+    const updatedAthleteProfile: AthleteProfile = {
+      ...currentAthlete,
+      totalSessions: nextTotalSessions,
+      currentRank: nextRank,
+      lastWorkoutDate: stampedLog.date,
+    };
+    setCurrentAthlete(updatedAthleteProfile);
+    updateAthleteProfile(updatedAthleteProfile.id, updatedAthleteProfile);
+    if (user) {
+      saveAthleteToFirestore(updatedAthleteProfile, user.uid).catch((err) => {
+        console.warn('[Firebase] Rank & session count sync note:', err);
+      });
+    }
+
     setActiveLiveProgram(null);
     setActiveTab('logs');
 
     if (openShareAfterSave) {
+      const updatedReadiness = calculateReadinessScore(updatedAthleteProfile, updatedLocalLogs);
       setShareModalInitialMode(openShareAfterSave === 'selfie' ? 'selfie' : 'card');
-      setShareableWorkout(workoutLogToShareable(stampedLog, stampedLog.athleteName));
+      setShareableWorkout(
+        workoutLogToShareable(stampedLog, stampedLog.athleteName, {
+          readinessScore: updatedReadiness.overallScore,
+          currentRank: nextRank,
+          totalSessions: nextTotalSessions,
+          sessionStreak: updatedReadiness.workoutStreak,
+          adaptationLabel: formatAdaptationTagForCard(adaptationTag),
+        })
+      );
     }
 
     // Automatically mark this program workout day as Done when completed (skip if ended early)
@@ -1004,6 +1174,14 @@ export default function App() {
 
       {/* Main Content Area (With bottom padding for Android bottom navigation bar on mobile) */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3.5 sm:py-5 pb-24 md:pb-6">
+        {/* PR / Threshold Celebration Banner & Squad Callout Nudge Banners */}
+        <EngagementTopBanners
+          milestoneBanner={milestoneBanner}
+          onDismissMilestone={() => setMilestoneBanner(null)}
+          nudges={calloutNudges}
+          onDismissNudge={handleDismissCalloutNudge}
+        />
+
         {/* 14-Day Risk-Free Trial Status & Upgrade Warning Banner */}
         <TrialBanner 
           onOpenCheckout={() => setIsPricingModalOpen(true)}
@@ -1253,6 +1431,7 @@ export default function App() {
                 onNavigateToFitnessTest={() => setActiveTab('calculator')}
                 onNavigateToOfficerPortal={() => setActiveTab('officer_portal')}
                 onOpenDailyReadiness={() => setIsDailyReadinessOpen(true)}
+                monthlyChallenge={monthlyChallenge}
               />
             )}
 
@@ -1277,6 +1456,8 @@ export default function App() {
               <RepLoadCalculatorTab
                 logs={logs}
                 onActivateProgram={handleActivateRecommendedProgram}
+                onRecord1RMMilestone={handleRecord1RMMilestone}
+                onRecordThresholdPace={handleRecordThresholdPace}
               />
             )}
 
@@ -1284,7 +1465,10 @@ export default function App() {
               <WorkoutLogsTab
                 logs={logs}
                 coachLogs={coachLogs}
+                squadLogs={squadLogs}
                 currentAthlete={currentAthlete}
+                readinessScore={readiness.overallScore}
+                sessionStreak={readiness.workoutStreak}
                 onUpdateLogs={setLogs}
                 onOpenLiveWorkout={() => {
                   const hasAssignedProgram =

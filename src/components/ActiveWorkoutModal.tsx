@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, Check, Plus, Trash2, Clock, Dumbbell, Flame, Award, 
   ChevronRight, ChevronLeft, MessageSquare, AlertCircle, RefreshCw,
@@ -54,6 +54,7 @@ import {
   SwappedExerciseSuggestion,
 } from './ExerciseSwapModal';
 import { GuidedWarmupCard, GuidedWarmupModal } from './GuidedWarmupModal';
+import { incrementLocalMonthlyDimeCount } from '../utils/engagementService';
 import { inferWorkoutModality } from '../utils/warmupModality';
 import { inferMovementPattern } from '../types/programFamilies';
 import {
@@ -568,7 +569,16 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
   const [showRpeGuide, setShowRpeGuide] = useState<boolean>(false);
   const [showCompoundWarmup, setShowCompoundWarmup] = useState<boolean>(false);
 
+  const dimeCountedRef = useRef<boolean>(false);
+  const recordDimeWarmupOnce = () => {
+    if (!dimeCountedRef.current) {
+      dimeCountedRef.current = true;
+      incrementLocalMonthlyDimeCount();
+    }
+  };
+
   const handleCompleteDimeWarmup = () => {
+    recordDimeWarmupOnce();
     setDimeWarmupStatus('completed');
     setGuidedWarmupCompleted(true);
     setActiveStage('exercises');
@@ -1435,6 +1445,9 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
       rating: sessionRating,
       notes: workoutNotes,
       exercises: serializeExercisesForLog(),
+      ...(program.adaptationTag ? { adaptationTag: program.adaptationTag } : {}),
+      kudosBy: [],
+      shareToSquad: true,
     };
 
     saveWorkoutLog(sessionLog);
@@ -1482,6 +1495,9 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
       rating: sessionRating,
       notes: workoutNotes ? `${workoutNotes} (Session ended early)` : 'Session ended early by athlete.',
       exercises: serializeExercisesForLog(),
+      ...(program.adaptationTag ? { adaptationTag: program.adaptationTag } : {}),
+      kudosBy: [],
+      shareToSquad: true,
     };
 
     saveWorkoutLog(sessionLog);
@@ -1771,6 +1787,7 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                   completed={guidedWarmupCompleted || dimeWarmupStatus === 'completed'}
                   skipped={dimeWarmupStatus === 'skipped'}
                   onComplete={() => {
+                    recordDimeWarmupOnce();
                     setGuidedWarmupCompleted(true);
                     setDimeWarmupStatus('completed');
                     haptics.success();
@@ -4189,6 +4206,7 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
         modality={workoutModality}
         firstExerciseName={exercises[0]?.exerciseName}
         onComplete={() => {
+          recordDimeWarmupOnce();
           setIsGuidedWarmupOpen(false);
           setGuidedWarmupCompleted(true);
           setDimeWarmupStatus('completed');

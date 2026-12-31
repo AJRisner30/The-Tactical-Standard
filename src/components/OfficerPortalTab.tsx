@@ -19,6 +19,8 @@ import {
 } from '../utils/firebaseSync';
 import { isCoachSession, resetAthleteTrial } from '../utils/athleteAuth';
 import { EffortBadge } from './EffortControls';
+import { CalloutNudgePopover, TacticalRankBadge } from './EngagementWidgets';
+import { getTacticalRankForSessions } from '../utils/engagementService';
 import { 
   subscribeToSquareConfig, 
   saveSquareConfig, 
@@ -725,6 +727,124 @@ export const OfficerPortalTab: React.FC<OfficerPortalTabProps> = ({
                 {adminOverviewMetrics.expiredOrUnpaid}
               </div>
             </div>
+          </div>
+
+          {/* SQUAD MEMBER ACCOUNTABILITY & 1-TAP CALLOUT NUDGES */}
+          <div className="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3 shadow-lg">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
+              <div>
+                <h3 className="text-sm sm:text-base font-athletic font-black uppercase tracking-wider text-white flex items-center gap-2">
+                  <Users className="w-4 h-4 text-amber-400" />
+                  <span>Squad Member Accountability &amp; 1-Tap Nudges</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Send a supportive 1-tap check-in to members who have missed scheduled sessions. Appears as a dismissible banner when they open the app.
+                </p>
+              </div>
+              <span className="text-[11px] font-mono text-amber-400 font-bold tabular-nums">
+                {allOfficers.filter((o) => o.id !== user?.uid).length} Squad Members
+              </span>
+            </div>
+
+            {allOfficers.filter((o) => o.id !== user?.uid).length === 0 ? (
+              <div className="rounded-xl bg-[#0e1217] border border-slate-800/80 p-4 text-xs text-slate-400 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <span>
+                  No additional squad members have joined yet. Once members sign in, their session cadence, rank, and 1-tap Nudge actions will populate here.
+                </span>
+                {user && (
+                  <CalloutNudgePopover
+                    recipientUserId={user.uid}
+                    recipientName={currentAthlete.name}
+                    senderUserId={user.uid}
+                    senderName="Coach AJ Risner"
+                    onNudgeSent={(_, msg) => {
+                      setFeedbackMsg({ type: 'success', text: `Preview nudge queued: "${msg}"` });
+                      setTimeout(() => setFeedbackMsg(null), 3500);
+                    }}
+                  />
+                )}
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-800 text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                      <th className="py-2 pr-3">Member</th>
+                      <th className="py-2 px-2">Rank</th>
+                      <th className="py-2 px-2">Sessions</th>
+                      <th className="py-2 px-2">Cadence Status</th>
+                      <th className="py-2 pl-2 text-right">Accountability</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70">
+                    {allOfficers
+                      .filter((o) => o.id !== user?.uid)
+                      .map((member) => {
+                        const sessionsCount = Number(member.totalSessions) || 0;
+                        const rank = member.currentRank || getTacticalRankForSessions(sessionsCount);
+                        const lastDateStr = member.lastWorkoutDate || member.lastRecoveryCheckIn?.date;
+                        let daysSinceLast: number | null = null;
+                        if (lastDateStr) {
+                          const parsed = new Date(lastDateStr).getTime();
+                          if (!isNaN(parsed)) {
+                            daysSinceLast = Math.max(0, Math.floor((Date.now() - parsed) / (1000 * 60 * 60 * 24)));
+                          }
+                        }
+                        const isMissedSession = daysSinceLast === null || daysSinceLast >= 3;
+
+                        return (
+                          <tr key={member.id} className="hover:bg-slate-900/50 transition-colors">
+                            <td className="py-2.5 pr-3">
+                              <div className="font-bold text-white truncate max-w-[160px]">{member.name}</div>
+                              <div className="text-[11px] text-slate-400 truncate max-w-[180px]">{member.email}</div>
+                            </td>
+                            <td className="py-2.5 px-2">
+                              <TacticalRankBadge rank={rank} size="xs" />
+                            </td>
+                            <td className="py-2.5 px-2 font-mono font-bold text-slate-200 tabular-nums">
+                              {sessionsCount}
+                            </td>
+                            <td className="py-2.5 px-2">
+                              {isMissedSession ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-mono font-bold">
+                                  <Clock className="w-3 h-3 shrink-0" />
+                                  <span>
+                                    {daysSinceLast === null
+                                      ? 'No sessions yet'
+                                      : `Missed (${daysSinceLast}d ago)`}
+                                  </span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-mono font-bold">
+                                  <CheckCircle2 className="w-3 h-3 shrink-0" />
+                                  <span>
+                                    {daysSinceLast === 0 ? 'Active today' : `${daysSinceLast}d ago`}
+                                  </span>
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2.5 pl-2 text-right">
+                              <CalloutNudgePopover
+                                recipientUserId={member.id}
+                                recipientName={member.name}
+                                senderUserId={user?.uid || currentAthlete.id}
+                                senderName={isCoachOrAdmin ? 'Coach AJ Risner' : currentAthlete.name}
+                                onNudgeSent={(_, msg) => {
+                                  setFeedbackMsg({
+                                    type: 'success',
+                                    text: `Sent supportive nudge to ${member.name}: "${msg}"`,
+                                  });
+                                  setTimeout(() => setFeedbackMsg(null), 4000);
+                                }}
+                              />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

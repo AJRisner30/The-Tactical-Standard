@@ -75,6 +75,7 @@ import { auth } from '../firebase';
 import { isCompoundMovement } from '../utils/compoundWarmup';
 import { CompoundWarmupInlinePanel } from './CompoundWarmupInlinePanel';
 import { GuidedWarmupCard, GuidedWarmupModal } from './GuidedWarmupModal';
+import { incrementLocalMonthlyDimeCount } from '../utils/engagementService';
 import { inferWorkoutModality } from '../utils/warmupModality';
 import { WorkoutShareModal } from './WorkoutShareModal';
 import { ShareableWorkout, plannedSessionToShareable } from '../utils/workoutSocialShare';
@@ -1182,6 +1183,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         recommendedWarmupId: displayedTrack.recommendedWarmupId,
         description: activeFlexAdaptation.rationale,
         exercises: exercisesToRun,
+        adaptationTag: 'FLEX BLOCK ADAPTED',
       });
       return;
     }
@@ -1192,7 +1194,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       programState,
       operationalCondition
     );
-    onStartWorkout(launchProgram);
+    const derivedAdaptationTag =
+      programState.constraint_mode === 'low_impact_rehab'
+        ? 'PAIN TOGGLE'
+        : programState.constraint_mode === 'minimal_gear' || operationalCondition === 'austere_field'
+        ? 'FIELD TOGGLE'
+        : undefined;
+    onStartWorkout({
+      ...launchProgram,
+      ...(derivedAdaptationTag ? { adaptationTag: derivedAdaptationTag } : {}),
+    });
   };
 
   const effectiveActiveTrackId = useMemo(() => {
@@ -1897,6 +1908,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       completed={sessionWarmupStatus === 'completed'}
                       skipped={sessionWarmupStatus === 'skipped'}
                       onComplete={() => {
+                        if (warmupStatusBySession[sessionKey] !== 'completed') {
+                          incrementLocalMonthlyDimeCount();
+                        }
                         setWarmupStatusBySession((prev) => ({ ...prev, [sessionKey]: 'completed' }));
                       }}
                       onSkip={() => {
@@ -2696,6 +2710,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         firstExerciseName={transformed.exercises[0]?.name}
         onComplete={() => {
           const sessionKey = `${displayedTrack.id}-w${currentWeekNumber}-d${currentDayInWeek}`;
+          if (warmupStatusBySession[sessionKey] !== 'completed') {
+            incrementLocalMonthlyDimeCount();
+          }
           setWarmupStatusBySession((prev) => ({ ...prev, [sessionKey]: 'completed' }));
           setIsGuidedWarmupOpen(false);
           handleLaunchSession(transformed, Boolean(activeFlexAdaptation));

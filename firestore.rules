@@ -80,6 +80,11 @@ service cloud.firestore {
         (!('subscription' in data) || data.subscription == null || data.subscription is map) &&
         (!('trialActivation' in data) || data.trialActivation == null || data.trialActivation is map) &&
         (!('trialState' in data) || data.trialState == null || data.trialState is map) &&
+        (!('totalSessions' in data) || data.totalSessions == null || (data.totalSessions is number && data.totalSessions >= 0 && data.totalSessions <= 100000)) &&
+        (!('currentRank' in data) || data.currentRank == null || data.currentRank in ['Recruit', 'Operator', 'Veteran', 'Standard Bearer']) &&
+        (!('milestones' in data) || data.milestones == null || (data.milestones is list && data.milestones.size() <= 30)) &&
+        (!('monthlyDimeWarmups' in data) || data.monthlyDimeWarmups == null || data.monthlyDimeWarmups is map) &&
+        (!('lastWorkoutDate' in data) || data.lastWorkoutDate == null || (data.lastWorkoutDate is string && data.lastWorkoutDate.size() <= 30)) &&
         (!('createdAt' in data) || data.createdAt == null || (data.createdAt is string && data.createdAt.size() <= 100)) &&
         (!('updatedAt' in data) || data.updatedAt == null || (data.updatedAt is string && data.updatedAt.size() <= 100));
     }
@@ -118,6 +123,9 @@ service cloud.firestore {
         (!('rating' in data) || data.rating == null || (data.rating is number && data.rating >= 0 && data.rating <= 10)) &&
         (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 5000)) &&
         (!('exercises' in data) || data.exercises == null || (data.exercises is list && data.exercises.size() <= 100)) &&
+        (!('kudosBy' in data) || data.kudosBy == null || (data.kudosBy is list && data.kudosBy.size() <= 500)) &&
+        (!('adaptationTag' in data) || data.adaptationTag == null || data.adaptationTag in ['FLEX BLOCK ADAPTED', 'PAIN TOGGLE', 'FIELD TOGGLE']) &&
+        (!('shareToSquad' in data) || data.shareToSquad == null || data.shareToSquad is bool) &&
         (!('createdAt' in data) || data.createdAt == null || (data.createdAt is string && data.createdAt.size() <= 100)) &&
         (!('updatedAt' in data) || data.updatedAt == null || (data.updatedAt is string && data.updatedAt.size() <= 100));
     }
@@ -128,14 +136,40 @@ service cloud.firestore {
         ('athleteId' in data && data.athleteId == 'athlete-aj-risner');
     }
 
+    function isSquadVisibleWorkoutLog(data) {
+      return 'shareToSquad' in data && data.shareToSquad == true;
+    }
+
+    // Allows any signed-in squad member to ONLY toggle their own auth UID in `kudosBy`
+    // without modifying any other field on a shared Squad Feed or Coach workout log.
+    function isValidKudosToggleUpdate() {
+      return isSignedIn() &&
+        (isSquadVisibleWorkoutLog(existing()) || isCoachWorkoutLog(existing()) || existing().userId == request.auth.uid) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['kudosBy']) &&
+        incoming().kudosBy is list &&
+        incoming().kudosBy.size() <= 500 &&
+        (
+          (!('kudosBy' in existing()) && incoming().kudosBy.hasOnly([request.auth.uid])) ||
+          (existing().kudosBy is list && (
+            (incoming().kudosBy.size() == existing().kudosBy.size() + 1 &&
+             incoming().kudosBy.hasAll(existing().kudosBy) &&
+             request.auth.uid in incoming().kudosBy) ||
+            (incoming().kudosBy.size() == existing().kudosBy.size() - 1 &&
+             existing().kudosBy.hasAll(incoming().kudosBy) &&
+             !(request.auth.uid in incoming().kudosBy))
+          ))
+        );
+    }
+
     match /workoutLogs/{logId} {
-      // Coach Aryan Risner's workout logs are open for every other user to inspect and train along with
-      allow get: if isCoachWorkoutLog(resource.data) || (isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin()));
-      allow list: if isCoachWorkoutLog(resource.data) || (isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin()));
+      // Coach logs are public; squad-shared logs are readable by signed-in squad members; private logs are owner/admin only
+      allow get: if isCoachWorkoutLog(resource.data) || (isSignedIn() && (isSquadVisibleWorkoutLog(resource.data) || resource.data.userId == request.auth.uid || isAdmin()));
+      allow list: if isCoachWorkoutLog(resource.data) || (isSignedIn() && (isSquadVisibleWorkoutLog(resource.data) || resource.data.userId == request.auth.uid || isAdmin()));
       allow create: if isSignedIn() && isValidId(logId) && isValidWorkoutLog(incoming());
-      allow update: if isSignedIn() && isValidId(logId) &&
+      allow update: if (isSignedIn() && isValidId(logId) &&
         isValidWorkoutLog(incoming()) &&
-        (incoming().userId == request.auth.uid || existing().userId == request.auth.uid || isAdmin());
+        (incoming().userId == request.auth.uid || existing().userId == request.auth.uid || isAdmin())) ||
+        (isValidId(logId) && isValidKudosToggleUpdate());
       allow delete: if isSignedIn() && isValidId(logId) &&
         (existing().userId == request.auth.uid || isAdmin());
     }
@@ -475,6 +509,67 @@ service cloud.firestore {
         isValidMasterUserProfile(incoming()) &&
         incoming().userId == existing().userId;
       allow delete: if isSignedIn() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+    }
+
+    // ----------------------------------------------------
+    // Monthly "Standard" Challenge (`monthlyChallenges`)
+    // Readable by all signed-in athletes; writable strictly by Admin.
+    // ----------------------------------------------------
+    function isValidMonthlyChallenge(data) {
+      return data.keys().hasAll(['id', 'monthKey', 'title', 'metricType', 'targetCount']) &&
+        data.keys().hasOnly([
+          'id', 'monthKey', 'title', 'description', 'metricType',
+          'targetCount', 'badgeLabel', 'secondaryTitle', 'secondaryTargetCount', 'updatedAt'
+        ]) &&
+        data.id is string && isValidId(data.id) &&
+        data.monthKey is string && data.monthKey.size() == 7 && data.monthKey.matches('^[0-9]{4}-[0-9]{2}$') &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 160 &&
+        data.metricType in ['sessions', 'dime_warmups'] &&
+        data.targetCount is number && data.targetCount >= 1 && data.targetCount <= 100 &&
+        (!('description' in data) || data.description == null || (data.description is string && data.description.size() <= 400)) &&
+        (!('badgeLabel' in data) || data.badgeLabel == null || (data.badgeLabel is string && data.badgeLabel.size() <= 60)) &&
+        (!('secondaryTitle' in data) || data.secondaryTitle == null || (data.secondaryTitle is string && data.secondaryTitle.size() <= 160)) &&
+        (!('secondaryTargetCount' in data) || data.secondaryTargetCount == null || (data.secondaryTargetCount is number && data.secondaryTargetCount >= 1 && data.secondaryTargetCount <= 100)) &&
+        (!('updatedAt' in data) || data.updatedAt == null || (data.updatedAt is string && data.updatedAt.size() <= 100));
+    }
+
+    match /monthlyChallenges/{monthId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isAdmin() && isValidId(monthId) && isValidMonthlyChallenge(incoming());
+      allow delete: if isAdmin() && isValidId(monthId);
+    }
+
+    // ----------------------------------------------------
+    // Squad Callout Nudge Notifications (`notifications/{userId}/items/{itemId}`)
+    // Recipients (and Admin) can read, mark read, and delete their own nudges.
+    // Signed-in squad leaders/members can create unread callout nudges addressed to a userId.
+    // ----------------------------------------------------
+    function isValidCalloutNudge(data) {
+      return data.keys().hasAll(['id', 'recipientUserId', 'senderUserId', 'senderName', 'message', 'type', 'read', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'recipientUserId', 'senderUserId', 'senderName', 'message', 'type', 'read', 'createdAt']) &&
+        data.id is string && isValidId(data.id) &&
+        data.recipientUserId is string && data.recipientUserId.size() > 0 && data.recipientUserId.size() <= 128 &&
+        data.senderUserId is string && data.senderUserId.size() > 0 && data.senderUserId.size() <= 128 &&
+        data.senderName is string && data.senderName.size() > 0 && data.senderName.size() <= 100 &&
+        data.message is string && data.message.size() > 0 && data.message.size() <= 240 &&
+        data.type == 'callout_nudge' &&
+        data.read is bool &&
+        data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 100;
+    }
+
+    match /notifications/{userId}/items/{itemId} {
+      allow get, list: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if isSignedIn() && isValidId(userId) && isValidId(itemId) &&
+        incoming().senderUserId == request.auth.uid &&
+        incoming().recipientUserId == userId &&
+        incoming().read == false &&
+        isValidCalloutNudge(incoming());
+      allow update: if isSignedIn() && isValidId(userId) && isValidId(itemId) &&
+        (request.auth.uid == userId || isAdmin()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read']) &&
+        incoming().read is bool;
+      allow delete: if isSignedIn() && isValidId(userId) && isValidId(itemId) &&
+        (request.auth.uid == userId || isAdmin());
     }
 
     // ----------------------------------------------------

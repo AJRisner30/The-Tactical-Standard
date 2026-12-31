@@ -1070,7 +1070,7 @@ export const WorkoutShareModal: React.FC<WorkoutShareModalProps> = ({
                     className="min-h-[44px] px-3 py-2 rounded-xl bg-[#141923] hover:bg-[#1C2333] disabled:opacity-50 border border-[#262F40] text-slate-100 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                   >
                     <Download className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>{mode === 'selfie' ? 'Save Photo' : 'Save PNG'}</span>
+                    <span>Download Image</span>
                   </button>
 
                   <button

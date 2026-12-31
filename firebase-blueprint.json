@@ -28,6 +28,15 @@
         "subscription": { "type": "object", "description": "Active Square subscription status and tier" },
         "trialActivation": { "type": "object", "description": "14-day free trial start and expiration timestamps" },
         "trialState": { "type": "object", "description": "Cached trial state record" },
+        "totalSessions": { "type": "number", "description": "Cumulative completed workouts including adapted sessions" },
+        "currentRank": {
+          "type": "string",
+          "enum": ["Recruit", "Operator", "Veteran", "Standard Bearer"],
+          "description": "Current operator progression rank tier"
+        },
+        "milestones": { "type": "array", "description": "Recent estimated 1RM and threshold pace PR milestones (max 30)" },
+        "monthlyDimeWarmups": { "type": "object", "description": "Map of YYYY-MM month keys to completed DIME warm-up counts" },
+        "lastWorkoutDate": { "type": "string", "maxLength": 30, "description": "YYYY-MM-DD date of most recent logged workout" },
         "createdAt": { "type": "string", "description": "Creation timestamp" },
         "updatedAt": { "type": "string", "description": "Last update timestamp" }
       },
@@ -55,6 +64,13 @@
         "rating": { "type": "number", "description": "Subjective session rating 1-5" },
         "notes": { "type": "string", "maxLength": 1000, "description": "Session reflections and coaching notes" },
         "exercises": { "type": "array", "description": "Array of exercise performance records with set details" },
+        "kudosBy": { "type": "array", "description": "List of Firebase Auth UIDs who gave a Fist Bump reaction (deduplicated)" },
+        "adaptationTag": {
+          "type": "string",
+          "enum": ["FLEX BLOCK ADAPTED", "PAIN TOGGLE", "FIELD TOGGLE"],
+          "description": "Optional adaptation badge when session used Flex Block, Pain Toggle, or Field Toggle"
+        },
+        "shareToSquad": { "type": "boolean", "description": "Whether the completed workout is visible in the Squad Feed" },
         "createdAt": { "type": "string", "description": "Creation timestamp" },
         "updatedAt": { "type": "string", "description": "Last update timestamp" }
       },
@@ -278,6 +294,40 @@
         "updatedAt": { "type": "string", "maxLength": 100, "description": "Last update ISO timestamp" }
       },
       "required": ["userId", "track", "level", "militaryBranch", "onboardingCompleted", "updatedAt"]
+    },
+    "MonthlyChallenge": {
+      "title": "MonthlyChallenge",
+      "description": "Monthly Standard Challenge configuration shared across all signed-in athletes and managed by admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 20, "description": "YYYY-MM identifier" },
+        "monthKey": { "type": "string", "maxLength": 20, "description": "YYYY-MM month key" },
+        "title": { "type": "string", "maxLength": 160, "description": "Primary challenge headline" },
+        "description": { "type": "string", "maxLength": 400, "description": "Short challenge details" },
+        "metricType": { "type": "string", "enum": ["sessions", "dime_warmups"], "description": "Primary metric tracked" },
+        "targetCount": { "type": "number", "description": "Target count for monthly completion badge" },
+        "badgeLabel": { "type": "string", "maxLength": 60, "description": "Completion badge label" },
+        "secondaryTitle": { "type": "string", "maxLength": 160, "description": "Secondary DIME warm-up challenge label" },
+        "secondaryTargetCount": { "type": "number", "description": "Secondary DIME warm-up monthly target" },
+        "updatedAt": { "type": "string", "maxLength": 100, "description": "Last update timestamp" }
+      },
+      "required": ["id", "monthKey", "title", "metricType", "targetCount"]
+    },
+    "CalloutNudge": {
+      "title": "CalloutNudge",
+      "description": "Supportive 1-tap squad leader callout nudge notification delivered to a squad member.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "description": "Notification document ID" },
+        "recipientUserId": { "type": "string", "maxLength": 128, "description": "Target squad member Firebase Auth UID" },
+        "senderUserId": { "type": "string", "maxLength": 128, "description": "Sender Firebase Auth UID" },
+        "senderName": { "type": "string", "maxLength": 100, "description": "Sender display name" },
+        "message": { "type": "string", "maxLength": 240, "description": "Supportive check-in message" },
+        "type": { "type": "string", "enum": ["callout_nudge"], "description": "Notification type" },
+        "read": { "type": "boolean", "description": "Whether recipient dismissed the notification" },
+        "createdAt": { "type": "string", "maxLength": 100, "description": "ISO creation timestamp" }
+      },
+      "required": ["id", "recipientUserId", "senderUserId", "senderName", "message", "type", "read", "createdAt"]
     }
   },
   "firestore": {
@@ -324,6 +374,14 @@
     "/user_master_profiles/{userId}": {
       "schema": "UserMasterProfile",
       "description": "Per-user master profile storing training track, experience level, and military branch, scoped strictly to the owning user."
+    },
+    "/monthlyChallenges/{monthId}": {
+      "schema": "MonthlyChallenge",
+      "description": "Monthly Standard Challenge definitions readable by all signed-in athletes and writable by admin."
+    },
+    "/notifications/{userId}/items/{itemId}": {
+      "schema": "CalloutNudge",
+      "description": "Per-user inbox of supportive 1-tap squad callout nudges, readable and dismissible by the recipient or admin."
     }
   }
 }

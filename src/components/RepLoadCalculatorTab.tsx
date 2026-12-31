@@ -51,11 +51,15 @@ const LEGACY_STORAGE_SAVED_LIFTS_KEY = 'rpa_saved_1rm_lifts_v1';
 interface RepLoadCalculatorTabProps {
   logs?: WorkoutSessionLog[];
   onActivateProgram?: (programKey: ProgramKey, programTitle?: string) => void;
+  onRecord1RMMilestone?: (liftName: string, estimated1RMLbs: number) => boolean;
+  onRecordThresholdPace?: (paceSecondsPerMile: number, formattedPace: string) => boolean;
 }
 
 export const RepLoadCalculatorTab: React.FC<RepLoadCalculatorTabProps> = ({
   logs = [],
   onActivateProgram,
+  onRecord1RMMilestone,
+  onRecordThresholdPace,
 }) => {
   const trackConfig = useTrackConfig();
   // Calculator mode: Strength, Run Pace & HR, All-Branch Military Test, AFT Score Logger, or Ruck Pacer
@@ -131,6 +135,7 @@ export const RepLoadCalculatorTab: React.FC<RepLoadCalculatorTabProps> = ({
   const [customLiftName, setCustomLiftName] = useState<string>('');
   const [customLift1RM, setCustomLift1RM] = useState<number>(0);
   const [customLiftCategory, setCustomLiftCategory] = useState<SavedLift['category']>('Barbell');
+  const [savedPrFeedback, setSavedPrFeedback] = useState<string | null>(null);
 
   // Save lifts to localStorage
   useEffect(() => {
@@ -440,6 +445,7 @@ export const RepLoadCalculatorTab: React.FC<RepLoadCalculatorTabProps> = ({
     setEstimated1RM(newLift.estimated1RM);
     setIsAddingCustomLift(false);
     setCustomLiftName('');
+    onRecord1RMMilestone?.(newLift.name, newLift.estimated1RM);
     soundManager.playSetLogged();
   };
 
@@ -456,7 +462,51 @@ export const RepLoadCalculatorTab: React.FC<RepLoadCalculatorTabProps> = ({
   const handleApplyEstimated1RM = () => {
     setEstimated1RM(calculatedEstimator1RM);
     setShowEstimatorModal(false);
+    if (calculatedEstimator1RM > 0) {
+      const lbsValue = unit === 'kg' ? Math.round(calculatedEstimator1RM * invUnitFactor) : calculatedEstimator1RM;
+      onRecord1RMMilestone?.(exerciseTitle, lbsValue);
+      setSavedLifts((prev) => {
+        const idx = prev.findIndex((l) => l.name.toLowerCase() === exerciseTitle.toLowerCase());
+        if (idx >= 0 && lbsValue > prev[idx].estimated1RM) {
+          const next = [...prev];
+          next[idx] = { ...next[idx], estimated1RM: lbsValue, sourceNote: 'Logged via Tactical 1RM Calculator' };
+          return next;
+        }
+        return prev;
+      });
+    }
     soundManager.playSetLogged();
+  };
+
+  const handleLockCurrent1RMStandard = () => {
+    if (estimated1RM <= 0) return;
+    const lbsValue = unit === 'kg' ? Math.round(estimated1RM * invUnitFactor) : Math.round(estimated1RM);
+    const isNewPR = onRecord1RMMilestone?.(exerciseTitle, lbsValue);
+    setSavedLifts((prev) => {
+      const idx = prev.findIndex((l) => l.name.toLowerCase() === exerciseTitle.toLowerCase());
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = { ...next[idx], estimated1RM: lbsValue, sourceNote: 'Saved Tactical 1RM Standard' };
+        return next;
+      }
+      return [
+        {
+          id: `custom-lift-${Date.now()}`,
+          name: exerciseTitle,
+          category: 'Barbell',
+          estimated1RM: lbsValue,
+          sourceNote: 'Saved Tactical 1RM Standard',
+        },
+        ...prev,
+      ];
+    });
+    setSavedPrFeedback(
+      isNewPR
+        ? `New 1RM PR locked: ${lbsValue} lbs on ${exerciseTitle}`
+        : `Saved ${lbsValue} lbs for ${exerciseTitle}`
+    );
+    soundManager.playSetLogged();
+    setTimeout(() => setSavedPrFeedback(null), 3500);
   };
 
   return (
@@ -540,7 +590,7 @@ export const RepLoadCalculatorTab: React.FC<RepLoadCalculatorTabProps> = ({
       </div>
 
       {activeCalculator === 'cardio' ? (
-        <RunPaceHrCalculator />
+        <RunPaceHrCalculator onRecordThresholdPace={onRecordThresholdPace} />
       ) : activeCalculator === 'military_test' && trackConfig.showMilitaryFitnessTestTab ? (
         <MilitaryFitnessTestCalculator compactHeader />
       ) : activeCalculator === 'aft_pt' && trackConfig.showMilitaryFitnessTestTab ? (
@@ -682,27 +732,47 @@ export const RepLoadCalculatorTab: React.FC<RepLoadCalculatorTabProps> = ({
                 </span>
               </div>
 
-              {/* Quick 1RM Jump Buttons */}
-              <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                <span className="text-[10px] text-zinc-400 uppercase font-bold mr-1">Quick:</span>
-                {[135, 185, 225, 275, 315, 365, 405].map((preset) => (
+              {/* Quick 1RM Jump Buttons + Log PR Action */}
+              <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] text-zinc-400 uppercase font-bold mr-1">Quick:</span>
+                  {[135, 185, 225, 275, 315, 365, 405].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setEstimated1RM(preset);
+                        soundManager.playSetLogged();
+                      }}
+                      className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold transition-all cursor-pointer tabular-nums ${
+                        estimated1RM === preset
+                          ? 'bg-amber-500 text-black font-black'
+                          : 'bg-zinc-950 text-zinc-400 hover:text-zinc-200 border border-zinc-800'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+
+                {estimated1RM > 0 && (
                   <button
-                    key={preset}
                     type="button"
-                    onClick={() => {
-                      setEstimated1RM(preset);
-                      soundManager.playSetLogged();
-                    }}
-                    className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold transition-all cursor-pointer tabular-nums ${
-                      estimated1RM === preset
-                        ? 'bg-amber-500 text-black font-black'
-                        : 'bg-zinc-950 text-zinc-400 hover:text-zinc-200 border border-zinc-800'
-                    }`}
+                    onClick={handleLockCurrent1RMStandard}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-black text-[11px] uppercase tracking-wider transition-colors cursor-pointer shadow-sm whitespace-nowrap"
                   >
-                    {preset}
+                    <Save className="w-3 h-3" />
+                    <span>Log 1RM PR</span>
                   </button>
-                ))}
+                )}
               </div>
+
+              {savedPrFeedback && (
+                <div className="mt-2 px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>{savedPrFeedback}</span>
+                </div>
+              )}
             </div>
 
             {/* Input 2: Target Reps with slider and quick pills */}

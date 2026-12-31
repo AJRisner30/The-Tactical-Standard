@@ -1,6 +1,7 @@
 import {
   WorkoutSessionLog,
   WorkoutFormat,
+  TacticalRankTier,
   isBodyweightExercise,
   isCarryDistanceExercise,
   isExerciseTimed,
@@ -62,6 +63,11 @@ export interface ShareableWorkout {
   totalReps: number;
   isPlanned?: boolean;
   notes?: string;
+  readinessScore?: number;
+  currentRank?: TacticalRankTier;
+  totalSessions?: number;
+  sessionStreak?: number;
+  adaptationLabel?: string;
   exercises: ShareableExercise[];
 }
 
@@ -154,9 +160,18 @@ export function formatExerciseCompactSummary(ex: ShareableExercise, showWeights:
   return `${setCount} ${setCount === 1 ? 'set' : 'sets'}`;
 }
 
+export interface ShareableWorkoutMeta {
+  readinessScore?: number;
+  currentRank?: TacticalRankTier;
+  totalSessions?: number;
+  sessionStreak?: number;
+  adaptationLabel?: string;
+}
+
 export function workoutLogToShareable(
   log: WorkoutSessionLog,
-  fallbackAthleteName?: string
+  fallbackAthleteName?: string,
+  meta?: ShareableWorkoutMeta
 ): ShareableWorkout {
   let totalReps = 0;
   let totalSets = 0;
@@ -227,6 +242,16 @@ export function workoutLogToShareable(
     };
   });
 
+  const fallbackAdaptationLabel =
+    meta?.adaptationLabel ||
+    (log.adaptationTag === 'FLEX BLOCK ADAPTED'
+      ? 'Adapted via Flex Block'
+      : log.adaptationTag === 'PAIN TOGGLE'
+        ? 'Adapted via Pain Toggle'
+        : log.adaptationTag === 'FIELD TOGGLE'
+          ? 'Field Toggle'
+          : undefined);
+
   return {
     id: log.id,
     title: log.workoutTitle,
@@ -238,6 +263,11 @@ export function workoutLogToShareable(
     totalReps,
     isPlanned: false,
     notes: log.notes,
+    readinessScore: meta?.readinessScore,
+    currentRank: meta?.currentRank,
+    totalSessions: meta?.totalSessions,
+    sessionStreak: meta?.sessionStreak,
+    adaptationLabel: fallbackAdaptationLabel,
     exercises,
   };
 }
@@ -325,8 +355,11 @@ export function formatWorkoutSocialText(
   });
 
   lines.push('');
-  lines.push('Logged on The Tactical Standard');
-  lines.push('#TheTacticalStandard #TacticalFitness #MilitaryFitness #StrengthTraining');
+  if (workout.adaptationLabel) {
+    lines.push(`[${workout.adaptationLabel}]`);
+  }
+  lines.push("Logged today's session on The Tactical Standard. #TheTacticalStandard #BuiltForTheLongHaul");
+  lines.push('thetacticalstandard.netlify.app');
 
   return lines.join('\n');
 }
@@ -528,12 +561,55 @@ export async function renderWorkoutShareCard(
     };
   });
 
+  // Build Operator Telemetry Chips (Readiness, Rank, Streak / Total Sessions)
+  const operatorTelemetry: Array<{ label: string; value: string; tone: 'amber' | 'emerald' | 'slate' }> = [];
+  if (typeof workout.readinessScore === 'number' && workout.readinessScore > 0) {
+    operatorTelemetry.push({
+      label: 'READINESS',
+      value: `${Math.round(workout.readinessScore)}/100`,
+      tone: 'emerald',
+    });
+  }
+  if (workout.currentRank) {
+    operatorTelemetry.push({
+      label: 'OPERATOR RANK',
+      value: workout.currentRank.toUpperCase(),
+      tone: 'amber',
+    });
+  }
+  if (
+    (typeof workout.sessionStreak === 'number' && workout.sessionStreak > 0) ||
+    (typeof workout.totalSessions === 'number' && workout.totalSessions > 0)
+  ) {
+    const parts: string[] = [];
+    if (workout.sessionStreak && workout.sessionStreak > 0) {
+      parts.push(`${workout.sessionStreak}D STREAK`);
+    }
+    if (workout.totalSessions && workout.totalSessions > 0) {
+      parts.push(`${workout.totalSessions} SESSIONS`);
+    }
+    operatorTelemetry.push({
+      label: 'CONSISTENCY',
+      value: parts.join(' · '),
+      tone: 'slate',
+    });
+  }
+
+  const hasAdaptationBadge = Boolean(workout.adaptationLabel);
+  const hasTelemetryStrip = operatorTelemetry.length > 0;
+
   // Compute vertical layout heights
   const topHeaderY = 64;
   const brandRowHeight = 96;
   const titleBlockTop = topHeaderY + brandRowHeight + 34;
-  const titleBlockHeight = workoutTitleLines.length * 64 + 34;
-  const statsRowTop = titleBlockTop + titleBlockHeight + 22;
+  const subtitleExtra = workout.subtitle ? 34 : 0;
+  const adaptationBadgeExtra = hasAdaptationBadge ? 54 : 0;
+  const titleBlockHeight = workoutTitleLines.length * 64 + subtitleExtra + adaptationBadgeExtra + 12;
+  const telemetryStripTop = titleBlockTop + titleBlockHeight + 14;
+  const telemetryStripHeight = hasTelemetryStrip ? 88 : 0;
+  const statsRowTop = hasTelemetryStrip
+    ? telemetryStripTop + telemetryStripHeight + 18
+    : titleBlockTop + titleBlockHeight + 18;
   const statsRowHeight = 118;
   const sectionLabelTop = statsRowTop + statsRowHeight + 40;
   const listTop = sectionLabelTop + 34;
@@ -633,17 +709,76 @@ export async function renderWorkoutShareCard(
   ctx.lineTo(width - padX, topHeaderY + brandRowHeight + 16);
   ctx.stroke();
 
-  // 3. Workout Title
+  // 3. Workout Title + Optional Subtitle + Adaptation Badge
   ctx.font = `800 58px "Barlow Condensed", "Outfit", system-ui, sans-serif`;
   ctx.fillStyle = palette.textPrimary;
   workoutTitleLines.forEach((line, i) => {
     ctx.fillText(line, padX, titleBlockTop + i * 64);
   });
 
+  let afterTitleY = titleBlockTop + workoutTitleLines.length * 64 + 6;
   if (workout.subtitle) {
     ctx.font = `500 22px "Outfit", system-ui, sans-serif`;
     ctx.fillStyle = palette.textSecondary;
-    ctx.fillText(workout.subtitle, padX, titleBlockTop + workoutTitleLines.length * 64 + 6);
+    ctx.fillText(workout.subtitle, padX, afterTitleY);
+    afterTitleY += 34;
+  }
+
+  if (workout.adaptationLabel) {
+    const badgeText = workout.adaptationLabel.toUpperCase();
+    ctx.font = `700 18px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    const textW = ctx.measureText(badgeText).width;
+    const badgeW = textW + 40;
+    const badgeH = 38;
+    const badgeY = afterTitleY + 4;
+
+    drawRoundedRect(ctx, padX, badgeY, badgeW, badgeH, 10);
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(16, 185, 129, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#6EE7B7';
+    ctx.fillText(badgeText, padX + 20, badgeY + 10);
+  }
+
+  // 3b. Operator Telemetry Strip (Readiness Score, Current Rank, Streak / Total Sessions)
+  if (hasTelemetryStrip) {
+    const chipGap = 16;
+    const chipW = (contentWidth - chipGap * (operatorTelemetry.length - 1)) / operatorTelemetry.length;
+    operatorTelemetry.forEach((item, idx) => {
+      const cx = padX + idx * (chipW + chipGap);
+      drawRoundedRect(ctx, cx, telemetryStripTop, chipW, telemetryStripHeight, 14);
+      ctx.fillStyle =
+        item.tone === 'amber'
+          ? 'rgba(245, 158, 11, 0.10)'
+          : item.tone === 'emerald'
+            ? 'rgba(16, 185, 129, 0.10)'
+            : palette.surfaceAlt;
+      ctx.fill();
+      ctx.strokeStyle =
+        item.tone === 'amber'
+          ? 'rgba(245, 158, 11, 0.45)'
+          : item.tone === 'emerald'
+            ? 'rgba(16, 185, 129, 0.45)'
+            : palette.border;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.font = `700 15px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.fillStyle = palette.textMuted;
+      ctx.fillText(item.label, cx + 20, telemetryStripTop + 16);
+
+      ctx.font = `800 28px "Barlow Condensed", "Outfit", system-ui, sans-serif`;
+      ctx.fillStyle =
+        item.tone === 'amber'
+          ? palette.accent
+          : item.tone === 'emerald'
+            ? palette.emerald
+            : palette.textPrimary;
+      ctx.fillText(item.value, cx + 20, telemetryStripTop + 42);
+    });
   }
 
   // 4. Key Summary Metrics Row
@@ -741,17 +876,17 @@ export async function renderWorkoutShareCard(
   ctx.lineTo(width - padX, footerY);
   ctx.stroke();
 
-  ctx.font = `700 22px "Barlow Condensed", "Outfit", system-ui, sans-serif`;
+  ctx.font = `800 24px "Barlow Condensed", "Outfit", system-ui, sans-serif`;
   ctx.fillStyle = palette.textPrimary;
-  ctx.fillText('THE TACTICAL STANDARD', padX, footerY + 34);
+  ctx.fillText('THE TACTICAL STANDARD', padX, footerY + 32);
 
-  ctx.font = `500 18px "Outfit", system-ui, sans-serif`;
-  ctx.fillStyle = palette.textMuted;
-  ctx.fillText('Tactical Readiness for the Modern Warfighter', padX, footerY + 66);
-
-  ctx.font = `700 19px ui-monospace, SFMono-Regular, Menlo, monospace`;
+  ctx.font = `600 18px ui-monospace, SFMono-Regular, Menlo, monospace`;
   ctx.fillStyle = palette.accent;
-  const tagText = '#TheTacticalStandard';
+  ctx.fillText('thetacticalstandard.netlify.app', padX, footerY + 66);
+
+  ctx.font = `700 18px ui-monospace, SFMono-Regular, Menlo, monospace`;
+  ctx.fillStyle = palette.textSecondary;
+  const tagText = '#BuiltForTheLongHaul';
   const tagW = ctx.measureText(tagText).width;
   ctx.fillText(tagText, width - padX - tagW, footerY + 48);
 
@@ -1162,9 +1297,9 @@ export async function renderWorkoutSelfieOverlay(
     ctx.lineTo(width - padX, footerY - 16);
     ctx.stroke();
 
-    ctx.font = `600 18px "Outfit", system-ui, sans-serif`;
-    ctx.fillStyle = '#6B778D';
-    ctx.fillText('Tactical Readiness for the Modern Warfighter', padX, footerY);
+    ctx.font = `600 18px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    ctx.fillStyle = '#CBD5E1';
+    ctx.fillText('thetacticalstandard.netlify.app', padX, footerY);
 
     ctx.font = `700 18px ui-monospace, SFMono-Regular, Menlo, monospace`;
     ctx.fillStyle = '#F59E0B';
@@ -1455,9 +1590,9 @@ export async function renderWorkoutSelfieOverlay(
     ctx.lineTo(width - padX, footerY - 14);
     ctx.stroke();
 
-    ctx.font = `600 18px "Outfit", system-ui, sans-serif`;
-    ctx.fillStyle = '#94A3B8';
-    ctx.fillText('Tactical Readiness for the Modern Warfighter', padX, footerY);
+    ctx.font = `600 18px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    ctx.fillStyle = '#CBD5E1';
+    ctx.fillText('thetacticalstandard.netlify.app', padX, footerY);
 
     ctx.font = `700 18px ui-monospace, SFMono-Regular, Menlo, monospace`;
     ctx.fillStyle = '#FBBF24';

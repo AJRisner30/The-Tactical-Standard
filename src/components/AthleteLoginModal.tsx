@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { AthleteProfile, WorkoutSessionLog } from '../types';
 import { ReadinessScoreCard } from './ReadinessScoreCard';
+import { TacticalRankCard } from './EngagementWidgets';
 import { 
   getAthletes, 
   getSelectableAthletes,
@@ -1218,6 +1219,12 @@ export const AthleteLoginModal: React.FC<AthleteLoginModalProps> = ({
                   </span>
                 </div>
               </div>
+
+              {/* OPERATOR RANK & PINNED TOP 3 PR STANDARDS */}
+              <TacticalRankCard
+                athlete={currentAthlete}
+                personalLogs={athleteLogs}
+              />
 
               {/* COMBAT READINESS SCORE SUMMARY */}
               <ReadinessScoreCard

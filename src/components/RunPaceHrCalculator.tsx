@@ -11,7 +11,14 @@ interface SplitRow {
   cumulativeTime: string;
 }
 
-export const RunPaceHrCalculator: React.FC = () => {
+interface RunPaceHrCalculatorProps {
+  onRecordThresholdPace?: (paceSecondsPerMile: number, formattedPace: string) => boolean;
+}
+
+export const RunPaceHrCalculator: React.FC<RunPaceHrCalculatorProps> = ({
+  onRecordThresholdPace,
+}) => {
+  const [thresholdFeedback, setThresholdFeedback] = useState<string | null>(null);
   // Mode: 'pace' (calc pace from dist+time), 'time' (calc time from dist+pace), 'distance' (calc dist from time+pace)
   const [calcMode, setCalcMode] = useState<'pace' | 'time' | 'distance'>('pace');
 
@@ -617,6 +624,36 @@ export const RunPaceHrCalculator: React.FC = () => {
                   </span>
                 </div>
               </div>
+
+              {onRecordThresholdPace && results.paceSecPerMile > 0 && results.pacePerMile !== '--:--' && (
+                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[#090b0d] border border-amber-500/30">
+                  <span className="text-[11px] text-zinc-300">
+                    Log <strong className="text-amber-300 font-mono">{results.pacePerMile}/mi</strong> as your Z1–Z5 Threshold Pace benchmark?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const isFaster = onRecordThresholdPace(results.paceSecPerMile, results.pacePerMile);
+                      setThresholdFeedback(
+                        isFaster
+                          ? `New faster threshold pace locked: ${results.pacePerMile}/mi!`
+                          : `Current threshold benchmark is already faster than or equal to ${results.pacePerMile}/mi.`
+                      );
+                      setTimeout(() => setThresholdFeedback(null), 4000);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-black text-[11px] uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    Save Threshold Pace
+                  </button>
+                </div>
+              )}
+
+              {thresholdFeedback && (
+                <div className="mt-2 px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>{thresholdFeedback}</span>
+                </div>
+              )}
             </div>
 
             {/* Mile / KM Cumulative Splits Table */}

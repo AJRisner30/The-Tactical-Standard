@@ -80,6 +80,11 @@ export function subscribeToUserWorkoutLogs(
             rating: data.rating,
             notes: data.notes || '',
             exercises: data.exercises || [],
+            kudosBy: Array.isArray(data.kudosBy)
+              ? data.kudosBy.filter((uid: unknown): uid is string => typeof uid === 'string')
+              : [],
+            adaptationTag: data.adaptationTag || undefined,
+            shareToSquad: data.shareToSquad !== false,
           } as WorkoutSessionLog);
         });
 
@@ -168,6 +173,11 @@ export async function saveWorkoutLogToFirestore(
                 : undefined,
           }))
         : [],
+      kudosBy: Array.isArray(log.kudosBy)
+        ? Array.from(new Set(log.kudosBy.filter((u): u is string => typeof u === 'string' && u.length > 0))).slice(0, 500)
+        : [],
+      ...(log.adaptationTag ? { adaptationTag: log.adaptationTag } : {}),
+      shareToSquad: log.shareToSquad !== false,
       createdAt: (log as any).createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -227,6 +237,11 @@ export function subscribeToCoachWorkoutLogs(
             rating: data.rating,
             notes: data.notes || '',
             exercises: data.exercises || [],
+            kudosBy: Array.isArray(data.kudosBy)
+              ? data.kudosBy.filter((uid: unknown): uid is string => typeof uid === 'string')
+              : [],
+            adaptationTag: data.adaptationTag || undefined,
+            shareToSquad: data.shareToSquad !== false,
           } as WorkoutSessionLog);
         });
 
@@ -241,6 +256,73 @@ export function subscribeToCoachWorkoutLogs(
     );
   } catch (error) {
     console.warn('[Firebase] Error creating coach workout logs subscription:', error);
+    onLogs([]);
+    return () => {};
+  }
+}
+
+/**
+ * Subscribes in real-time to shared Squad Feed workout logs across members (`shareToSquad == true`).
+ */
+export function subscribeToSquadWorkoutLogs(
+  onLogs: (logs: WorkoutSessionLog[]) => void
+): Unsubscribe {
+  if (!auth.currentUser) {
+    onLogs([]);
+    return () => {};
+  }
+  const path = 'workoutLogs';
+  try {
+    const q = query(
+      collection(db, path),
+      where('shareToSquad', '==', true)
+    );
+
+    return onSnapshot(
+      q,
+      (snapshot) => {
+        const logs: WorkoutSessionLog[] = [];
+        snapshot.forEach((docSnap) => {
+          const data = docSnap.data();
+          if (docSnap.id.startsWith('coach-log-') || data.workoutTitle === 'Coach AJ Duty Workout') {
+            return;
+          }
+          logs.push({
+            id: docSnap.id,
+            userId: data.userId,
+            athleteId: data.athleteId || data.userId,
+            athleteName: data.athleteName || 'Tactical Athlete',
+            userEmail: data.userEmail || '',
+            isCoachLog: Boolean(data.isCoachLog),
+            programId: data.programId,
+            workoutTitle: data.workoutTitle || 'Workout Session',
+            date: data.date,
+            startTime: data.startTime || '',
+            endTime: data.endTime || '',
+            durationMinutes: data.durationMinutes || 0,
+            totalVolumeLbs: data.totalVolumeLbs || 0,
+            totalSetsCompleted: data.totalSetsCompleted || 0,
+            rating: data.rating,
+            notes: data.notes || '',
+            exercises: data.exercises || [],
+            kudosBy: Array.isArray(data.kudosBy)
+              ? data.kudosBy.filter((uid: unknown): uid is string => typeof uid === 'string')
+              : [],
+            adaptationTag: data.adaptationTag || undefined,
+            shareToSquad: true,
+          } as WorkoutSessionLog);
+        });
+
+        logs.sort((a, b) => (b.date + (b.startTime || '')).localeCompare(a.date + (a.startTime || '')));
+        onLogs(logs.slice(0, 80));
+      },
+      (error) => {
+        console.warn('[Firebase] Squad workout logs subscription notice:', error);
+        onLogs([]);
+      }
+    );
+  } catch (error) {
+    console.warn('[Firebase] Error creating squad workout logs subscription:', error);
     onLogs([]);
     return () => {};
   }
@@ -323,6 +405,14 @@ export function subscribeToUserAthlete(
               typeof data.fitnessTestRecommendedTrackId === 'string' && data.fitnessTestRecommendedTrackId.trim()
                 ? data.fitnessTestRecommendedTrackId.trim()
                 : undefined,
+            totalSessions: typeof data.totalSessions === 'number' ? data.totalSessions : undefined,
+            currentRank: data.currentRank || undefined,
+            milestones: Array.isArray(data.milestones) ? data.milestones : [],
+            monthlyDimeWarmups:
+              data.monthlyDimeWarmups && typeof data.monthlyDimeWarmups === 'object'
+                ? data.monthlyDimeWarmups
+                : undefined,
+            lastWorkoutDate: typeof data.lastWorkoutDate === 'string' ? data.lastWorkoutDate : undefined,
           });
         } else {
           onAthlete(null);
@@ -391,6 +481,21 @@ export async function saveAthleteToFirestore(
     }
     if (athlete.fitnessTestRecommendedTrackId) {
       cleanAthlete.fitnessTestRecommendedTrackId = athlete.fitnessTestRecommendedTrackId.slice(0, 100);
+    }
+    if (typeof athlete.totalSessions === 'number' && !isNaN(athlete.totalSessions)) {
+      cleanAthlete.totalSessions = Math.max(0, Math.min(100000, Math.round(athlete.totalSessions)));
+    }
+    if (athlete.currentRank) {
+      cleanAthlete.currentRank = athlete.currentRank;
+    }
+    if (Array.isArray(athlete.milestones)) {
+      cleanAthlete.milestones = athlete.milestones.slice(0, 25);
+    }
+    if (athlete.monthlyDimeWarmups && typeof athlete.monthlyDimeWarmups === 'object') {
+      cleanAthlete.monthlyDimeWarmups = athlete.monthlyDimeWarmups;
+    }
+    if (typeof athlete.lastWorkoutDate === 'string' && athlete.lastWorkoutDate.trim()) {
+      cleanAthlete.lastWorkoutDate = athlete.lastWorkoutDate.trim().slice(0, 30);
     }
 
     const sanitizedAthlete = sanitizeForFirestore(cleanAthlete);
@@ -629,6 +734,14 @@ export function subscribeToAllAthletes(
               typeof data.fitnessTestRecommendedTrackId === 'string' && data.fitnessTestRecommendedTrackId.trim()
                 ? data.fitnessTestRecommendedTrackId.trim()
                 : undefined,
+            totalSessions: typeof data.totalSessions === 'number' ? data.totalSessions : 0,
+            currentRank: data.currentRank || 'Recruit',
+            milestones: Array.isArray(data.milestones) ? data.milestones : [],
+            monthlyDimeWarmups:
+              data.monthlyDimeWarmups && typeof data.monthlyDimeWarmups === 'object'
+                ? data.monthlyDimeWarmups
+                : undefined,
+            lastWorkoutDate: typeof data.lastWorkoutDate === 'string' ? data.lastWorkoutDate : undefined,
           });
         });
         onAthletes(list);

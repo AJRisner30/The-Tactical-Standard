@@ -26,11 +26,23 @@ import { saveWorkoutLogToFirestore, deleteWorkoutLogFromFirestore } from '../uti
 import { getLocalTodayDateStr } from '../utils/dateUtils';
 import { COACH_AJ_EMAIL, COACH_AJ_NAME } from '../data/coachLogsData';
 import { EffortBadge } from './EffortControls';
+import { AdaptationTagBadge, FistBumpButton } from './EngagementWidgets';
+import {
+  formatAdaptationTagForCard,
+  getTacticalRankForSessions,
+  mergeKudosForLog,
+  resolveTotalSessions,
+  resolveWorkoutAdaptationTag,
+  toggleWorkoutKudos,
+} from '../utils/engagementService';
 
 interface WorkoutLogsTabProps {
   logs: WorkoutSessionLog[];
   coachLogs?: WorkoutSessionLog[];
+  squadLogs?: WorkoutSessionLog[];
   currentAthlete?: AthleteProfile;
+  readinessScore?: number;
+  sessionStreak?: number;
   onUpdateLogs: (logs: WorkoutSessionLog[]) => void;
   onOpenLiveWorkout?: () => void;
   onStartWorkout?: (program: WorkoutProgram) => void;
@@ -40,7 +52,10 @@ interface WorkoutLogsTabProps {
 export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
   logs,
   coachLogs = [],
+  squadLogs = [],
   currentAthlete: propAthlete,
+  readinessScore,
+  sessionStreak,
   onUpdateLogs,
   onOpenLiveWorkout,
   onStartWorkout,
@@ -88,6 +103,7 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
   const [expandedLogId, setExpandedLogId] = useState<string | null>(logs[0]?.id || null);
   const [sharingWorkout, setSharingWorkout] = useState<ShareableWorkout | null>(null);
   const [sharingInitialMode, setSharingInitialMode] = useState<WorkoutShareMode>('card');
+  const [kudosOverrides, setKudosOverrides] = useState<Record<string, string[]>>({});
 
   // Dedicated inline rest timer state (synchronized with wall clock via useRestTimer)
   const {
@@ -251,18 +267,25 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
 
   const [logStreamFilter, setLogStreamFilter] = useState<'all' | 'coach' | 'personal'>('all');
 
-  // Merged logs: Coach AJ's authentic logs + Current user's logs (preserving coach metadata without overwriting)
+  // Merged logs: Squad Feed + Coach AJ's authentic logs + Current user's logs
   const combinedLogs = useMemo(() => {
     const map = new Map<string, WorkoutSessionLog>();
+    (squadLogs || []).forEach((l) => {
+      if (l.id.startsWith('coach-log-')) return;
+      map.set(l.id, l);
+    });
     const validCoachLogs = (coachLogs || []).filter(
       (l) => !l.id.startsWith('coach-log-') && (l.userEmail?.toLowerCase() === COACH_AJ_EMAIL.toLowerCase() || l.isCoachLog)
     );
     validCoachLogs.forEach((l) => {
+      const prev = map.get(l.id);
       map.set(l.id, {
+        ...prev,
         ...l,
         isCoachLog: true,
         userEmail: COACH_AJ_EMAIL,
         athleteName: COACH_AJ_NAME,
+        kudosBy: Array.from(new Set([...(prev?.kudosBy || []), ...(l.kudosBy || [])])),
       });
     });
     (logs || []).forEach((l) => {
@@ -282,12 +305,48 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
         isCoachLog: isLogCoach ? true : existing?.isCoachLog,
         userEmail: isLogCoach ? COACH_AJ_EMAIL : (l.userEmail || existing?.userEmail),
         athleteName: isLogCoach ? COACH_AJ_NAME : (l.athleteName || existing?.athleteName),
+        kudosBy: Array.from(new Set([...(existing?.kudosBy || []), ...(l.kudosBy || [])])),
       });
     });
     return Array.from(map.values()).sort(
       (a, b) => (b.date + (b.startTime || '')).localeCompare(a.date + (a.startTime || ''))
     );
-  }, [logs, coachLogs, isCoach, user?.uid]);
+  }, [logs, coachLogs, squadLogs, isCoach, user?.uid]);
+
+  const actorUid = user?.uid || currentAthlete.id || 'local-operator';
+
+  const getEffectiveKudos = (log: WorkoutSessionLog): string[] => {
+    if (kudosOverrides[log.id]) return kudosOverrides[log.id];
+    return mergeKudosForLog(log);
+  };
+
+  const handleToggleFistBump = async (log: WorkoutSessionLog, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const currentList = getEffectiveKudos(log);
+    const hasAlready = currentList.includes(actorUid);
+    const optimisticNext = hasAlready
+      ? currentList.filter((uid) => uid !== actorUid)
+      : Array.from(new Set([...currentList, actorUid]));
+
+    setKudosOverrides((prev) => ({ ...prev, [log.id]: optimisticNext }));
+    soundManager.playSetLogged();
+
+    const persisted = await toggleWorkoutKudos(log.id, actorUid, currentList);
+    setKudosOverrides((prev) => ({ ...prev, [log.id]: persisted }));
+  };
+
+  const buildEnrichedShareable = (log: WorkoutSessionLog, athleteLabel: string): ShareableWorkout => {
+    const resolvedTag = resolveWorkoutAdaptationTag(log);
+    const totalSessions = resolveTotalSessions(currentAthlete, personalLogsList);
+    const currentRank = currentAthlete.currentRank || getTacticalRankForSessions(totalSessions);
+    return workoutLogToShareable(log, athleteLabel, {
+      readinessScore,
+      currentRank,
+      totalSessions,
+      sessionStreak,
+      adaptationLabel: formatAdaptationTagForCard(resolvedTag),
+    });
+  };
 
   const isCoachLogItem = (log: WorkoutSessionLog): boolean => {
     if (log.id.startsWith('coach-log-')) return false;
@@ -972,7 +1031,7 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
-              <span>All Sessions</span>
+              <span>Squad Feed</span>
               <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${logStreamFilter === 'all' ? 'bg-black/20 text-black' : 'bg-zinc-800 text-zinc-300'}`}>
                 {combinedLogs.length}
               </span>
@@ -1088,6 +1147,10 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
             {filteredSessionLogs.map((log) => {
               const isExpanded = expandedLogId === log.id;
               const isCoachItem = isCoachLogItem(log);
+              const adaptationTag = resolveWorkoutAdaptationTag(log);
+              const kudosList = getEffectiveKudos(log);
+              const hasFistBumped = kudosList.includes(actorUid);
+              const canDeleteLog = isCoach || isCurrentUserOwnLog(log);
 
               return (
                 <div
@@ -1104,7 +1167,7 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
                 >
                   <div
                     onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
-                    className="p-4 flex items-center justify-between cursor-pointer gap-4"
+                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between cursor-pointer gap-3 sm:gap-4"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
@@ -1118,25 +1181,26 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
                           <Calendar className="w-5 h-5" />
                         )}
                       </div>
-                      <div className="truncate">
+                      <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="text-base font-bold text-white tracking-wide truncate">
+                          <h4 className="text-base font-bold text-white tracking-wide truncate max-w-full">
                             {log.workoutTitle}
                           </h4>
+                          <AdaptationTagBadge tag={adaptationTag} />
                           {isCoachItem ? (
                             <span className="text-[10px] font-mono font-bold text-amber-300 flex items-center gap-1">
                               <ShieldCheck className="w-3 h-3 text-amber-400" />
                               Coach AJ · {COACH_AJ_EMAIL}
                             </span>
                           ) : (
-                            log.athleteId && (
+                            (log.athleteName || log.athleteId) && (
                               <span className="text-[10px] font-mono text-zinc-400">
                                 {athletes.find((a) => a.id === log.athleteId)?.name || log.athleteName || 'Warfighter'}
                               </span>
                             )
                           )}
                         </div>
-                        <div className="flex items-center gap-3 text-xs text-zinc-400 mt-0.5 font-mono tabular-nums">
+                        <div className="flex items-center gap-3 text-xs text-zinc-400 mt-0.5 font-mono tabular-nums flex-wrap">
                           <span>{log.date}</span>
                           <span>·</span>
                           <span className="flex items-center gap-1">
@@ -1151,8 +1215,15 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      {/* Share on Social CTA button */}
+                    <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 flex-wrap">
+                      {/* 1-Tap Effort-Based Kudos ("Fist Bump") */}
+                      <FistBumpButton
+                        count={kudosList.length}
+                        isActive={hasFistBumped}
+                        onToggle={(e) => handleToggleFistBump(log, e)}
+                      />
+
+                      {/* Share Card CTA button */}
                       <button
                         type="button"
                         onClick={(e) => {
@@ -1163,13 +1234,13 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
                               log.athleteName ||
                               currentAthlete.name;
                           setSharingInitialMode('card');
-                          setSharingWorkout(workoutLogToShareable(log, athleteLabel));
+                          setSharingWorkout(buildEnrichedShareable(log, athleteLabel));
                         }}
                         className="px-2.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer active:scale-95 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 hover:text-amber-300 border border-zinc-700/80 hover:border-amber-500/40 whitespace-nowrap shrink-0"
-                        title="Share workout sets, reps, and exercises on social media"
+                        title="Open 9:16 Shareable Post-Workout Story Card"
                       >
                         <Share2 className="w-3.5 h-3.5 text-amber-400" />
-                        <span className="hidden sm:inline">Share</span>
+                        <span className="hidden sm:inline">Share Card</span>
                       </button>
 
                       {/* Adopt / Run Session CTA button */}
@@ -1186,8 +1257,8 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
                         <span className="hidden sm:inline">Run Session</span>
                       </button>
 
-                      {/* Deletion protection: Non-coaches CANNOT delete Coach AJ logs */}
-                      {(!isCoachItem || isCoach) && (
+                      {/* Deletion protection: Only owners or Coach AJ can delete */}
+                      {canDeleteLog && (
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1396,7 +1467,7 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
                                   log.athleteName ||
                                   currentAthlete.name;
                               setSharingInitialMode('selfie');
-                              setSharingWorkout(workoutLogToShareable(log, athleteLabel));
+                              setSharingWorkout(buildEnrichedShareable(log, athleteLabel));
                             }}
                             className="px-4 py-2 bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 font-bold text-xs rounded-xl border border-amber-500/40 transition flex items-center justify-center gap-2 cursor-pointer active:scale-95 whitespace-nowrap"
                           >
@@ -1413,12 +1484,12 @@ export const WorkoutLogsTab: React.FC<WorkoutLogsTabProps> = ({
                                   log.athleteName ||
                                   currentAthlete.name;
                               setSharingInitialMode('card');
-                              setSharingWorkout(workoutLogToShareable(log, athleteLabel));
+                              setSharingWorkout(buildEnrichedShareable(log, athleteLabel));
                             }}
                             className="px-4 py-2 bg-[#141a21] hover:bg-[#1b2330] text-zinc-100 hover:text-amber-300 font-bold text-xs rounded-xl border border-zinc-700 hover:border-amber-500/50 transition flex items-center justify-center gap-2 cursor-pointer active:scale-95 whitespace-nowrap"
                           >
                             <Share2 className="w-3.5 h-3.5 text-amber-400" />
-                            <span>Share Workout</span>
+                            <span>Share Card</span>
                           </button>
 
                           <button

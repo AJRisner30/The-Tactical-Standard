@@ -5,6 +5,7 @@ import {
   AthleteProfile,
   ProgramKey,
   WorkoutSessionLog,
+  MonthlyChallengeConfig,
   isBodyweightExercise,
   isExerciseTimed,
 } from '../types';
@@ -12,6 +13,8 @@ import { isMasterExemptAccount, isCoachSession } from '../utils/athleteAuth';
 import { auth } from '../firebase';
 import { DashboardView } from './DashboardView';
 import { ProgramFamiliesSection } from './ProgramFamiliesSection';
+import { TacticalRankCard, MonthlyChallengeCard } from './EngagementWidgets';
+import { getDefaultMonthlyChallenge } from '../utils/engagementService';
 
 interface WorkoutsTabProps {
   programs?: WorkoutProgram[];
@@ -42,6 +45,7 @@ interface WorkoutsTabProps {
   onNavigateToFitnessTest?: () => void;
   onNavigateToOfficerPortal?: () => void;
   onOpenDailyReadiness?: () => void;
+  monthlyChallenge?: MonthlyChallengeConfig;
 }
 
 export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
@@ -70,6 +74,7 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
   onNavigateToFitnessTest,
   onNavigateToOfficerPortal,
   onOpenDailyReadiness,
+  monthlyChallenge,
 }) => {
   const isMasterExempt = Boolean(
     (currentAthlete?.email && isMasterExemptAccount(currentAthlete.email)) ||
@@ -119,8 +124,25 @@ export const WorkoutsTab: React.FC<WorkoutsTabProps> = ({
     onStartWorkout(program);
   };
 
+  const activeChallenge = monthlyChallenge || getDefaultMonthlyChallenge();
+
   return (
     <div className="space-y-6">
+      {/* Progression & Milestones: Operator Rank + Monthly Standard Challenge */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+        <TacticalRankCard
+          athlete={currentAthlete}
+          personalLogs={workoutLogs}
+          compact
+          onOpenProfile={onOpenAthleteModal}
+        />
+        <MonthlyChallengeCard
+          challenge={activeChallenge}
+          personalLogs={workoutLogs}
+          athlete={currentAthlete}
+        />
+      </div>
+
       <ProgramFamiliesSection
         onStartWorkout={onStartWorkout}
         onOpenProfileSettings={onOpenAthleteModal}
